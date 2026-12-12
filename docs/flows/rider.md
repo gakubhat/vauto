@@ -102,6 +102,7 @@ stateDiagram-v2
     collecting_quotes --> collecting_quotes : anything else - re-sends the quote list
     awaiting_retry_choice --> collecting_quotes : taps Try again - same pickup and drop
     awaiting_retry_choice --> awaiting_pickup_location : taps Change details
+    awaiting_retry_choice --> idle : anything else - drops the prompt and shows the menu
     trip_assigned --> ride_in_progress : driver enters the 4-digit code
     trip_assigned --> awaiting_cancel_confirm : taps Cancel
     trip_assigned --> collecting_quotes : driver cancels - trip reopens
@@ -223,6 +224,7 @@ and `trips.cancel_reason` holds the typed text.
 6c. **Driver cancels and nobody else covers the pickup** — the rider is told the auto dropped out only if another was actually notified. Otherwise the trip expires with the same *"No autos cover this area"* message, rather than promising another auto that is not coming.
 7. **Driver cancels after accepting** — trip returns to `open`, remaining quotes stay valid, `quote_window_closes_at` is reset (not the rider's fault), rider is notified.
 8. **Two riders accept the same driver** — one wins; the loser's update violates `one_active_trip_per_driver` and rolls back. That rider is shown their remaining quotes.
+8b. **An old quote button is tapped after the quote died** — a quote is only acceptable while `pending`. If it was `withdrawn` (the driver took another ride) the rider is told so and the list is refreshed; a `lapsed` quote is simply refused. A stale button can never assign a driver or create an OTP on an open trip.
 9. **Session expired (>24h)** — the row is deleted by cron. Role is re-resolved from the `riders` table, so the rider is never asked to pick a role again.
 10. **Non-numeric text where a choice is expected** — the bot re-sends the same prompt with buttons; it never silently falls through to the menu.
 11. **`resetSession` vs `upsertSession`** — use a full reset (`data = {}`) when a trip closes. Merging `{}` over existing keys does nothing and leaves stale `pending_trip_id` behind.

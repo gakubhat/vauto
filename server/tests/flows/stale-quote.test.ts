@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, afterAll, describe, it, expect } from 'vitest';
-import { closeQuoteWindow } from '../../src/lib/matching';
+import { supabaseAdmin } from '../../src/supabase/client';
+import { acceptQuote, closeQuoteWindow } from '../../src/lib/matching';
 import { getTrip } from '../../src/state/queries';
 import {
   DRIVER_A_PHONE,
@@ -101,4 +102,37 @@ describe('quoting a trip that is no longer available', () => {
     expect(body).not.toContain('Just send the amount');
     expect((await stateOf(DRIVER_A_PHONE))?.state).toBe('awaiting_quote_amount');
   }, 60000);
+});
+
+describe('accepting a quote that is no longer live', () => {
+  it.each(['withdrawn', 'lapsed'] as const)(
+    'refuses a %s quote on an open trip',
+    async (status) => {
+      await seedRider();
+      await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+      const tripId = await postTrip();
+      await driverStep(DRIVER_A_PHONE, { text: '70' });
+
+      const { data: quote } = await supabaseAdmin
+        .from('quotes')
+        .select('id')
+        .eq('trip_id', tripId)
+        .single();
+      await supabaseAdmin.from('quotes').update({ status }).eq('id', (quote as { id: string }).id);
+
+      const res = await acceptQuote((quote as { id: string }).id);
+      expect(res.ok).toBe(false);
+
+      const trip = await getTrip(tripId);
+      expect(trip?.status).toBe('open');
+      expect(trip?.driver_id).toBeNull();
+
+      const { data: otp } = await supabaseAdmin
+        .from('trip_otps')
+        .select('trip_id')
+        .eq('trip_id', tripId);
+      expect(otp ?? []).toHaveLength(0);
+    },
+    60000,
+  );
 });

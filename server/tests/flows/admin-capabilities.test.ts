@@ -17,9 +17,11 @@ import {
   RIDER_PHONE,
   messageLog,
   postTrip,
+  riderStep,
   seedDriver,
   seedRider,
   setupMockSendMessage,
+  stateOf,
   truncateAll,
 } from '../engine';
 
@@ -73,6 +75,26 @@ describe('office role override', () => {
     await deleteSession(RIDER_PHONE);
     expect((await resolveRole(RIDER_PHONE))?.role).toBe('rider');
     expect(await getRiderByPhone(RIDER_PHONE)).toBeTruthy();
+  }, 60000);
+
+  it('does not reset an in-flight conversation on every message', async () => {
+    await seedRider(RIDER_PHONE, 'Sita');
+    await setRoleOverride(RIDER_PHONE, 'rider', 'test');
+    await deleteSession(RIDER_PHONE);
+
+    // The first message after a session delete starts the pinned flow clean.
+    await resolveRole(RIDER_PHONE);
+    await riderStep({ text: 'auto' });
+    expect((await stateOf(RIDER_PHONE))?.state).toBe('awaiting_pickup_location');
+
+    // Every inbound message resolves the role before the flow handler runs.
+    // It must preserve the state when the pinned role has not changed.
+    await resolveRole(RIDER_PHONE);
+    expect((await stateOf(RIDER_PHONE))?.state).toBe('awaiting_pickup_location');
+
+    await riderStep({ location: PICKUP });
+    await resolveRole(RIDER_PHONE);
+    expect((await stateOf(RIDER_PHONE))?.state).toBe('awaiting_drop_location');
   }, 60000);
 });
 

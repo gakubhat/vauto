@@ -90,10 +90,9 @@ Stack:
 | `events.type` | Plain `text`, not an enum — event names change as the product does |
 | Storage | One private bucket (`kyc`) for driver documents. Public URLs always return `400`; use signed URLs |
 | pg_cron | `v3-cleanup` every 5 minutes: expired OTPs, stale sessions, auto-dispute. Anything that must send a message runs in the Node scheduler instead, because pg_cron cannot |
-| Tests | `truncateAll()` wipes every table. It is destructive and requires `ALLOW_DESTRUCTIVE_TESTS=true` |
+| Tests | `truncateAll()` wipes every table. It is destructive, requires `ALLOW_DESTRUCTIVE_TESTS=true`, and runs only against the local stack or another throwaway project |
 
-Because the suite and the admin UI share one database, **`npm test` deletes
-whatever is in it**. Do not enter real driver data while tests are being run.
+The suites and the admin UI no longer share a database. Tests use `TEST_SUPABASE_*` (the local stack by default); the live project is refused by `destructiveGuardError()`. A dev server can still share the local test database, so stop `npm run dev` before running flow tests.
 
 ## Data model
 

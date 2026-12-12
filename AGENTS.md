@@ -155,6 +155,7 @@ npm run deploy           # build + deploy to Fly.io, then verify (see docs/deplo
 npm test                 # fast, DB-free suites only (<1s)
 npm run test:all         # everything incl. DB flows (needs TEST_SUPABASE_* - see Testing rules)
 npm run test:flows       # DB flows only
+npm run test:flow -- tests/flows/x.test.ts  # one DB flow file
 npm run sim -- --phone +919999000001 --as rider        # interactive REPL
 npm run sim -- --script scripts/rider-demo.txt         # scripted replay
 npm run sim -- --fresh   # wipe first (needs TEST_SUPABASE_* - see Testing rules)
@@ -173,9 +174,14 @@ npm run check:docs             # docs-vs-code drift guard (also runs in npm test
 1. **Sequential, never parallel** — `fileParallelism: false`. Suites share one DB. `npm test` runs only the fast, DB-free suites (top-level `*.test.ts`); `npm run test:all` runs the DB flows too. New flow tests go in `tests/flows/`.
 2. **Never point the suites at live data.** `truncateAll()` wipes tables in
    `beforeEach`/`afterAll`. Tests use `TEST_SUPABASE_URL` +
-   `TEST_SUPABASE_SERVICE_ROLE_KEY` (a throwaway project or dev branch) and
-   **refuse to wipe** when they are unset — `ALLOW_DESTRUCTIVE_TESTS=true` alone
-   is not enough. Running `npm test` against the live project deletes real
+   `TEST_SUPABASE_SERVICE_ROLE_KEY`, which must be the **local Supabase stack**
+   (`http://127.0.0.1:54321`, started with `cd server && supabase start`) or
+   another throwaway project. The live project URL is refused by
+   `destructiveGuardError`. Load `server/supabase/schema.sql` and
+   `scripts/enable-rls.sql` into the local database before the first run, and set
+   `ALLOW_DESTRUCTIVE_TESTS=true`. See `docs/testing.md`. The suites **refuse to
+   wipe** when they are unset — `ALLOW_DESTRUCTIVE_TESTS=true` alone is not
+   enough. Running `npm test` against the live project deletes real
    riders/drivers mid-conversation, which is what this guard prevents.
    **Every table with an FK to a wiped table must itself be wiped first** —
    `driver_daily` references `drivers`, so if it is left out the `drivers`

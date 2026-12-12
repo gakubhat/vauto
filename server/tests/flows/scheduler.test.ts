@@ -17,6 +17,7 @@ import {
   seedDriver,
   seedRider,
   setOfficeNumber,
+  setQuietWindow,
   setScheduling,
   setStaging,
   setTemplateCap,
@@ -37,6 +38,9 @@ beforeEach(async () => {
   messageLog.length = 0;
   await truncateAll();
   await setScheduling(true);
+  // These tests are about dispatch timing, not the quiet window. Disabling it
+  // keeps the suite deterministic no matter what time of day it runs.
+  await setQuietWindow(0, 0);
   // Deterministic staged-dispatch defaults for every test.
   await setStaging({ size: 10, intervalMinutes: 6, expandBelow: 3 });
   await setTemplateCap(5);
@@ -44,6 +48,7 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   await setScheduling(false);
+  await setQuietWindow(22, 7);
   await truncateAll();
 });
 

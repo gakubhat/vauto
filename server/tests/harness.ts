@@ -187,23 +187,43 @@ export async function stateOf(
 // ── DB ──
 
 function assertDestructiveAllowed(): void {
-  if (!config.allowDestructiveTests) {
+  const problem = destructiveGuardError({
+    allowDestructiveTests: config.allowDestructiveTests,
+    testSupabaseUrl: config.testSupabaseUrl,
+    liveSupabaseUrl: config.liveSupabaseUrl,
+  });
+  if (problem) {
     throw new Error(
-      'truncateAll() is destructive. Set ALLOW_DESTRUCTIVE_TESTS=true in .env to run tests.',
+      problem +
+        '\nStart the local stack with `cd server && supabase start`, then set\n' +
+        'TEST_SUPABASE_URL and TEST_SUPABASE_SERVICE_ROLE_KEY in .env from\n' +
+        '`supabase status`. Tests use those credentials automatically under\n' +
+        'NODE_ENV=test and never touch SUPABASE_URL.',
     );
   }
-  // The client must be pointed at a dedicated TEST project, not the live one.
-  // Without this, a routine `npm test` wipes real riders, drivers and trips -
-  // which is exactly how a live session gets deleted mid-conversation.
-  if (!config.testSupabaseUrl || config.supabaseUrl !== config.testSupabaseUrl) {
-    throw new Error(
-      'Refusing to wipe the database: tests must run against a dedicated TEST project.\n' +
-        'Create a throwaway Supabase project (or a dev branch) and set\n' +
-        'TEST_SUPABASE_URL and TEST_SUPABASE_SERVICE_ROLE_KEY in .env.\n' +
-        'Tests then use those credentials automatically under NODE_ENV=test and\n' +
-        'never touch SUPABASE_URL.',
-    );
+}
+
+/**
+ * Pure: decides whether a wipe may run. Exported so the guard itself is tested.
+ * The test URL must be set, must differ from the live URL, and the live URL
+ * must be known - otherwise a pasted live URL in TEST_SUPABASE_URL would pass.
+ */
+export function destructiveGuardError(opts: {
+  allowDestructiveTests: boolean;
+  testSupabaseUrl: string;
+  liveSupabaseUrl: string;
+}): string | null {
+  if (!opts.allowDestructiveTests) {
+    return 'truncateAll() is destructive. Set ALLOW_DESTRUCTIVE_TESTS=true in .env to run tests.';
   }
+  const norm = (u: string): string => u.trim().replace(/\/+$/, '').toLowerCase();
+  if (!opts.testSupabaseUrl || !opts.liveSupabaseUrl) {
+    return 'Refusing to wipe the database: TEST_SUPABASE_URL and SUPABASE_URL must both be set.';
+  }
+  if (norm(opts.testSupabaseUrl) === norm(opts.liveSupabaseUrl)) {
+    return 'Refusing to wipe the database: TEST_SUPABASE_URL is the LIVE project. Point it at a separate test project.';
+  }
+  return null;
 }
 
 /**
@@ -253,6 +273,11 @@ export async function setWarmBand(value: number): Promise<void> {
 
 export async function setHelpline(value: string | null): Promise<void> {
   await setSetting({ helpline: value });
+}
+
+/** Disable the quiet window in scheduler tests with `setQuietWindow(0, 0)`. */
+export async function setQuietWindow(start: number, end: number): Promise<void> {
+  await setSetting({ quiet_hours_start: start, quiet_hours_end: end });
 }
 
 export async function setOfficeNumber(value: string | null): Promise<void> {

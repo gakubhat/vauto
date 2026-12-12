@@ -13,6 +13,7 @@ import {
   riderStepAs,
   seedDriver,
   seedRider,
+  setHelpline,
   setOfficeNumber,
   setupMockSendMessage,
   truncateAll,
@@ -36,6 +37,9 @@ beforeEach(async () => {
   messageLog.length = 0;
   await truncateAll();
   await setOfficeNumber(OFFICE);
+  // The content assertion below needs to know which helpline text to expect.
+  // Settings survive truncateAll, so relying on a previous suite would leak.
+  await setHelpline(OFFICE);
 });
 afterAll(async () => {
   await truncateAll();

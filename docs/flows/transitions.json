@@ -211,6 +211,11 @@
         "action": "taps Change details"
       },
       {
+        "from": "awaiting_retry_choice",
+        "to": "idle",
+        "action": "anything else - drops the prompt and shows the menu"
+      },
+      {
         "from": "trip_assigned",
         "to": "ride_in_progress",
         "action": "driver enters the 4-digit code"

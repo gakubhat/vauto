@@ -12,7 +12,7 @@ import {
   updateTrip,
   type Trip,
 } from '../state/queries';
-import { getSession, upsertSession } from '../state/store';
+import { getSession, resetSession, upsertSession } from '../state/store';
 import { formatDistance } from './geo';
 import { istInstant, istYmd } from './schedule';
 import { sendTemplate, wamidOf } from '../whatsapp/api';
@@ -422,6 +422,14 @@ export async function acceptQuote(quoteId: string): Promise<AssignResult> {
     .maybeSingle();
   if (!quote) return { ok: false, reason: 'taken' };
 
+  // A quote is only live while pending. Without this, a button from an old
+  // message can assign a driver whose quote was withdrawn or lapsed.
+  // Withdrawn means another rider won the driver, so the caller can refresh the
+  // list and say the auto took another ride; anything else is simply gone.
+  if (quote.status !== 'pending') {
+    return { ok: false, reason: quote.status === 'withdrawn' ? 'conflict' : 'taken' };
+  }
+
   const trip = await getTrip(quote.trip_id as string);
   if (!trip) return { ok: false, reason: 'taken' };
   if (trip.status !== 'open') return { ok: false, reason: 'expired' };
@@ -648,6 +656,14 @@ export async function reopenTrip(trip: Trip): Promise<boolean> {
     cancelled_at: null,
     cancelled_by: null,
     cancel_reason: null,
+    // Everything from the previous run must be gone, or the scheduler expires
+    // the reopened trip again on its next pass.
+    pick_deadline_at: null,
+    next_lead_batch_at: null,
+    first_quote_at: null,
+    code_4digit: null,
+    reported_fare_paise: null,
+    fare_check_sent: false,
   });
   if (!ok) return false;
 
@@ -655,10 +671,20 @@ export async function reopenTrip(trip: Trip): Promise<boolean> {
   // staged dispatch would think everyone is already notified and expire it as
   // no-cover (the original offers are void - the trip is being re-run).
   await supabaseAdmin.from('lead_dispatches').delete().eq('trip_id', trip.id);
+  await supabaseAdmin.from('trip_otps').delete().eq('trip_id', trip.id);
+  // Old quotes are void. Pending ones would otherwise stay acceptable on the
+  // reopened trip, at a price quoted before the reset.
+  await supabaseAdmin
+    .from('quotes')
+    .update({ status: 'lapsed' })
+    .eq('trip_id', trip.id)
+    .eq('status', 'pending');
 
   const rider = await getRiderById(trip.rider_id);
   if (rider) {
-    await upsertSession(rider.phone, {
+    // Full reset, not a merge: choice_prompted and other stale keys from the
+    // previous run must not suppress the next quote list.
+    await resetSession(rider.phone, {
       state: 'collecting_quotes',
       role: 'rider',
       current_trip_id: trip.id,

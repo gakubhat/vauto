@@ -1,7 +1,9 @@
 import { beforeAll, beforeEach, afterAll, describe, it, expect } from 'vitest';
 import { supabaseAdmin } from '../../src/supabase/client';
 import { closeQuoteWindow, reopenTrip } from '../../src/lib/matching';
+import { runSchedulerTick } from '../../src/scheduler';
 import { getTrip } from '../../src/state/queries';
+import { upsertSession } from '../../src/state/store';
 import {
   DRIVER_A_PHONE,
   PICKUP,
@@ -60,6 +62,22 @@ describe('quote window expiry', () => {
     expect((await stateOf(RIDER_PHONE))?.state).toBe('collecting_quotes');
   }, 60000);
 
+  it('returns the rider to idle when they ignore the Try again prompt', async () => {
+    await seedRider();
+    await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+    const tripId = await postTrip();
+    await closeQuoteWindow((await getTrip(tripId)) as never);
+    expect((await stateOf(RIDER_PHONE))?.state).toBe('awaiting_retry_choice');
+
+    // Anything other than Try again / Change details must drop the prompt, not
+    // leave the session wedged in a state whose buttons no longer match.
+    await riderStep({ text: 'hello' });
+    expect((await stateOf(RIDER_PHONE))?.state).toBe('idle');
+
+    await riderStep({ text: 'auto' });
+    expect((await stateOf(RIDER_PHONE))?.state).toBe('awaiting_pickup_location');
+  }, 60000);
+
   it('Change details sends the rider back to pickup', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
@@ -116,6 +134,39 @@ describe('quote window expiry', () => {
     expect(trip?.leads_dispatched).toBe(true);
     expect((await stateOf(RIDER_PHONE))?.state).toBe('collecting_quotes');
     expect(findButtonId('quote_', DRIVER_A_PHONE)).toBeTruthy();
+  }, 60000);
+
+  it('clears the old pick deadline so the scheduler cannot expire it again', async () => {
+    await seedRider();
+    await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+    const tripId = await postTrip();
+    await driverStep(DRIVER_A_PHONE, { text: '70' });
+
+    // Window closes with a quote: the rider is shown the list and gets a deadline.
+    await closeQuoteWindow((await getTrip(tripId)) as never);
+    expect((await stateOf(RIDER_PHONE))?.data.choice_prompted).toBe(true);
+
+    // Deadline passes; the scheduler expires the trip and lapses the quote.
+    await supabaseAdmin
+      .from('trips')
+      .update({ pick_deadline_at: new Date(Date.now() - 60_000).toISOString() })
+      .eq('id', tripId);
+    await runSchedulerTick();
+    expect((await getTrip(tripId))?.status).toBe('expired');
+
+    // Simulate a stale choice flag from an older prompt surviving in session data.
+    await upsertSession(RIDER_PHONE, { data: { choice_prompted: true } });
+
+    const ok = await reopenTrip((await getTrip(tripId)) as never);
+    expect(ok).toBe(true);
+
+    const reopened = await getTrip(tripId);
+    expect(reopened?.pick_deadline_at).toBeNull();
+    expect((await stateOf(RIDER_PHONE))?.data.choice_prompted).not.toBe(true);
+
+    // The next scheduler pass must not immediately expire the reopened trip.
+    await runSchedulerTick();
+    expect((await getTrip(tripId))?.status).toBe('open');
   }, 60000);
 
   it('withdraws losing quotes and marks them lapsed', async () => {

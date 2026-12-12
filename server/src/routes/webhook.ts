@@ -132,6 +132,13 @@ export async function resolveRole(from: string): Promise<Session | null> {
   if (override) {
     if (override === 'driver') await ensureDriver(from);
     else await ensureRider(from);
+
+    const session = await getSession(from);
+    // Keep the conversation where it is while the pinned role is unchanged.
+    // Resetting on every message silently breaks every multi-step flow.
+    if (session?.role === override) return session;
+
+    // New session, or the office changed the role: start that flow clean.
     await upsertSession(from, { state: 'idle', role: override });
     return await getSession(from);
   }

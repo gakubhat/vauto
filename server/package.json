@@ -11,6 +11,8 @@
     "test": "vitest run",
     "test:all": "RUN_DB_TESTS=1 vitest run",
     "test:flows": "RUN_DB_TESTS=1 vitest run tests/flows",
+    "test:flow": "RUN_DB_TESTS=1 vitest run",
+    "test:flows:watch": "RUN_DB_TESTS=1 vitest tests/flows",
     "test:watch": "vitest",
     "sim": "tsx src/dev/simulate.ts",
     "tunnel": "bash ../scripts/tunnel.sh",

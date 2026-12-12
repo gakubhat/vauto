@@ -627,6 +627,9 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
         return;
       }
     }
+    // Ignoring the prompt must drop it. sendR only labels the state in the log;
+    // without this write the session stays here and the menu's buttons loop.
+    await resetSession(phone, { state: 'idle', role: 'rider' });
     return sendR(phone, tpl.riderMenu(lang), 'idle');
   }
 

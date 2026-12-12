@@ -86,6 +86,23 @@ describe('deleting a driver', () => {
     expect((await supabaseAdmin.from('trips').select('driver_id').eq('id', tripId).single()).data)
       .toBeTruthy();
 
+    // Historical driver-owned rows must not block deletion.
+    const { error: subError } = await supabaseAdmin.from('subscriptions').insert({
+      id: crypto.randomUUID(),
+      driver_id: driverId,
+      paid_amount_paise: 19900,
+      paid_via: 'cash',
+      valid_until: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+    });
+    expect(subError).toBeNull();
+    const { error: dailyError } = await supabaseAdmin.from('driver_daily').insert({
+      driver_id: driverId,
+      day: '2026-01-15',
+      leads_sent: 3,
+      quotes_sent: 2,
+    });
+    expect(dailyError).toBeNull();
+
     await deleteDriverCompletely(driverId);
 
     const { data: driver } = await supabaseAdmin.from('drivers').select('id').eq('id', driverId);
@@ -113,5 +130,17 @@ describe('deleting a driver', () => {
       .select('id')
       .eq('driver_id', driverId);
     expect((dispatches ?? []).length).toBe(0);
+
+    const { data: daily } = await supabaseAdmin
+      .from('driver_daily')
+      .select('driver_id')
+      .eq('driver_id', driverId);
+    expect((daily ?? []).length).toBe(0);
+
+    const { data: subscriptions } = await supabaseAdmin
+      .from('subscriptions')
+      .select('id')
+      .eq('driver_id', driverId);
+    expect((subscriptions ?? []).length).toBe(0);
   }, 60000);
 });

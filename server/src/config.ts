@@ -47,6 +47,9 @@ export const config = {
 
   supabaseUrl: useTestDb ? testSupabaseUrl : required('SUPABASE_URL'),
   supabaseSecretKey: useTestDb ? testSupabaseSecretKey : required('SUPABASE_SERVICE_ROLE_KEY'),
+  // The live project URL as written in .env, kept even when the client is
+  // switched to the test project. The destructive guard compares against it.
+  liveSupabaseUrl: process.env.SUPABASE_URL ?? '',
   // Non-empty only when a dedicated test project is configured. The destructive
   // guard compares the live client's URL against this.
   testSupabaseUrl,

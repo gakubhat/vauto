@@ -52,6 +52,8 @@ export async function deleteRiderCompletely(riderId: string): Promise<DeleteResu
  * Everything a driver owns, including their KYC documents.
  * Trips they drove are anonymised (driver_id -> NULL) rather than deleted,
  * because those trips are part of a rider's history and of the analytics.
+ * Driver-owned rows are removed explicitly: the schema must not be relied on
+ * to cascade, or a rebuilt database leaves deletion failing on an FK.
  */
 export async function deleteDriverCompletely(driverId: string): Promise<DeleteResult> {
   const { data: driver } = await supabaseAdmin
@@ -73,7 +75,22 @@ export async function deleteDriverCompletely(driverId: string): Promise<DeleteRe
     .eq('driver_id', driverId);
   const drivenIds = ((driven ?? []) as Array<{ id: string }>).map((t) => t.id);
 
-  // Quotes, dispatches and subscriptions cascade from drivers now.
+  const removeOwned = async (table: string): Promise<void> => {
+    const { error } = await supabaseAdmin.from(table).delete().eq('driver_id', driverId);
+    if (error) throw new Error(`${table}: ${error.message}`);
+  };
+
+  // Detach trips before removing the driver. They stay in the rider's history.
+  const { error: tripError } = await supabaseAdmin
+    .from('trips')
+    .update({ driver_id: null })
+    .eq('driver_id', driverId);
+  if (tripError) throw new Error(`trips: ${tripError.message}`);
+
+  for (const table of ['quotes', 'lead_dispatches', 'subscriptions', 'driver_daily']) {
+    await removeOwned(table);
+  }
+
   await supabaseAdmin.from('ratings').delete().eq('target_id', driverId);
   await supabaseAdmin.from('conversation_sessions').delete().eq('phone', d?.phone ?? '__none__');
 

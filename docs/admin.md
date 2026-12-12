@@ -104,7 +104,7 @@ phone number from a call.
 - **Lead dispatches**: every driver offered, distance, sent/delivered/read timestamps
 - **Event timeline**: everything from the `events` table in order
 - **Message log**: full `bot_messages` transcript for the trip
-- Actions: force a status change with an optional **cancel reason** and **resolution note**. Closing a disputed trip keeps the note (shown on the trip and logged as `dispute_resolved`) and messages the rider that it is resolved, so they are not left wondering. **Reopen** is not a plain status flip — it resets the trip and re-dispatches, so a finished trip can never come back `open` with `leads_dispatched` still set and no drivers told
+- Actions: force a status change with an optional **cancel reason** and **resolution note**. Closing a disputed trip keeps the note (shown on the trip and logged as `dispute_resolved`) and messages the rider that it is resolved, so they are not left wondering. **Reopen** is not a plain status flip — it resets the trip, clears the old pick deadline and choice prompt, lapses old quotes and re-dispatches, so a finished trip can never come back `open` with `leads_dispatched` still set, no drivers told, or a stale deadline that expires it again on the next scheduler pass
 
 ### Help — the queue that makes "we'll call you" true
 
@@ -158,8 +158,9 @@ for `one_active_trip_per_rider`.
 Role override is a corrective action for a wrong role, not a general reset, and it works in
 **both** directions: a rider wrongly on the driver flow can be switched to rider and vice versa. The
 choice is stored in `role_overrides` and consulted before the tables, because the session row that
-would otherwise carry the role is deleted by the 24h cleanup. *Clear override* returns the phone to
-automatic resolution.
+would otherwise carry the role is deleted by the 24h cleanup. Pinning the role the user already has
+preserves the current conversation state; changing the role starts the new flow at `idle`. *Clear
+override* returns the phone to automatic resolution.
 
 ## API
 
@@ -248,6 +249,12 @@ approved, and never see a lead.
 **Approve/Reject is hidden once a driver is approved** — re-approving silently
 resets the trial, so only *Suspend* is offered. Deletion appears only when
 `ALLOW_ADMIN_DELETE=true`, and the server rejects the request regardless of the UI.
+
+**Deleting a driver removes what he owns, not the riders' history.** Trips he
+drove are detached (`driver_id` → `NULL`), while quotes, lead dispatches,
+subscriptions, daily stats and his KYC files are removed. The code deletes those
+rows explicitly rather than relying on FK cascades, so deletion also works on a
+rebuilt database where `driver_daily` is still `NO ACTION`.
 
 ## Not in the admin for MVP
 

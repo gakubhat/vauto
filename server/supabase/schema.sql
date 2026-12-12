@@ -91,7 +91,7 @@ CREATE TABLE trips (
   id UUID PRIMARY KEY,
   trip_number SERIAL,
   rider_id UUID NOT NULL REFERENCES riders(id),
-  driver_id UUID REFERENCES drivers(id),
+  driver_id UUID REFERENCES drivers(id) ON DELETE SET NULL,
   status trip_status NOT NULL DEFAULT 'open',
   pickup_lat DOUBLE PRECISION,
   pickup_lng DOUBLE PRECISION,
@@ -159,7 +159,7 @@ CREATE INDEX idx_ratings_target ON ratings(target_id);
 CREATE TABLE quotes (
   id UUID PRIMARY KEY,
   trip_id UUID NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
-  driver_id UUID NOT NULL REFERENCES drivers(id),
+  driver_id UUID NOT NULL REFERENCES drivers(id) ON DELETE CASCADE,
   amount_paise INTEGER NOT NULL,
   status quote_status NOT NULL DEFAULT 'pending',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -172,7 +172,7 @@ CREATE INDEX idx_quotes_driver ON quotes(driver_id);
 CREATE TABLE lead_dispatches (
   id UUID PRIMARY KEY,
   trip_id UUID NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
-  driver_id UUID NOT NULL REFERENCES drivers(id),
+  driver_id UUID NOT NULL REFERENCES drivers(id) ON DELETE CASCADE,
   distance_km DOUBLE PRECISION,
   channel TEXT NOT NULL DEFAULT 'interactive',   -- interactive | template
   template_name TEXT,
@@ -194,7 +194,7 @@ CREATE TABLE trip_otps (
 
 CREATE TABLE subscriptions (
   id UUID PRIMARY KEY,
-  driver_id UUID NOT NULL REFERENCES drivers(id),
+  driver_id UUID NOT NULL REFERENCES drivers(id) ON DELETE CASCADE,
   paid_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   paid_amount_paise INTEGER NOT NULL,
   paid_via paid_via_type NOT NULL,

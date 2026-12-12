@@ -5,7 +5,7 @@ Two tools, same engine:
 1. **A CLI simulator** — drive the bot by hand, see exactly what a rider or driver would see. For exploring a flow and eyeballing state correctness.
 2. **vitest suites** — the same engine driven by assertions. For locking behaviour in so it cannot regress.
 
-Both run against the **real Supabase project** from `.env`, with the outbound transport replaced so no message ever reaches Meta.
+Both run against the **local Supabase test stack** configured by `TEST_SUPABASE_*`, with the outbound transport replaced so no message ever reaches Meta. They never use the live project.
 
 ## Why this matters here
 
@@ -32,7 +32,6 @@ sendMessage() is mocked and every payload is captured in messageLog[].
 | `setupMockSendMessage()` | Installs the `sendMessage` mock |
 | `riderStep(input)` | Feed an input to the rider handler |
 | `driverStep(phone, input)` | Feed an input to a specific driver |
-| `inboundWebhook(payload)` | Feed a **raw webhook payload** — exercises role resolution and routing, not just the handlers |
 | `findButtonId(prefix, toPhone?)` | Last button/list ID matching a prefix, e.g. `findButtonId('accept_quote_')` |
 | `messagesTo(phone)` | All messages sent to one number |
 | `messagesSince(n)` | Everything after index `n` — for asserting "sent after this action" |
@@ -125,10 +124,12 @@ Paths are relative to `server/tests/`. **Flow suites need the dedicated test dat
 | Command | Runs | Needs a DB? |
 |---|---|---|
 | `npm test` | Pure suites only (top-level `*.test.ts`) | No — finishes in under a second |
+| `npm run test:flow -- tests/flows/foo.test.ts` | One DB flow file (or a name filter) | Yes |
 | `npm run test:flows` | The DB flow suites only | Yes |
+| `npm run test:flows:watch` | The flow suites in watch mode | Yes |
 | `npm run test:all` | Everything | Yes |
 
-The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_TESTS=1` (set by `test:flows` and `test:all`). That keeps a routine `npm test` instant, and stops a full ~15-minute run on every change. `RUN_DB_TESTS` is separate from the destructive-test guard — a full run still needs `TEST_SUPABASE_*` (see Rules).
+The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_TESTS=1` (set by `test:flow`, `test:flows`, `test:flows:watch` and `test:all`). That keeps a routine `npm test` instant. On the local stack the full flow suite takes about a minute; a remote test project is much slower. `RUN_DB_TESTS` is separate from the destructive-test guard — a full run still needs `TEST_SUPABASE_*` (see Rules).
 
 ### Pure — no database
 
@@ -179,8 +180,20 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 3. **Assert on state, DB, and messages** — messages alone can pass while the state is wrong.
 4. **When fixing a bug, add the test that would have caught it.** Assert the specific thing that was broken (e.g. after accepting a quote, `stateOf()` must be `trip_assigned`, and no menu must be sent).
 5. **30s timeout** for full-lifecycle tests — they hit the real database.
-6. **Never run against a project holding real users.** `truncateAll()` is destructive. Set `TEST_SUPABASE_URL` + `TEST_SUPABASE_SERVICE_ROLE_KEY` to a dedicated throwaway project (a Supabase dev branch works); under `NODE_ENV=test` the client uses those and **never** `SUPABASE_URL`. If they are blank, `npm test` fails loudly instead of wiping live data. `ALLOW_DESTRUCTIVE_TESTS=true` is a second opt-in, not the guard.
+6. **Never run against a project holding real users.** `truncateAll()` is destructive. Set `TEST_SUPABASE_URL` + `TEST_SUPABASE_SERVICE_ROLE_KEY` to the **local Supabase stack** (`http://127.0.0.1:54321` and its secret key from `supabase status`), or to another throwaway project. Under `NODE_ENV=test` the client uses those and **never** `SUPABASE_URL`. `destructiveGuardError()` refuses when the test URL equals the live URL (ignoring case and trailing slash) or when either is blank. `ALLOW_DESTRUCTIVE_TESTS=true` is a second opt-in, not the guard.
 7. **Stop `npm run dev` before `npm test`.** The dev server starts its own 60s scheduler against the same database, so it can dispatch, expire, or open dispute requests for trips a test just created — the classic cause of a suite that passes alone and fails in a full run.
+
+### Local test database — setup
+
+```bash
+cd server
+supabase start                       # Docker (OrbStack/Docker Desktop) must be running
+supabase status                      # prints API URL and keys
+docker exec -i supabase_db_server psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/schema.sql
+docker exec -i supabase_db_server psql -U postgres -d postgres -v ON_ERROR_STOP=1 < ../scripts/enable-rls.sql
+```
+
+Then in `.env`: `TEST_SUPABASE_URL=http://127.0.0.1:54321`, `TEST_SUPABASE_SERVICE_ROLE_KEY=<secret key>`, `ALLOW_DESTRUCTIVE_TESTS=true`. Keep `SUPABASE_URL` on live. Run `supabase stop` when finished.
 
 ### Example
 
