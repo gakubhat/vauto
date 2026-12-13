@@ -174,6 +174,24 @@ const T: Record<string, Entry> = {
     en: 'Our office has reviewed your trip and closed it. You can book again whenever you like. Thanks for your patience.',
     kn: 'ನಮ್ಮ ಕಛೇರಿ ನಿಮ್ಮ ಪ್ರಯಾಣವನ್ನು ಪರಿಶೀಲಿಸಿ ಮುಚ್ಚಿದೆ. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಬುಕ್ ಮಾಡಬಹುದು. ತಾಳ್ಮೆಗೆ ಧನ್ಯವಾದ.',
   },
+  // The office closed the trip from the dashboard. The office is a person, so
+  // say so plainly; the rider is not left waiting on a trip that is gone.
+  office_cancelled: {
+    en: 'Our office cancelled this trip. You can book again whenever you like.',
+    kn: 'ನಮ್ಮ ಕಛೇರಿ ಈ ಪ್ರಯಾಣವನ್ನು ರದ್ದು ಮಾಡಿದೆ. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಬುಕ್ ಮಾಡಬಹುದು.',
+  },
+  office_expired: {
+    en: 'Our office closed this trip. You can book again whenever you like.',
+    kn: 'ನಮ್ಮ ಕಛೇರಿ ಈ ಪ್ರಯಾಣವನ್ನು ಮುಚ್ಚಿದೆ. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಬುಕ್ ಮಾಡಬಹುದು.',
+  },
+  office_completed: {
+    en: 'Our office marked this trip complete. You can book again whenever you like.',
+    kn: 'ನಮ್ಮ ಕಛೇರಿ ಈ ಪ್ರಯಾಣವನ್ನು ಪೂರ್ಣಗೊಳಿಸಿದೆ. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಬುಕ್ ಮಾಡಬಹುದು.',
+  },
+  office_closed_driver: {
+    en: 'Our office closed this trip. You are free for other trips.',
+    kn: 'ನಮ್ಮ ಕಛೇರಿ ಈ ಪ್ರಯಾಣವನ್ನು ಮುಚ್ಚಿದೆ. ನೀವು ಬೇರೆ ಪ್ರಯಾಣಗಳಿಗೆ ಲಭ್ಯರಿದ್ದೀರಿ.',
+  },
   // Optional, after the ride: fills in the drop coordinates a typed
   // destination left out. Never blocks the trip.
   drop_proof_completed: {

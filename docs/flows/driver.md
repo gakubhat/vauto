@@ -126,11 +126,13 @@ stateDiagram-v2
     awaiting_cancel_reason_text --> awaiting_cancel_reason_text : empty - re-prompt
     awaiting_cancel_reason --> idle : picks a reason - trip reopened and re-offered
     awaiting_cancel_reason_text --> idle : types a reason - trip reopened and re-offered
+    trip_assigned --> idle : office closes the trip - driver told, free for leads
+    awaiting_ride_otp --> idle : office closes the trip - driver told, free for leads
+    ride_in_progress --> idle : office closes the trip - driver told, free for leads
     en_route --> awaiting_ride_otp : taps I have arrived
     en_route --> awaiting_cancel_confirm : taps Cancel
     en_route --> en_route : anything else - re-prompt
     idle --> en_route : taps I am on the way
-    trip_assigned --> [*]
 ```
 
 <!-- DIAGRAM:END -->
@@ -264,6 +266,7 @@ and `trips.cancel_reason` holds the typed text.
 11. **Office changes a role** — only staff can move a phone between `riders` and `drivers`. The session is deleted by staff action so the new role takes effect on the next message.
 12. **Newly approved driver says "Hi"** — he is told he is all set and will be messaged when a trip comes up, **not** told to quote. The fall-through used to send *"reply with a number to quote"*, which instructs a driver to act on a trip that was never dispatched to him. A driver with open trips and says "Hi" gets the count and the nudge to price instead.
 13. **Office number messages the bot** — dropped by design, logged as inbound with body `(office reply - not processed)`. The office answers alerts from this number, so without the guard their reply would start a rider/driver signup with staff. **Consequence: the office number cannot test the bot, and cannot itself be a rider or driver.**
+14. **The office closes the trip** — the driver is told it is closed and dropped to `idle` instead of riding to a pickup that no longer exists. Closing a trip he already finished with DONE leaves his rating prompt alone. Deleting his account releases a live trip the same way: an assigned or arrived ride is reopened for the other drivers, and one already `in_progress` is cancelled with the rider told.
 
 ## Deferred (documented, not built)
 

@@ -344,6 +344,26 @@
         "from": "awaiting_cancel_reason_text",
         "to": "idle",
         "action": "types a reason - trip cancelled"
+      },
+      {
+        "from": "trip_assigned",
+        "to": "idle",
+        "action": "office closes the trip - rider told, free to book"
+      },
+      {
+        "from": "collecting_quotes",
+        "to": "idle",
+        "action": "office closes the trip - rider told, free to book"
+      },
+      {
+        "from": "ride_in_progress",
+        "to": "idle",
+        "action": "office closes the trip - rider told, free to book"
+      },
+      {
+        "from": "awaiting_completion_confirm",
+        "to": "idle",
+        "action": "office closes the trip - stale Yes/No can no longer change it"
       }
     ]
   },
@@ -593,6 +613,21 @@
         "from": "awaiting_cancel_reason_text",
         "to": "idle",
         "action": "types a reason - trip reopened and re-offered"
+      },
+      {
+        "from": "trip_assigned",
+        "to": "idle",
+        "action": "office closes the trip - driver told, free for leads"
+      },
+      {
+        "from": "awaiting_ride_otp",
+        "to": "idle",
+        "action": "office closes the trip - driver told, free for leads"
+      },
+      {
+        "from": "ride_in_progress",
+        "to": "idle",
+        "action": "office closes the trip - driver told, free for leads"
       },
       {
         "from": "en_route",

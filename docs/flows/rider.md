@@ -129,6 +129,10 @@ stateDiagram-v2
     awaiting_cancel_reason_text --> awaiting_cancel_reason_text : empty - re-prompt
     awaiting_cancel_reason --> idle : picks a reason - trip cancelled
     awaiting_cancel_reason_text --> idle : types a reason - trip cancelled
+    trip_assigned --> idle : office closes the trip - rider told, free to book
+    collecting_quotes --> idle : office closes the trip - rider told, free to book
+    ride_in_progress --> idle : office closes the trip - rider told, free to book
+    awaiting_completion_confirm --> idle : office closes the trip - stale Yes/No can no longer change it
     awaiting_name --> [*]
 ```
 
@@ -239,3 +243,4 @@ and `trips.cancel_reason` holds the typed text.
 20. **Two riders pick the same driver** — Postgres assigns exactly one (the unique index decides). The loser gets *"That auto just took another ride"* and the **refreshed list**, on which that driver is already gone (his other quotes were withdrawn). If nothing is left and the window has closed, the trip expires with **Try again**.
 21. **The rider never picks** — once the window closes with quotes, the rider has `pick_deadline_minutes` (default 30) to choose. The deadline is stamped **when the list is shown**, not at window close, so a delayed scheduler cannot cut it short. After it, the trip expires, offers **Try again**, and frees them to book again. Without it, an open trip would block them via `one_active_trip_per_rider` indefinitely.
 22. **The quote list order** — cheapest first, then whoever replied first, then the better-rated driver, so equal prices are not ordered by luck. The rider still chooses; the platform never hides a cheaper option or reorders to favour a driver.
+23. **The office closes the trip** — cancelling, completing, expiring or disputing it from Trip Detail messages the rider in plain words and resets the conversation to `idle`, so the next message is a normal booking. Without the reset a stale `trip_assigned` session answered every message with a cancelled trip's status and blocked new bookings. A resolved dispute keeps its own message and is sent exactly once; re-closing an already-closed trip sends nothing.

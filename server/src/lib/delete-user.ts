@@ -3,10 +3,41 @@ import { config } from '../config';
 import { supabaseAdmin } from '../supabase/client';
 import { recordEvent } from './events';
 import { removeObject } from './storage';
+import { reopenTrip } from './matching';
+import { closeTripByOffice } from './close-trip';
+import type { Trip } from '../state/queries';
 
 export interface DeleteResult {
   ok: boolean;
   deleted: Record<string, number>;
+}
+
+const LIVE_TRIP_STATUSES = ['assigned', 'arrived', 'in_progress'];
+
+async function liveTripsOfDriver(driverId: string): Promise<Trip[]> {
+  const { data } = await supabaseAdmin
+    .from('trips')
+    .select('*')
+    .eq('driver_id', driverId)
+    .in('status', LIVE_TRIP_STATUSES);
+  return (data ?? []) as Trip[];
+}
+
+/**
+ * The driver no longer exists, so their live trip must not stay assigned to
+ * nobody: the rider would be blocked by one_active_trip_per_rider forever and
+ * no driver could ever advance the trip. A ride that has not started goes back
+ * on the road for the other drivers; one already under way is closed by the
+ * office and the rider told, because sending a second auto mid-ride is worse.
+ */
+async function releaseLiveTrips(trips: Trip[]): Promise<void> {
+  for (const trip of trips) {
+    if (trip.status === 'in_progress') {
+      await closeTripByOffice(trip, 'cancelled', { reason: 'driver_account_deleted' });
+      continue;
+    }
+    await reopenTrip(trip);
+  }
 }
 
 async function removeFromStorage(url: string | null, bucket: string): Promise<void> {
@@ -74,6 +105,7 @@ export async function deleteDriverCompletely(driverId: string): Promise<DeleteRe
     .select('id')
     .eq('driver_id', driverId);
   const drivenIds = ((driven ?? []) as Array<{ id: string }>).map((t) => t.id);
+  const liveTrips = await liveTripsOfDriver(driverId);
 
   const removeOwned = async (table: string): Promise<void> => {
     const { error } = await supabaseAdmin.from(table).delete().eq('driver_id', driverId);
@@ -101,7 +133,13 @@ export async function deleteDriverCompletely(driverId: string): Promise<DeleteRe
   }
 
   const { error } = await supabaseAdmin.from('drivers').delete().eq('id', driverId);
-  if (error) throw new Error(`drivers: ${error.message}`);
+  if (error) {
+    // The trips are already detached; never leave them assigned to nobody.
+    await releaseLiveTrips(liveTrips);
+    throw new Error(`drivers: ${error.message}`);
+  }
+
+  await releaseLiveTrips(liveTrips);
 
   recordEvent('user_deleted', {
     actorRole: 'office',

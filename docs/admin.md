@@ -104,7 +104,7 @@ phone number from a call.
 - **Lead dispatches**: every driver offered, distance, sent/delivered/read timestamps
 - **Event timeline**: everything from the `events` table in order
 - **Message log**: full `bot_messages` transcript for the trip
-- Actions: force a status change with an optional **cancel reason** and **resolution note**. Closing a disputed trip keeps the note (shown on the trip and logged as `dispute_resolved`) and messages the rider that it is resolved, so they are not left wondering. **Reopen** is not a plain status flip — it resets the trip, clears the old pick deadline and choice prompt, lapses old quotes and re-dispatches, so a finished trip can never come back `open` with `leads_dispatched` still set, no drivers told, or a stale deadline that expires it again on the next scheduler pass
+- Actions: force a status change with an optional **cancel reason** and **resolution note**. Every close goes through one routine: the status is written, the **rider and the driver are both messaged**, and both conversations are reset — a bare row update left the rider stuck in `trip_assigned` (unable to book again) and the driver riding to a pickup that no longer existed. Closing a disputed trip keeps the note (shown on the trip and logged as `dispute_resolved`) and messages the rider that it is resolved exactly once, so they are not left wondering. Re-closing an already-closed trip sends nothing. **Reopen** is not a plain status flip — it resets the trip, clears the old pick deadline and choice prompt, lapses old quotes and re-dispatches, so a finished trip can never come back `open` with `leads_dispatched` still set, no drivers told, or a stale deadline that expires it again on the next scheduler pass
 
 ### Help — the queue that makes "we'll call you" true
 
@@ -184,7 +184,7 @@ override* returns the phone to automatic resolution.
 | POST | `/riders/:id/role` | Office role override (`rider` \| `driver` \| `auto` to clear) |
 | GET | `/trips` | List (`?status=&q=&page=`) |
 | GET | `/trips/:id` | Detail — includes quotes, dispatches, events and messages |
-| POST | `/trips/:id/status` | `{ status, reason?, resolution_note? }`. Reopening resets and re-dispatches; closing a dispute records the note and notifies the rider |
+| POST | `/trips/:id/status` | `{ status, reason?, resolution_note? }`. Reopening resets and re-dispatches; closing messages the rider **and** the driver and resets both sessions, and a resolved dispute records the note |
 | GET | `/events` | Timeline (`?trip_id=`) |
 | GET | `/sessions` | Live sessions |
 | POST | `/sessions/:phone/reset` | **Recovery.** `{ to: 'idle' \| 'clear' }` — reset the session to idle, or delete it so the role re-resolves. Never touches a live trip |
@@ -255,6 +255,12 @@ drove are detached (`driver_id` → `NULL`), while quotes, lead dispatches,
 subscriptions, daily stats and his KYC files are removed. The code deletes those
 rows explicitly rather than relying on FK cascades, so deletion also works on a
 rebuilt database where `driver_daily` is still `NO ACTION`.
+
+A **live trip is released before the driver goes**: an assigned or arrived ride
+is reopened and re-dispatched to the other drivers, and one already `in_progress`
+is cancelled with the rider told. Detaching alone used to leave `assigned` with
+`driver_id = NULL`, which blocks the rider on `one_active_trip_per_rider` forever
+and can never be advanced by anyone.
 
 ## Not in the admin for MVP
 

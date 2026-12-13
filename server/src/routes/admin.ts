@@ -13,9 +13,9 @@ import {
   setRoleOverride,
 } from '../state/queries';
 import { reopenTrip } from '../lib/matching';
+import { closeTripByOffice, type OfficeCloseStatus } from '../lib/close-trip';
 import { deleteDriverCompletely, deleteRiderCompletely } from '../lib/delete-user';
 import { notifyDriverOfApproval } from '../lib/notify-driver';
-import { resolveDispute } from '../lib/dispute';
 import { buildSettingsPatch } from '../lib/settings';
 import { signedUrl } from '../lib/storage';
 import { addKycDocument, requestKycDocuments } from '../lib/kyc';
@@ -554,30 +554,16 @@ adminRouter.post('/trips/:id/status', authenticate, async (req: Request, res: Re
     return res.json(data);
   }
 
-  const patch: Record<string, unknown> = { status };
-  if (status === 'cancelled') {
-    patch.cancelled_at = new Date().toISOString();
-    patch.cancelled_by = 'office';
-    patch.cancel_reason = reason ?? null;
-  }
-  if (status === 'completed') patch.completed_at = new Date().toISOString();
-  const note = typeof resolution_note === 'string' ? resolution_note.trim().slice(0, 500) : '';
-  if (note) patch.resolution_note = note;
+  // Every close goes through one place: status, both parties told, and both
+  // sessions reset. A bare row update used to strand the rider in their old
+  // state and leave the driver riding to a pickup that no longer existed.
+  const ok = await closeTripByOffice(before, status as OfficeCloseStatus, {
+    reason,
+    note: typeof resolution_note === 'string' ? resolution_note : '',
+  });
+  if (!ok) return res.status(400).json({ error: 'could not update trip' });
 
-  const { data, error } = await supabaseAdmin
-    .from('trips')
-    .update(patch)
-    .eq('id', id)
-    .select()
-    .single();
-  if (error) return res.status(400).json({ error: error.message });
-
-  // Leaving `disputed` is the office's ruling. Record it (so it is auditable)
-  // and tell the rider, who is otherwise left wondering and blocked.
-  if (before.status === 'disputed' && (status === 'completed' || status === 'cancelled')) {
-    await resolveDispute(before, status, note);
-  }
-
+  const { data } = await supabaseAdmin.from('trips').select().eq('id', id).single();
   res.json(data);
 });
 

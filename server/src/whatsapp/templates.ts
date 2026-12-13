@@ -442,6 +442,24 @@ export function tripCancelled(lang: Lang): OutMessage {
   return { kind: 'text', body: t('cancelled', lang) };
 }
 
+/** The office closed the trip from the dashboard. */
+export function officeClosed(
+  lang: Lang,
+  kind: 'cancelled' | 'completed' | 'expired',
+): OutMessage {
+  const key =
+    kind === 'cancelled'
+      ? 'office_cancelled'
+      : kind === 'completed'
+        ? 'office_completed'
+        : 'office_expired';
+  return { kind: 'text', body: t(key, lang) };
+}
+
+export function officeClosedDriver(lang: Lang): OutMessage {
+  return { kind: 'text', body: t('office_closed_driver', lang) };
+}
+
 /** Predefined reasons; the last row asks for a typed reason instead. */
 export function cancelReasonList(lang: Lang, kind: 'rider' | 'driver'): OutMessage {
   const rows =
