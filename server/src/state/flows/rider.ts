@@ -4,6 +4,7 @@ import { recordEvent } from '../../lib/events';
 import { estimateRoadKm } from '../../lib/geo';
 import { resolveAddress } from '../../lib/geocode';
 import { send } from '../../lib/send';
+import { recordRating } from '../../lib/ratings';
 import { closeQuoteWindow, dispatchLeads, noCoverExpire, placeLabel, quoteWindowClosed, reopenTrip, sendRiderQuoteList } from '../../lib/matching';
 import { openHelpRequest } from '../../lib/help';
 import { handleHelpRequest, isHelpRequest } from '../../lib/help-command';
@@ -58,29 +59,6 @@ async function afterCompletion(phone: string, tripId: string, lang: Lang): Promi
   }
   await upsertSession(phone, { state: 'awaiting_rating' });
   return sendR(phone, tpl.rateList(lang, driver?.name ?? 'Driver'), 'awaiting_rating', tripId);
-}
-
-async function recordRating(
-  tripId: string,
-  byRole: 'rider' | 'driver',
-  targetId: string,
-  stars: number,
-): Promise<void> {
-  await supabaseAdmin.from('ratings').upsert(
-    { id: uuid(), trip_id: tripId, by_role: byRole, target_id: targetId, stars },
-    { onConflict: 'trip_id,by_role' },
-  );
-  const table = byRole === 'rider' ? 'drivers' : 'riders';
-  const { data: target } = await supabaseAdmin
-    .from(table)
-    .select('rating_avg, rating_count')
-    .eq('id', targetId)
-    .single();
-  const row = target as { rating_avg: number; rating_count: number } | null;
-  const count = (row?.rating_count ?? 0) + 1;
-  const avg = ((row?.rating_avg ?? 0) * (row?.rating_count ?? 0) + stars) / count;
-  await supabaseAdmin.from(table).update({ rating_avg: avg, rating_count: count }).eq('id', targetId);
-  recordEvent('rated', { actorRole: byRole, actorId: targetId, tripId, properties: { stars } });
 }
 
 /** `slot_20261003_15` / `hour_20261003_15` -> the IST date part. */

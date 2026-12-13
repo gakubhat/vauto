@@ -249,7 +249,7 @@ Leads for a scheduled trip normally go out `scheduled_lead_hours` (default 2) be
 | Driver drops out | The trip is reopened, other nearby drivers are **re-dispatched immediately**, and the rider is told another auto is being found. Without the re-dispatch the rider would wait out the whole quote window with nobody alerted |
 | End | Driver sends `DONE` → the ride is over for the driver: he is **released immediately** and asked to rate the rider, and the rider is notified. The trip stays `in_progress` until the rider confirms, so the rider is never able to book a second trip or dodge the dispute clock |
 | Dispute | Rider says No, or does not respond within `dispute_hours` (default 24) → trip `in_progress` → `disputed`. The scheduler opens a dispute help request and alerts the office either way, including the silence case where pg_cron can only flip the status |
-| Rating | Both directions, 1–5, after completion |
+| Rating | Both directions, 1–5, after completion. Each trip counts once per side: a repeated or changed rating replaces the earlier one, and the average is recomputed from the stored ratings |
 | Fare check | Optional (setting, off by default in MVP): *"Ramesh quoted ₹70 — did you pay ₹70?"* Feeds quoted-vs-paid data |
 
 ## Helpline

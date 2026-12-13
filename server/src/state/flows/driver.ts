@@ -2,6 +2,7 @@ import { v4 as uuid } from 'uuid';
 import { supabaseAdmin } from '../../supabase/client';
 import { recordEvent } from '../../lib/events';
 import { send } from '../../lib/send';
+import { recordRating } from '../../lib/ratings';
 import { parseAmount } from '../../lib/money';
 import { resolveAddress } from '../../lib/geocode';
 import {
@@ -42,29 +43,6 @@ async function sendD(
   tripId?: string | null,
 ): Promise<void> {
   await send(phone, 'driver', msg, { sessionState: state, tripId: tripId ?? null });
-}
-
-async function recordRating(
-  tripId: string,
-  byRole: 'rider' | 'driver',
-  targetId: string,
-  stars: number,
-): Promise<void> {
-  await supabaseAdmin.from('ratings').upsert(
-    { id: uuid(), trip_id: tripId, by_role: byRole, target_id: targetId, stars },
-    { onConflict: 'trip_id,by_role' },
-  );
-  const table = byRole === 'rider' ? 'drivers' : 'riders';
-  const { data: target } = await supabaseAdmin
-    .from(table)
-    .select('rating_avg, rating_count')
-    .eq('id', targetId)
-    .single();
-  const row = target as { rating_avg: number; rating_count: number } | null;
-  const count = (row?.rating_count ?? 0) + 1;
-  const avg = ((row?.rating_avg ?? 0) * (row?.rating_count ?? 0) + stars) / count;
-  await supabaseAdmin.from(table).update({ rating_avg: avg, rating_count: count }).eq('id', targetId);
-  recordEvent('rated', { actorRole: byRole, actorId: targetId, tripId, properties: { stars } });
 }
 
 export async function handleDriverMessage(phone: string, input: DriverInput): Promise<void> {
