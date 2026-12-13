@@ -5,6 +5,7 @@ import { send } from '../../lib/send';
 import { parseAmount } from '../../lib/money';
 import { resolveAddress } from '../../lib/geocode';
 import {
+  RIDE_RUN_RESET,
   dispatchLeads,
   noCoverExpire,
   quoteWindowClosed,
@@ -32,6 +33,7 @@ export interface DriverInput {
 }
 
 const OTP_RE = /^(?:CODE\s+)?(\d{4})$/i;
+const OTP_MAX_ATTEMPTS = 10;
 
 async function sendD(
   phone: string,
@@ -222,6 +224,13 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
   if (state === 'awaiting_ride_otp') {
     const trip = await getActiveTripForDriver(driver.id);
     if (!trip) return sendD(phone, tpl.driverHelp(lang), 'idle');
+    // Locked: stays locked for every message until the office resets the
+    // session. Resetting here would hand a fresh ten guesses to anyone who
+    // sends "arrived" again.
+    const priorAttempts = (data.otp_attempts as number) ?? 0;
+    if (priorAttempts >= OTP_MAX_ATTEMPTS) {
+      return sendD(phone, tpl.otpBlocked(lang, (await getSettings()).helpline ?? '-'), state, trip.id);
+    }
     const m = OTP_RE.exec(text);
     if (!m) return sendD(phone, tpl.askOtp(lang), state, trip.id);
     const { data: otp } = await supabaseAdmin
@@ -229,13 +238,12 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
       .select('code')
       .eq('trip_id', trip.id)
       .maybeSingle();
-    const attempts = ((data.otp_attempts as number) ?? 0) + 1;
+    const attempts = priorAttempts + 1;
     if ((otp as { code: string } | null)?.code !== m[1]) {
-      if (attempts >= 10) {
-        await resetSession(phone, { state: 'idle', role: 'driver' });
-        return sendD(phone, tpl.otpBlocked(lang, (await getSettings()).helpline ?? '-'), 'idle');
-      }
       await upsertSession(phone, { data: { otp_attempts: attempts } });
+      if (attempts >= OTP_MAX_ATTEMPTS) {
+        return sendD(phone, tpl.otpBlocked(lang, (await getSettings()).helpline ?? '-'), state, trip.id);
+      }
       return sendD(phone, tpl.otpWrong(lang), state, trip.id);
     }
     await updateTrip(trip.id, { status: 'in_progress', started_at: new Date().toISOString() });
@@ -610,10 +618,8 @@ async function finalizeDriverCancel(
 ): Promise<void> {
   const settings = await getSettings();
   await updateTrip(tripId, {
+    ...RIDE_RUN_RESET,
     status: 'open',
-    driver_id: null,
-    assigned_at: null,
-    quoted_amount_paise: null,
     leads_dispatched: false,
     // Why the driver dropped out - kept even though the trip is reopened.
     cancel_reason: reasonLabel,

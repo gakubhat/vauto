@@ -107,7 +107,7 @@ stateDiagram-v2
     idle --> en_route : taps I am on the way - rider told
     awaiting_ride_otp --> ride_in_progress : enters the correct 4-digit code
     awaiting_ride_otp --> awaiting_ride_otp : wrong code - re-prompt
-    awaiting_ride_otp --> idle : ten wrong attempts - contact office
+    awaiting_ride_otp --> awaiting_ride_otp : ten wrong attempts - locked every message is refused until the office resets the session
     ride_in_progress --> awaiting_rider_rating : sends DONE - driver freed and asked to rate, trip still awaits the rider
     ride_in_progress --> ride_in_progress : anything else - send DONE
     awaiting_rider_rating --> idle : taps 1 to 5 stars
@@ -253,8 +253,8 @@ and `trips.cancel_reason` holds the typed text.
 3. **Location sent while idle** → `awaiting_base_confirm`: *"Update where you wait to this location?"* Yes/No. Autos move during the day, so this must be easy.
 4. **Driver already has an active trip** — excluded from all matching until the trip closes (`one_active_trip_per_driver`, which also ignores any trip he has already finished). The index releases the driver the moment he sends `DONE` (`done_at` set) and ignores **disputed** trips too: the ride is over and the dispute is between the rider and the office, so holding the driver out of the pool would punish him for a fare the office has not even ruled on. The rider, by contrast, is still blocked by the unconfirmed `in_progress` trip and by `disputed` until the office closes it.
 4b. **Driver sent DONE but the rider has not answered yet** — the driver is already released and rating the rider; waiting for the rider's Yes/No would keep a paying driver idle on a tap he cannot control. The trip stays `in_progress` so the rider cannot start a second booking and the 24h silence still turns it into `disputed`. The rider's Yes then closes it as `completed`; No moves it to `disputed`.
-5. **Wrong OTP** — re-prompt, `otp_attempts` incremented; after 10, tell them to contact the office. Codes expire via `trip_otps.expires_at`.
-6. **Driver cancels after accepting** — allowed, recorded in `events` as `cancelled` with `cancelled_by = 'driver'`, counts against reliability. Trip returns to `open`; the rider keeps their other quotes and the window is reset.
+5. **Wrong OTP** — re-prompt, `otp_attempts` incremented. After 10 wrong codes the driver is told to contact the office and stays **locked**: every later message, including a correct code or a fresh "arrived", is refused until the office resets his session from Recover. The lock is not reset by the driver's own messages. The code row is deleted by the cleanup job an hour after the trip is assigned, so a scheduled ride cannot yet be started (see `TODO.md`).
+6. **Driver cancels after accepting** — allowed, recorded in `events` as `cancelled` with `cancelled_by = 'driver'`, counts against reliability. Trip returns to `open`; the rider keeps their other quotes and the window is reset. Every ride-run field is cleared (pick deadline, arrival, start, dispute evidence), exactly as for Try again, so the reopened trip cannot expire on a stale deadline.
 7. **Quote arrives after the rider accepted someone else** — the quote is never created; the driver's reply gets *"That trip was taken."*
 7b. **A driver wins one ride while holding quotes on others** — his other pending quotes are set to `withdrawn` and he is told *"your other quotes were withdrawn - you can only be on one ride at a time"*, so the vanished rides are not a mystery.
 7c. **"Will I actually get rides?"** — asked at signup. The pending-approval and verified messages say plainly that leads are shared among drivers nearby, that riders pick on price, rating and reply speed, and that every lead becoming a ride is not guaranteed. Setting this expectation up front is cheaper than a churn conversation later.

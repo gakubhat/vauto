@@ -213,7 +213,7 @@
       {
         "from": "awaiting_retry_choice",
         "to": "idle",
-        "action": "anything else - drops the prompt and shows the menu"
+        "action": "anything else, or a Try again for a trip that is not this rider's expired one - drops the prompt and shows the menu"
       },
       {
         "from": "trip_assigned",
@@ -526,8 +526,8 @@
       },
       {
         "from": "awaiting_ride_otp",
-        "to": "idle",
-        "action": "ten wrong attempts - contact office"
+        "to": "awaiting_ride_otp",
+        "action": "ten wrong attempts - locked; every message is refused until the office resets the session"
       },
       {
         "from": "ride_in_progress",

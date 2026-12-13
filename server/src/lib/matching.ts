@@ -646,6 +646,36 @@ export async function dispatchScheduledLeads(trip: Trip): Promise<void> {
 }
 
 /**
+ * The ride-run fields that must be cleared whenever a trip goes back on the
+ * road. Used by every path that reopens a trip (rider Try again, office reopen,
+ * driver drop-out): a stale pick deadline re-expires it on the next scheduler
+ * pass, and stale arrival, start or dispute evidence makes it look like a ride
+ * that already happened.
+ */
+export const RIDE_RUN_RESET = {
+  driver_id: null,
+  assigned_at: null,
+  quoted_amount_paise: null,
+  done_at: null,
+  completed_at: null,
+  cancelled_at: null,
+  cancelled_by: null,
+  cancel_reason: null,
+  pick_deadline_at: null,
+  next_lead_batch_at: null,
+  first_quote_at: null,
+  arrived_at: null,
+  started_at: null,
+  code_4digit: null,
+  reported_fare_paise: null,
+  fare_check_sent: false,
+  dispute_lat: null,
+  dispute_lng: null,
+  dispute_text: null,
+  resolution_note: null,
+};
+
+/**
  * Put a closed trip back on the road: reset it to a clean bookable state,
  * dispatch leads and tell the rider. Shared by the rider's "Try again" and by
  * the office reopening a trip, so an office reopen can never resurrect a
@@ -656,25 +686,10 @@ export async function reopenTrip(trip: Trip): Promise<boolean> {
   const settings = await getSettings();
   const window = new Date(Date.now() + settings.quote_window_minutes * 60_000).toISOString();
   const ok = await updateTrip(trip.id, {
+    ...RIDE_RUN_RESET,
     status: 'open',
     leads_dispatched: false,
     quote_window_closes_at: window,
-    driver_id: null,
-    assigned_at: null,
-    quoted_amount_paise: null,
-    done_at: null,
-    completed_at: null,
-    cancelled_at: null,
-    cancelled_by: null,
-    cancel_reason: null,
-    // Everything from the previous run must be gone, or the scheduler expires
-    // the reopened trip again on its next pass.
-    pick_deadline_at: null,
-    next_lead_batch_at: null,
-    first_quote_at: null,
-    code_4digit: null,
-    reported_fare_paise: null,
-    fare_check_sent: false,
   });
   if (!ok) return false;
 

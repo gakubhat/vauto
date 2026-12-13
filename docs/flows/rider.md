@@ -102,7 +102,7 @@ stateDiagram-v2
     collecting_quotes --> collecting_quotes : anything else - re-sends the quote list
     awaiting_retry_choice --> collecting_quotes : taps Try again - same pickup and drop
     awaiting_retry_choice --> awaiting_pickup_location : taps Change details
-    awaiting_retry_choice --> idle : anything else - drops the prompt and shows the menu
+    awaiting_retry_choice --> idle : anything else, or a Try again for a trip that is not this rider's expired one - drops the prompt and shows the menu
     trip_assigned --> ride_in_progress : driver enters the 4-digit code
     trip_assigned --> awaiting_cancel_confirm : taps Cancel
     trip_assigned --> collecting_quotes : driver cancels - trip reopens
@@ -225,6 +225,7 @@ and `trips.cancel_reason` holds the typed text.
 4. **Quote arrives after the rider already accepted** — the quote is marked `lapsed` and never shown.
 5. **Window closes with quotes but no tap** — the rider is asked to pick from the list, with no time limit. New quotes stop. (`auto_pick_cheapest` is off by default; if the office turns it on, the cheapest quote is assigned instead.)
 6. **Window closes with zero quotes** — trip → `expired`, rider gets *"No autos responded"* with **Try again** (same pickup/drop, no re-asking for location) and **Change details** (optional).
+6a. **Try again is only for this rider's own expired trip** — a Try again button for a completed trip, or for someone else's, does not reopen anything. The rider is shown the menu instead.
 6b. **No driver's coverage reaches the pickup at dispatch** — nobody is notified at all, so the trip is expired **immediately** and the rider gets *"No autos cover this area right now"* with the same **Try again** / **Change details** buttons. Never leave a rider waiting out a window that cannot produce a single quote. Distinct from "no autos responded": here nobody was ever told.
 6c. **Driver cancels and nobody else covers the pickup** — the rider is told the auto dropped out only if another was actually notified. Otherwise the trip expires with the same *"No autos cover this area"* message, rather than promising another auto that is not coming.
 7. **Driver cancels after accepting** — trip returns to `open`, remaining quotes stay valid, `quote_window_closes_at` is reset (not the rider's fault), rider is notified.

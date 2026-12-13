@@ -626,8 +626,10 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
       return sendR(phone, tpl.askPickup(lang), 'awaiting_pickup_location');
     }
     if (tripId && text.startsWith('retry_')) {
+      // Only this rider's own expired trip can come back. An old button for a
+      // completed ride, or someone else's trip, must not reopen anything.
       const trip = await getTrip(tripId);
-      if (trip) {
+      if (trip && trip.rider_id === rider.id && trip.status === 'expired') {
         await reopenTrip(trip);
         return;
       }
