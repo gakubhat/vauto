@@ -318,7 +318,12 @@
       {
         "from": "awaiting_cancel_confirm",
         "to": "collecting_quotes",
-        "action": "taps No"
+        "action": "taps No - open trip, back to the quote list"
+      },
+      {
+        "from": "awaiting_cancel_confirm",
+        "to": "trip_assigned",
+        "action": "taps No - assigned trip, back to the driver card"
       },
       {
         "from": "awaiting_cancel_reason",

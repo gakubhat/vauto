@@ -32,7 +32,7 @@ Step 2 is skippable. Home location later enables a one-tap booking (*"auto to ho
 | `awaiting_drop_proof` | Optional: share where you got off (only when the destination was typed) | `drop_proof_share` → picker; location or `drop_proof_skip` → `awaiting_fare_confirm` / `awaiting_rating`, or `idle` if the trip was disputed |
 | `awaiting_fare_confirm` | Optional quoted-vs-paid check | any of `fare_yes` / `fare_more` / `fare_less` → `awaiting_rating` |
 | `awaiting_rating` | Rate the driver (optional) | `rate_1`…`rate_5` → `idle`; anything else skips the rating → handled normally |
-| `awaiting_cancel_confirm` | Confirm cancellation | `cancel_yes` → `awaiting_cancel_reason`; `cancel_no` → back |
+| `awaiting_cancel_confirm` | Confirm cancellation | `cancel_yes` → `awaiting_cancel_reason`; `cancel_no` → back to the quote list (open trip) or the driver card (assigned trip) |
 | `awaiting_cancel_reason` | Pick a cancellation reason | `creason_*` → `idle` (cancelled); `creason_other` → `awaiting_cancel_reason_text` |
 | `awaiting_cancel_reason_text` | Type the reason | any text → `idle` (cancelled) |
 | `awaiting_retry_choice` | Trip expired with no quotes | `retry_{tripId}` → `collecting_quotes`; `change_trip_{tripId}` → `awaiting_pickup_location`; ignore → `idle` |
@@ -123,7 +123,8 @@ stateDiagram-v2
     awaiting_rating --> idle : taps 1 to 5 stars
     awaiting_rating --> idle : anything else - rating skipped, handled normally
     awaiting_cancel_confirm --> awaiting_cancel_reason : taps Yes - asked for a reason
-    awaiting_cancel_confirm --> collecting_quotes : taps No
+    awaiting_cancel_confirm --> collecting_quotes : taps No - open trip, back to the quote list
+    awaiting_cancel_confirm --> trip_assigned : taps No - assigned trip, back to the driver card
     awaiting_cancel_reason --> awaiting_cancel_reason_text : taps Other
     awaiting_cancel_reason --> awaiting_cancel_reason : anything else - re-prompt
     awaiting_cancel_reason_text --> awaiting_cancel_reason_text : empty - re-prompt

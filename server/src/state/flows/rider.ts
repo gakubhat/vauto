@@ -583,6 +583,14 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
       return sendR(phone, tpl.cancelReasonList(lang, 'rider'), 'awaiting_cancel_reason', tripId);
     }
     if (text === 'cancel_no') {
+      // Go back to whatever the trip actually is. Forcing the quote list onto an
+      // assigned ride showed the rider an empty search and hid their driver.
+      const live = await getActiveTripForRider(rider.id);
+      if (!live) {
+        await resetSession(phone, { state: 'idle', role: 'rider' });
+        return sendR(phone, tpl.riderMenu(lang), 'idle');
+      }
+      if (live.status !== 'open') return showActiveTrip(phone, rider.id, live, lang, session);
       await upsertSession(phone, { state: 'collecting_quotes' });
       return sendR(phone, tpl.text(t('finding_auto', lang)), 'collecting_quotes', tripId);
     }
