@@ -9,7 +9,7 @@ import { buildSettingsPatch } from '../src/lib/settings';
  */
 const LAUNCH_DEFAULTS: Record<string, number> = {
   quote_window_minutes: 30,
-  pick_deadline_minutes: 30,
+  pick_deadline_minutes: 10,
   max_drivers_per_lead: 25,
   dispute_hours: 24,
   scheduled_confirm_minutes: 90,

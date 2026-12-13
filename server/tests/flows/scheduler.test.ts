@@ -256,6 +256,28 @@ describe('scheduler', () => {
     expect((await stateOf(RIDER_PHONE))?.state).toBe('awaiting_retry_choice');
   }, 60000);
 
+  it('restarts the pick deadline when the rider asks for the list again', async () => {
+    await seedRider();
+    await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+    const tripId = await postTrip();
+    await driverStep(DRIVER_A_PHONE, { text: findButtonId('quote_', DRIVER_A_PHONE) as string });
+    await driverStep(DRIVER_A_PHONE, { text: '70' });
+
+    await supabaseAdmin
+      .from('trips')
+      .update({ quote_window_closes_at: new Date(Date.now() - 60_000).toISOString() })
+      .eq('id', tripId);
+    await runSchedulerTick();
+    // Pretend the stamp is nearly out, then the rider asks again.
+    const nearlyOut = new Date(Date.now() + 60_000).toISOString();
+    await supabaseAdmin.from('trips').update({ pick_deadline_at: nearlyOut }).eq('id', tripId);
+    await riderStep({ text: 'hello' });
+
+    // The list was re-sent, so the clock restarts - the full 10 minutes, not 1.
+    const after = (await getTrip(tripId))?.pick_deadline_at as string;
+    expect(new Date(after).getTime()).toBeGreaterThan(Date.now() + 8 * 60_000);
+  }, 60000);
+
   it('opens a dispute for the office when a silent completion is disputed', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });

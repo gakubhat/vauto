@@ -119,11 +119,6 @@ const T: Record<string, Entry> = {
     en: "Can't pick it on the map? Type the area name instead.",
     kn: 'ನಕ್ಷೆಯಲ್ಲಿ ಆಯ್ಕೆ ಮಾಡಲು ಆಗುತ್ತಿಲ್ಲವೇ? ಸ್ಥಳದ ಹೆಸರು ಟೈಪ್ ಮಾಡಿ.',
   },
-  type_drop: { en: 'Type the destination', kn: 'ಗಮ್ಯಸ್ಥಾನ ಟೈಪ್ ಮಾಡಿ' },
-  ask_drop_typed: {
-    en: 'Type the area name, e.g. Bus stand.',
-    kn: 'ಸ್ಥಳದ ಹೆಸರು ಟೈಪ್ ಮಾಡಿ, ಉದಾ ಬಸ್ ಸ್ಟ್ಯಾಂಡ್.',
-  },
   confirm_card: {
     en: '*From*\n{pickup}\n\n*To*\n{drop}{distance}',
     kn: '*ಇಂದ*\n{pickup}\n\n*ಗೆ*\n{drop}{distance}',
@@ -208,12 +203,6 @@ const T: Record<string, Entry> = {
   driver_arrived: { en: '{name} has arrived.', kn: '{name} ಬಂದಿದ್ದಾರೆ.' },
   trip_started: { en: 'Trip started. Have a safe ride.', kn: 'ಪ್ರಯಾಣ ಆರಂಭವಾಗಿದೆ.' },
   done_confirm: { en: 'Did {name} drop you at your destination?', kn: '{name} ನಿಮ್ಮನ್ನು ಗಮ್ಯಸ್ಥಾನಕ್ಕೆ ತಲುಪಿಸಿದ್ದಾರಾ?' },
-  fare_check: {
-    en: '{name} quoted {amount}. Did you pay about that?',
-    kn: '{name} {amount} ಹೇಳಿದ್ದರು. ನೀವು ಅಷ್ಟೇ ಕೊಟ್ಟಿರಾ?',
-  },
-  fare_more: { en: 'Paid more', kn: 'ಹೆಚ್ಚು ಕೊಟ್ಟೆ' },
-  fare_less: { en: 'Paid less', kn: 'ಕಡಿಮೆ ಕೊಟ್ಟೆ' },
   disputed: {
     en: 'Marked as disputed. Our office will call you. To reach us now, call: {phone}',
     kn: 'ವಿವಾದಿತ ಎಂದು ಗುರುತಿಸಲಾಗಿದೆ. ನಮ್ಮ ಕಛೇರಿಯಿಂದ ಕರೆ ಬರುತ್ತದೆ. ಈಗಲೇ ಸಂಪರ್ಕಿಸಲು ಕರೆ ಮಾಡಿ: {phone}',
@@ -240,21 +229,6 @@ const T: Record<string, Entry> = {
     en: 'Our office closed this trip. You are free for other trips.',
     kn: 'ನಮ್ಮ ಕಛೇರಿ ಈ ಪ್ರಯಾಣವನ್ನು ಮುಚ್ಚಿದೆ. ನೀವು ಬೇರೆ ಪ್ರಯಾಣಗಳಿಗೆ ಲಭ್ಯರಿದ್ದೀರಿ.',
   },
-  // Optional, after the ride: fills in the drop coordinates a typed
-  // destination left out. Never blocks the trip.
-  drop_proof_completed: {
-    en: 'If you can, share where you were dropped. It helps us improve.',
-    kn: 'ಸಾಧ್ಯವಾದರೆ ನೀವು ಇಳಿದ ಲೊಕೇಶನ್ ಹಂಚಿಕೊಳ್ಳಿ. ಇದು ನಮ್ಮ ಸೇವೆಯ ಸುಧಾರಣೆಗೆ ಸಹಾಯ ಮಾಡುತ್ತದೆ.',
-  },
-  drop_proof_disputed: {
-    en: 'Share your location so our office can look into this.',
-    kn: 'ನಮ್ಮ ಕಛೇರಿಯಿಂದ ಪರಿಶೀಲಿಸಲು ನಿಮ್ಮ ಲೊಕೇಶನ್ ಹಂಚಿಕೊಳ್ಳಿ.',
-  },
-  drop_proof_share_hint: {
-    en: 'Tap the button below to share your location.',
-    kn: 'ನಿಮ್ಮ ಲೊಕೇಶನ್ ಹಂಚಿಲೊಳ್ಳಲು ಕೆಳಗಿನ ಬಟನ್ ಒತ್ತಿ.',
-  },
-  share_location: { en: 'Share location', kn: 'ಲೊಕೇಶನ್ ಹಂಚಿ' },
   rate_prompt: { en: 'Rate {name} - how was the ride?', kn: 'ಪ್ರಯಾಣದ ಅನುಭವದ ಕುರಿತು {name} ಗೆ ರೇಟಿಂಗ್ ಕೊಡಿ' },
   thanks_rating: { en: 'Thanks for the rating!', kn: 'ರೇಟಿಂಗ್‌ಗೆ ಧನ್ಯವಾದ!' },
   cancelled: { en: 'Trip cancelled.', kn: 'ಪ್ರಯಾಣ ರದ್ದಾಗಿದೆ.' },

@@ -183,23 +183,16 @@ export function landmarkList(
 
 /**
  * Options for the drop step. A location request cannot carry a reply button, so
- * this is sent as a second bubble: an explicit "type it instead" path for people
- * who don't realise a plain text reply works, plus Cancel.
+ * this is sent as a second bubble: it tells the rider that typing the area name
+ * works, and offers Cancel. Typing is the path itself, not an option behind a
+ * button.
  */
 export function dropOptions(lang: Lang): OutMessage {
   return {
     kind: 'buttons',
     body: t('drop_options', lang),
-    buttons: [
-      btn('type_drop', 'type_drop', lang),
-      btn('cancel_booking', 'cancel_booking', lang),
-    ],
+    buttons: [btn('cancel_booking', 'cancel_booking', lang)],
   };
-}
-
-/** After tapping "Type the destination": prompts for the typed area name. */
-export function askDropTyped(lang: Lang): OutMessage {
-  return { kind: 'text', body: t('ask_drop_typed', lang) };
 }
 
 /**
@@ -455,38 +448,6 @@ export function completionConfirm(lang: Lang, name: string): OutMessage {
   };
 }
 
-/**
- * Optional ask for the drop location when a typed destination left us without
- * coordinates. Skippable, and a location screen cannot share a message with
- * reply buttons, so tapping Share sends the picker as a second message.
- */
-export function dropProof(lang: Lang, kind: 'completed' | 'disputed'): OutMessage {
-  return {
-    kind: 'buttons',
-    body: t(kind === 'disputed' ? 'drop_proof_disputed' : 'drop_proof_completed', lang),
-    buttons: [
-      btn('share_location', 'drop_proof_share', lang),
-      btn('skip', 'drop_proof_skip', lang),
-    ],
-  };
-}
-
-export function dropProofShare(lang: Lang): OutMessage {
-  return { kind: 'location_request', body: t('drop_proof_share_hint', lang) };
-}
-
-export function fareCheck(lang: Lang, name: string, amountPaise: Paise): OutMessage {
-  return {
-    kind: 'buttons',
-    body: t('fare_check', lang, { name, amount: formatRupees(amountPaise) }),
-    buttons: [
-      btn('yes', 'fare_yes', lang),
-      btn('fare_more', 'fare_more', lang),
-      btn('fare_less', 'fare_less', lang),
-    ],
-  };
-}
-
 export function disputed(lang: Lang, phone: string): OutMessage {
   return { kind: 'text', body: t('disputed', lang, { phone }) };
 }
@@ -566,7 +527,9 @@ export function cancelReasonList(lang: Lang, kind: 'rider' | 'driver'): OutMessa
         title: t('cancel_reason_title', lang),
         rows: [
           ...rows.map(([key, id]) => ({ id, title: t(key, lang) })),
-          { id: 'creason_other', title: t('reason_other', lang) },
+          // The rider's reason is optional follow-up with no typed step, so
+          // only the driver is offered "Other".
+          ...(kind === 'driver' ? [{ id: 'creason_other', title: t('reason_other', lang) }] : []),
         ],
       },
     ],

@@ -80,6 +80,35 @@ describe('signup', () => {
     expect(ids).toEqual(expect.arrayContaining(['book_auto', 'change_city', 'menu_help', 'menu_language']));
   }, 60000);
 
+  it('drops the status and language keywords - the menu covers them', async () => {
+    await startAsNewRider(NEW_RIDER);
+    const { handleRiderMessage } = await import('../../src/state/flows/rider');
+    await handleRiderMessage(NEW_RIDER, { text: 'Sita' });
+
+    const lastKind = (): string => {
+      const last = messageLog.filter((m) => m.to === NEW_RIDER).slice(-1)[0];
+      return last.msg.kind;
+    };
+
+    // A keyword no longer has its own branch: each falls through to the menu.
+    // (`language` lands on the menu, not the picker - only the menu row opens it.)
+    for (const text of ['status', 'my trip', 'language', 'kannada', 'english']) {
+      messageLog.length = 0;
+      await handleRiderMessage(NEW_RIDER, { text });
+      expect((await stateOf(NEW_RIDER))?.state).toBe('idle');
+      expect(lastKind()).toBe('list');
+    }
+
+    // The menu rows still reach them - they are the only way in now.
+    await handleRiderMessage(NEW_RIDER, { text: 'menu_language' });
+    expect((await stateOf(NEW_RIDER))?.state).toBe('awaiting_language');
+
+    messageLog.length = 0;
+    await handleRiderMessage(NEW_RIDER, { text: 'menu_help' });
+    const help = messageLog.filter((m) => m.to === NEW_RIDER).slice(-1)[0];
+    expect(help.msg.kind).toBe('text');
+  }, 60000);
+
   it('rejects text where a pickup location is expected, and explains why', async () => {
     await startAsNewRider(NEW_RIDER);
     const { handleRiderMessage } = await import('../../src/state/flows/rider');
@@ -112,26 +141,19 @@ describe('signup', () => {
     expect((await stateOf(NEW_RIDER))?.state).toBe('idle');
   }, 60000);
 
-  it('offers a typed-destination option at the drop step', async () => {
+  it('takes a typed destination directly at the drop step', async () => {
     await startAsNewRider(NEW_RIDER);
     const { handleRiderMessage } = await import('../../src/state/flows/rider');
     await handleRiderMessage(NEW_RIDER, { text: 'Sita' });
     await handleRiderMessage(NEW_RIDER, { text: 'book_auto' });
     await handleRiderMessage(NEW_RIDER, { location: PICKUP });
 
-    // Two bubbles: the map picker, then type-it / cancel options.
+    // Two bubbles: the map picker, then an explanation plus Cancel. There is no
+    // separate "type it" button - typing is the path, not an option behind one.
     const sent = messageLog.filter((m) => m.to === NEW_RIDER);
     const opts = sent[sent.length - 1].msg as { buttons?: Array<{ id: string }> };
-    expect(opts.buttons?.map((b) => b.id)).toEqual(
-      expect.arrayContaining(['type_drop', 'cancel_booking']),
-    );
+    expect(opts.buttons?.map((b) => b.id)).toEqual(['cancel_booking']);
 
-    await handleRiderMessage(NEW_RIDER, { text: 'type_drop' });
-    expect((await stateOf(NEW_RIDER))?.state).toBe('awaiting_drop_location');
-    const typed = messageLog.filter((m) => m.to === NEW_RIDER).slice(-1)[0].msg;
-    expect(typed.kind).toBe('text');
-
-    // Typing the area then advances, as before.
     await handleRiderMessage(NEW_RIDER, { text: 'bus stand' });
     expect((await stateOf(NEW_RIDER))?.state).toBe('awaiting_trip_confirm');
   }, 60000);

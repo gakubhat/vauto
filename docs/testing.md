@@ -156,6 +156,7 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | `flows/onboarding.test.ts` | First contact: language → role, language saved per role, re-prompt on bad input |
 | `flows/signup.test.ts` | Rider name + Book button; driver name → vehicle → base → radius → KYC → pending; typed text where a location or image is expected is rejected |
 | `flows/lifecycle.test.ts` | Full ride: quotes → assign → OTP → DONE → confirm → rate; the dispute safety net; rating is skippable |
+| `flows/ride-end.test.ts` | After the ride: Yes goes straight to the rating (no drop-location ask, no fare check), No disputes and reaches the office, the driver is freed at DONE |
 | `flows/quotes-list.test.ts` | Quotes as one list, refreshed; rider picks a row; window close does not auto-assign |
 | `flows/expiry.test.ts` | Quote-window expiry, Try again reusing pickup/drop, Change details, reopening |
 | `flows/scheduling.test.ts` | Rolling 3-hour slots → exact time; `pickup_at`; leads held back until dispatch |

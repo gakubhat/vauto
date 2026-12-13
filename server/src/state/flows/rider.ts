@@ -51,21 +51,11 @@ function statusWord(status: string, lang: Lang): string {
   return t(`trip_status_${status}`, lang);
 }
 
-/** After a completed ride: the fare check if enabled, then the rating. Reached
- *  either straight from the confirmation or after the optional location ask. */
+/** After a completed ride: the optional rating, and nothing else. The drop
+ *  location was already taken at booking, so it is never asked for again. */
 async function afterCompletion(phone: string, tripId: string, lang: Lang): Promise<void> {
   const trip = await getTrip(tripId);
-  const settings = await getSettings();
   const driver = trip?.driver_id ? await getDriverById(trip.driver_id) : null;
-  if (settings.fare_check_enabled && trip) {
-    await upsertSession(phone, { state: 'awaiting_fare_confirm' });
-    return sendR(
-      phone,
-      tpl.fareCheck(lang, driver?.name ?? 'Driver', trip.quoted_amount_paise ?? 0),
-      'awaiting_fare_confirm',
-      tripId,
-    );
-  }
   await upsertSession(phone, { state: 'awaiting_rating' });
   return sendR(phone, tpl.rateList(lang, driver?.name ?? 'Driver'), 'awaiting_rating', tripId);
 }
@@ -96,26 +86,27 @@ const RIDER_CANCEL_REASONS: Record<string, string> = {
   creason_mistake: 'Booked by mistake',
 };
 
-/** Cancellation is only final once a reason is given - it is cheap to ask. */
+/**
+ * Cancel the trip now. The reason is asked afterwards and never gates it: a
+ * rider who booked by mistake must not have to answer questions first, and
+ * ignoring the prompt just leaves the trip cancelled.
+ */
 async function finalizeRiderCancel(
   phone: string,
   riderId: string,
   tripId: string,
-  reasonLabel: string,
-  reasonId: string,
   lang: Lang,
 ): Promise<void> {
   await updateTrip(tripId, {
     status: 'cancelled',
     cancelled_at: new Date().toISOString(),
     cancelled_by: 'rider',
-    cancel_reason: reasonLabel,
   });
   recordEvent('cancelled', {
     actorRole: 'rider',
     actorId: riderId,
     tripId,
-    properties: { reason_id: reasonId, reason: reasonLabel, stage: 'rider_cancelled' },
+    properties: { stage: 'rider_cancelled' },
   });
   const trip = await getTrip(tripId);
   if (trip?.driver_id) {
@@ -124,8 +115,12 @@ async function finalizeRiderCancel(
       await send(driver.phone, 'driver', tpl.text(t('rider_cancelled', lang)), { tripId });
     }
   }
-  await resetSession(phone, { state: 'idle', role: 'rider' });
   await sendR(phone, tpl.tripCancelled(lang), 'idle');
+
+  // Now the optional reason. The session waits here; any other message drops
+  // the prompt and is handled normally (the trip is already cancelled).
+  await upsertSession(phone, { state: 'awaiting_cancel_reason', role: 'rider', data: { pending_trip_id: tripId } });
+  await sendR(phone, tpl.cancelReasonList(lang, 'rider'), 'awaiting_cancel_reason', tripId);
 }
 
 async function createTrip(
@@ -289,10 +284,6 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
   }
 
   if (state === 'awaiting_drop_location') {
-    // Explicit "type it instead" path for riders who don't realise text works.
-    if (text === 'type_drop') {
-      return sendR(phone, tpl.askDropTyped(lang), 'awaiting_drop_location');
-    }
     // One-tap escape: a wrong pickup is usually noticed here.
     if (text === 'cancel_booking' || text.toLowerCase() === 'cancel') {
       await resetSession(phone, { state: 'idle', role: 'rider' });
@@ -439,7 +430,8 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
     if (tripId) {
       const trip = await getTrip(tripId);
       if (trip) {
-        const sent = await sendRiderQuoteList(trip);
+        // The rider asked again, so give them the full deadline on the new list.
+        const sent = await sendRiderQuoteList(trip, { extendDeadline: true });
         if (sent) return;
         return sendR(phone, tpl.findingAuto(lang, tripId), 'collecting_quotes', tripId);
       }
@@ -479,8 +471,6 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
   if (state === 'awaiting_completion_confirm') {
     const tripId = data.pending_trip_id as string;
     const trip = await getTrip(tripId);
-    // A typed destination leaves no coordinates - offer to fill them in.
-    const dropMissing = trip ? trip.drop_lat == null || trip.drop_lng == null : false;
     // Only an in-progress trip is the rider's to answer. Anything else was
     // closed by the office or by the 24h silence, and a late Yes or No must not
     // reverse that ruling.
@@ -493,13 +483,6 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
         return answerClosedTrip(phone, lang, tripId);
       }
       recordEvent('completed', { actorRole: 'rider', actorId: rider.id, tripId });
-      if (dropMissing) {
-        await upsertSession(phone, {
-          state: 'awaiting_drop_proof',
-          data: { pending_trip_id: tripId, proof_next: 'completed' },
-        });
-        return sendR(phone, tpl.dropProof(lang, 'completed'), 'awaiting_drop_proof', tripId);
-      }
       return afterCompletion(phone, tripId, lang);
     }
     if (text === 'confirm_no') {
@@ -510,94 +493,10 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
       // A dispute is a person needing a human - put it in front of the office.
       await openHelpRequest({ phone, role: 'rider', source: 'dispute', tripId, name: rider.name });
       const help = (await getSettings()).helpline ?? '-';
-      if (dropMissing) {
-        // Still worth capturing: where the rider is now is evidence for the office.
-        await upsertSession(phone, {
-          state: 'awaiting_drop_proof',
-          data: { pending_trip_id: tripId, proof_next: 'disputed' },
-        });
-        await sendR(phone, tpl.disputed(lang, help), 'awaiting_drop_proof', tripId);
-        return sendR(phone, tpl.dropProof(lang, 'disputed'), 'awaiting_drop_proof', tripId);
-      }
       await resetSession(phone, { state: 'idle', role: 'rider' });
       return sendR(phone, tpl.disputed(lang, help), 'idle');
     }
     return sendR(phone, tpl.completionConfirm(lang, 'Driver'), 'awaiting_completion_confirm', tripId);
-  }
-
-  if (state === 'awaiting_drop_proof') {
-    const tripId = data.pending_trip_id as string;
-    const proofNext = data.proof_next === 'disputed' ? 'disputed' : 'completed';
-    if (text === 'drop_proof_share') {
-      return sendR(phone, tpl.dropProofShare(lang), 'awaiting_drop_proof', tripId);
-    }
-    if (input.location) {
-      const trip = await getTrip(tripId);
-      const address = await resolveAddress(input.location.lat, input.location.lng, input.location);
-      const patch: Record<string, unknown> = {};
-      if (proofNext === 'disputed') {
-        // Evidence, not the destination: a disputed trip's drop pin must stand,
-        // and `drop_text` keeps whatever the rider originally typed.
-        patch.dispute_lat = input.location.lat;
-        patch.dispute_lng = input.location.lng;
-        if (address) patch.dispute_text = address;
-      } else {
-        // The pin the typed destination never had. `drop_text` is left alone so
-        // the rider's own words survive alongside the coordinates.
-        patch.drop_lat = input.location.lat;
-        patch.drop_lng = input.location.lng;
-        if (trip && typeof trip.pickup_lat === 'number' && typeof trip.pickup_lng === 'number') {
-          patch.distance_km = estimateRoadKm(
-            { lat: trip.pickup_lat, lng: trip.pickup_lng },
-            { lat: input.location.lat, lng: input.location.lng },
-          );
-        }
-      }
-      await updateTrip(tripId, patch);
-      recordEvent('drop_location_captured', {
-        actorRole: 'rider',
-        actorId: rider.id,
-        tripId,
-        properties: { after: proofNext, ...(address ? { address } : {}) },
-      });
-    }
-    // Anything else - including Skip - just continues. This optional ask must
-    // never hold up the rating or the end of the trip.
-    if (proofNext === 'disputed') {
-      // Still answer: a silent Skip looks like a dead bot. Say where the
-      // dispute stands and how to reach the office.
-      await resetSession(phone, { state: 'idle', role: 'rider' });
-      return sendR(phone, tpl.disputed(lang, (await getSettings()).helpline ?? '-'), 'idle', tripId);
-    }
-    return afterCompletion(phone, tripId, lang);
-  }
-
-  if (state === 'awaiting_fare_confirm') {
-    const tripId = data.pending_trip_id as string;
-    if (['fare_yes', 'fare_more', 'fare_less'].includes(text)) {
-      const trip = await getTrip(tripId);
-      const quoted = trip?.quoted_amount_paise ?? 0;
-      const reported =
-        text === 'fare_more' ? Math.round(quoted * 1.2) : text === 'fare_less' ? Math.round(quoted * 0.8) : quoted;
-      await updateTrip(tripId, { reported_fare_paise: reported, fare_check_sent: true });
-      recordEvent('fare_reported', {
-        actorRole: 'rider',
-        actorId: rider.id,
-        tripId,
-        properties: { quoted_paise: quoted, reported_paise: reported, answer: text },
-      });
-      await upsertSession(phone, { state: 'awaiting_rating' });
-      const driver = trip?.driver_id ? await getDriverById(trip.driver_id) : null;
-      return sendR(phone, tpl.rateList(lang, driver?.name ?? 'Driver'), 'awaiting_rating', tripId);
-    }
-    const trip = await getTrip(tripId);
-    const driver = trip?.driver_id ? await getDriverById(trip.driver_id) : null;
-    return sendR(
-      phone,
-      tpl.fareCheck(lang, driver?.name ?? 'Driver', trip?.quoted_amount_paise ?? 0),
-      'awaiting_fare_confirm',
-      tripId,
-    );
   }
 
   if (state === 'awaiting_rating') {
@@ -618,8 +517,7 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
   if (state === 'awaiting_cancel_confirm') {
     const tripId = data.pending_trip_id as string;
     if (text === 'cancel_yes') {
-      await upsertSession(phone, { state: 'awaiting_cancel_reason' });
-      return sendR(phone, tpl.cancelReasonList(lang, 'rider'), 'awaiting_cancel_reason', tripId);
+      return finalizeRiderCancel(phone, rider.id, tripId, lang);
     }
     if (text === 'cancel_no') {
       // Go back to whatever the trip actually is. Forcing the quote list onto an
@@ -637,24 +535,22 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
   }
 
   if (state === 'awaiting_cancel_reason') {
-    const tripId = data.pending_trip_id as string;
-    if (text === 'creason_other') {
-      await upsertSession(phone, { state: 'awaiting_cancel_reason_text' });
-      return sendR(phone, tpl.cancelReasonTyped(lang), 'awaiting_cancel_reason_text', tripId);
-    }
+    // The trip is already cancelled. Only a reason button does anything here;
+    // anything else drops the prompt and is handled normally below.
+    const tripId = data.pending_trip_id as string | undefined;
     const label = RIDER_CANCEL_REASONS[text];
-    if (!label) {
-      return sendR(phone, tpl.cancelReasonList(lang, 'rider'), 'awaiting_cancel_reason', tripId);
+    if (label && tripId) {
+      await updateTrip(tripId, { cancel_reason: label });
+      recordEvent('cancelled', {
+        actorRole: 'rider',
+        actorId: rider.id,
+        tripId,
+        properties: { reason_id: text, reason: label, stage: 'rider_cancel_reason' },
+      });
+      await resetSession(phone, { state: 'idle', role: 'rider' });
+      return sendR(phone, tpl.riderPostComplete(lang), 'idle');
     }
-    return finalizeRiderCancel(phone, rider.id, tripId, label, text, lang);
-  }
-
-  if (state === 'awaiting_cancel_reason_text') {
-    const tripId = data.pending_trip_id as string;
-    if (!text) {
-      return sendR(phone, tpl.cancelReasonTyped(lang), 'awaiting_cancel_reason_text', tripId);
-    }
-    return finalizeRiderCancel(phone, rider.id, tripId, text.slice(0, 200), 'creason_other_text', lang);
+    await upsertSession(phone, { state: 'idle' });
   }
 
   if (state === 'awaiting_retry_choice') {
@@ -750,19 +646,12 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
     return sendPickupOptions(phone, { ...rider, area_id: areaId }, lang, {});
   }
 
-  if (lower === 'status' || lower === 'my trip' || text === 'ಸ್ಥಿತಿ') {
-    return sendR(phone, tpl.text(t('no_active_trip', lang)), 'idle');
-  }
-
-  if (lower === 'language' || lower === 'kannada' || lower === 'english' || text === 'ಭಾಷೆ') {
-    if (lower === 'kannada' || lower === 'english') {
-      await supabaseAdmin.from('riders').update({ preferred_language: lower }).eq('id', rider.id);
-      return sendR(phone, tpl.text(t('language_set', lang)), 'idle');
-    }
+  if (text === 'menu_language') {
     await upsertSession(phone, { state: 'awaiting_language', role: 'rider' });
     return sendR(phone, tpl.languageMenu(lang), 'awaiting_language');
   }
 
+  // Status has no keyword or row of its own: an active trip always shows itself.
   return sendR(phone, tpl.riderMenu(lang), 'idle');
 }
 

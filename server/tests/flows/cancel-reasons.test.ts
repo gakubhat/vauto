@@ -38,7 +38,7 @@ function bodiesTo(phone: string): string[] {
 }
 
 describe('cancel reasons', () => {
-  it('asks a rider for a reason before cancelling, and stores it', async () => {
+  it('cancels a rider immediately on confirm, then offers a reason', async () => {
     await seedRider();
     // A driver is notified so the rider is genuinely waiting and can cancel.
     await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
@@ -47,45 +47,39 @@ describe('cancel reasons', () => {
     await riderStep({ text: findButtonId('cancel_trip_', RIDER_PHONE) as string });
     await riderStep({ text: 'cancel_yes' });
 
-    // Not cancelled yet - the reason comes first.
-    expect((await getTrip(tripId))?.status).toBe('open');
+    // Already cancelled - the reason is a follow-up, not a gate.
+    expect((await getTrip(tripId))?.status).toBe('cancelled');
+    expect((await getTrip(tripId))?.cancelled_by).toBe('rider');
     expect((await stateOf(RIDER_PHONE))?.state).toBe('awaiting_cancel_reason');
     expect(findButtonId('creason_', RIDER_PHONE)).toBeTruthy();
 
     await riderStep({ text: 'creason_long_wait' });
 
     const trip = await getTrip(tripId);
-    expect(trip?.status).toBe('cancelled');
     expect(trip?.cancel_reason).toBe('Waiting too long');
-    expect(trip?.cancelled_by).toBe('rider');
 
     const { data: events } = await supabaseAdmin
       .from('events')
       .select('properties')
       .eq('trip_id', tripId)
       .eq('type', 'cancelled');
-    expect((events ?? [])[0]).toMatchObject({
-      properties: { reason_id: 'creason_long_wait' },
-    });
+    // The confirm recorded the cancellation; the reason is a second event.
+    expect((events ?? []).some((e) => (e as { properties: { reason_id?: string } }).properties.reason_id === 'creason_long_wait')).toBe(true);
   }, 60000);
 
-  it('takes a typed reason when the rider picks Other', async () => {
+  it('stays cancelled when the rider ignores the reason prompt', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
     const tripId = await postTrip();
 
     await riderStep({ text: findButtonId('cancel_trip_', RIDER_PHONE) as string });
     await riderStep({ text: 'cancel_yes' });
-    await riderStep({ text: 'creason_other' });
+    // Anything that is not a reason button - the prompt must not trap them.
+    await riderStep({ text: 'hi' });
 
-    expect((await stateOf(RIDER_PHONE))?.state).toBe('awaiting_cancel_reason_text');
-    expect((await getTrip(tripId))?.status).toBe('open');
-
-    await riderStep({ text: 'auto never came' });
-
-    const trip = await getTrip(tripId);
-    expect(trip?.status).toBe('cancelled');
-    expect(trip?.cancel_reason).toBe('auto never came');
+    expect((await getTrip(tripId))?.status).toBe('cancelled');
+    expect((await getTrip(tripId))?.cancel_reason).toBeNull();
+    expect((await stateOf(RIDER_PHONE))?.state).toBe('idle');
   }, 60000);
 
   it('asks a driver for a reason, and stores it', async () => {

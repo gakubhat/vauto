@@ -232,7 +232,7 @@ The driver is released the moment he sends `DONE` (the trip no longer blocks his
 3. Driver replies with a number. That becomes a `quote`.
 4. **The rider gets one WhatsApp list of pending quotes**, refreshed as each quote arrives (name, vehicle, rating, amount), **ordered cheapest-first, then by who replied first, then by rating** — so equal quotes are not ordered by luck. Tapping a row assigns that auto. Cancel is the last row. WhatsApp caps a list at 10 rows, so 9 quotes plus Cancel.
 5. Rider picks from the list → assignment.
-6. **At window close**, if the rider has not picked: they are asked to choose from the same list and given a **pick deadline** (`pick_deadline_minutes`, default 30). If they still do not pick, the trip expires with **Try again**, so it cannot block them from booking again. Zero quotes → expire. The rider always taps; there is no auto-pick.
+6. **At window close**, if the rider has not picked: they are asked to choose from the same list and given a **pick deadline** (`pick_deadline_minutes`, default 10, stamped when the list is shown). If they still do not pick, the trip expires with **Try again**, so it cannot block them from booking again. Zero quotes → expire. The rider always taps; there is no auto-pick.
 
 ### The double-assignment guard
 
@@ -401,7 +401,7 @@ The point of v1 is to learn, so instrumentation is part of the MVP, not a follow
 
 **One append-only `events` table.** Never `UPDATE`, never `DELETE`. `properties JSONB` means new fields need no migration. Inserts are fire-and-forget and never block the message path.
 
-Event types: `trip_created · lead_sent · lead_batch_sent · lead_dispatch_failed · quote_received · quote_withdrawn · trip_assigned · pickup_started · driver_arrived · otp_verified · done_marked · completed · drop_location_captured · help_requested · cancelled · expired · disputed · dispute_resolved · rated · fare_reported · kyc_uploaded · kyc_requested · user_deleted`
+Event types: `trip_created · lead_sent · lead_batch_sent · lead_dispatch_failed · quote_received · quote_withdrawn · trip_assigned · pickup_started · driver_arrived · otp_verified · done_marked · completed · help_requested · cancelled · expired · disputed · dispute_resolved · rated · kyc_uploaded · kyc_requested · user_deleted`
 
 Timestamps are denormalised onto `trips` so the funnel is a single row scan: `created_at → first_quote_at → assigned_at → arrived_at → started_at → done_at → completed_at`. Delivery/read receipts update `lead_dispatches.delivered_at`/`read_at` instead of writing events.
 

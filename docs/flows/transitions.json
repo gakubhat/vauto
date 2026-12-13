@@ -19,13 +19,10 @@
       "trip_assigned": "Driver on the way",
       "ride_in_progress": "Riding",
       "awaiting_completion_confirm": "Did the driver drop you",
-      "awaiting_drop_proof": "After the ride - optionally share where you got off",
-      "awaiting_fare_confirm": "Quoted versus paid, only if enabled",
       "awaiting_rating": "Rate the driver",
       "awaiting_cancel_confirm": "Confirm cancellation",
       "awaiting_retry_choice": "Trip expired - try again or change",
-      "awaiting_cancel_reason": "Cancel - pick a reason",
-      "awaiting_cancel_reason_text": "Cancel - type the reason"
+      "awaiting_cancel_reason": "Cancel - pick a reason"
     },
     "transitions": [
       {
@@ -106,7 +103,7 @@
       {
         "from": "idle",
         "to": "awaiting_language",
-        "action": "types language"
+        "action": "taps Language in the menu"
       },
       {
         "from": "idle",
@@ -131,7 +128,7 @@
       {
         "from": "idle",
         "to": "idle",
-        "action": "anything else (incl. hi) - menu: Book an auto, Help, Language"
+        "action": "anything else (incl. hi, status) - menu: Book an auto, Change city, Help, Language"
       },
       {
         "from": "awaiting_pickup_location",
@@ -166,12 +163,7 @@
       {
         "from": "awaiting_drop_location",
         "to": "awaiting_trip_confirm",
-        "action": "sends location or types area"
-      },
-      {
-        "from": "awaiting_drop_location",
-        "to": "awaiting_drop_location",
-        "action": "taps Type the destination - prompts for typed text"
+        "action": "sends a location or types the area name"
       },
       {
         "from": "awaiting_drop_location",
@@ -305,58 +297,18 @@
       },
       {
         "from": "awaiting_completion_confirm",
-        "to": "awaiting_drop_proof",
-        "action": "taps Yes - no drop location was recorded"
-      },
-      {
-        "from": "awaiting_completion_confirm",
-        "to": "awaiting_drop_proof",
-        "action": "taps No - no drop location was recorded"
-      },
-      {
-        "from": "awaiting_completion_confirm",
-        "to": "awaiting_fare_confirm",
-        "action": "taps Yes and fare check is enabled"
-      },
-      {
-        "from": "awaiting_completion_confirm",
         "to": "awaiting_rating",
-        "action": "taps Yes and fare check is off"
+        "action": "taps Yes - goes to the optional rating"
       },
       {
         "from": "awaiting_completion_confirm",
         "to": "idle",
-        "action": "taps No - trip disputed"
+        "action": "taps No - trip disputed, office alerted"
       },
       {
         "from": "awaiting_completion_confirm",
         "to": "idle",
         "action": "taps Yes or No after the trip was closed elsewhere (24h silence, office) - shows where it stands, never reverses it"
-      },
-      {
-        "from": "awaiting_drop_proof",
-        "to": "awaiting_drop_proof",
-        "action": "taps Share location - opens the picker"
-      },
-      {
-        "from": "awaiting_drop_proof",
-        "to": "awaiting_fare_confirm",
-        "action": "shares the location or skips - fare check on"
-      },
-      {
-        "from": "awaiting_drop_proof",
-        "to": "awaiting_rating",
-        "action": "shares the location or skips"
-      },
-      {
-        "from": "awaiting_drop_proof",
-        "to": "idle",
-        "action": "shares the location or skips - trip was disputed"
-      },
-      {
-        "from": "awaiting_fare_confirm",
-        "to": "awaiting_rating",
-        "action": "taps Yes, Paid more or Paid less"
       },
       {
         "from": "awaiting_rating",
@@ -371,7 +323,7 @@
       {
         "from": "awaiting_cancel_confirm",
         "to": "awaiting_cancel_reason",
-        "action": "taps Yes - asked for a reason"
+        "action": "taps Yes - trip cancelled now, then an optional reason"
       },
       {
         "from": "awaiting_cancel_confirm",
@@ -385,28 +337,13 @@
       },
       {
         "from": "awaiting_cancel_reason",
-        "to": "awaiting_cancel_reason_text",
-        "action": "taps Other"
-      },
-      {
-        "from": "awaiting_cancel_reason",
         "to": "awaiting_cancel_reason",
-        "action": "anything else - re-prompt"
-      },
-      {
-        "from": "awaiting_cancel_reason_text",
-        "to": "awaiting_cancel_reason_text",
-        "action": "empty - re-prompt"
+        "action": "anything else - reason prompt dropped, handled normally (already cancelled)"
       },
       {
         "from": "awaiting_cancel_reason",
         "to": "idle",
-        "action": "picks a reason - trip cancelled"
-      },
-      {
-        "from": "awaiting_cancel_reason_text",
-        "to": "idle",
-        "action": "types a reason - trip cancelled"
+        "action": "picks a reason - stored, back to the menu"
       },
       {
         "from": "trip_assigned",

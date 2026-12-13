@@ -15,7 +15,11 @@ import type { Lang } from '../whatsapp/i18n';
 export function isHelpRequest(text: string | undefined): boolean {
   if (!text) return false;
   const lower = text.trim().toLowerCase();
-  return lower === 'help' || lower === 'helpline' || text.trim() === 'ಸಹಾಯ';
+  // `menu_help` is the menu row's id - the menu is the only way in once the
+  // keyword shortcuts are gone.
+  return (
+    lower === 'help' || lower === 'helpline' || lower === 'menu_help' || text.trim() === 'ಸಹಾಯ'
+  );
 }
 
 /**

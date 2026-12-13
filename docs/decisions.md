@@ -185,3 +185,30 @@ green.
 **Context**: `config-and-matching` S1 asked to strip every tuning knob to a fixed default. But nothing has measured the first town, and several knobs are the subject of open TODO items.
 **Decision**: Keep `quote_window_minutes`, `pick_deadline_minutes`, `max_drivers_per_lead`, `dispute_hours`, `scheduled_confirm_minutes` and `TRIP_OTP_TTL_SECONDS` as settings with their current defaults, now pinned by `server/tests/settings.test.ts`. The scheduled-trip TODO items depend on the OTP TTL and the scheduler, so those are not removable yet.
 **Consequences**: The default case is guarded against accidental change. Revisit each knob when local response data exists - the defaults (30 min window, 30 min pick) are the simplicity review's stated concern.
+
+## D-016 - The ride ends with two questions
+
+- Status: accepted
+- Date: 2026-12-13
+
+**Context**: After DONE the rider was asked to confirm, then (if the destination was typed) to share where they got off, then to check the quoted fare against what they paid, then to rate. The simplicity review called this optional data collection on the critical path.
+**Decision**: Keep *"Did the driver drop you?"* and the optional rating (with Skip). Remove the post-ride drop-location share (`awaiting_drop_proof`) and the fare check (`awaiting_fare_confirm`), with their templates, i18n and events (`drop_location_captured`, `fare_reported`). A **No** still disputes and alerts the office.
+**Consequences**: A typed destination never gets coordinates after the ride - the office reads it in words. `fare_check_enabled` stays a stored setting that nothing reads (like `trial_days`); remove it when the fare question is revisited.
+
+## D-017 - Cancel is final on confirm; the reason is optional afterwards
+
+- Status: accepted
+- Date: 2026-12-13
+
+**Context**: Cancelling required picking a reason first, and "Other" required typing one - several steps before a rider who booked by mistake could be free.
+**Decision**: `cancel_yes` cancels the trip immediately and notifies the driver. The reason list is then sent as an optional follow-up: a tap stores `cancel_reason`, anything else drops the prompt (the trip stays cancelled). The rider's typed-reason state (`awaiting_cancel_reason_text`) is removed; the driver's reason flow is unchanged, because his trip reopens for the rider and there is no "afterwards".
+**Consequences**: The rider is free in one tap. Reason analytics are less complete (some cancellations have no reason), accepted in exchange for a faster exit.
+
+## D-018 - The pick deadline is 10 minutes of silence
+
+- Status: accepted
+- Date: 2026-12-13
+
+**Context**: 30 minutes to pick after the window closed was effectively another waiting period, and the simplicity review called it cleanup, not a wait.
+**Decision**: `pick_deadline_minutes` defaults to 10. It is stamped when the list is shown (not at window close) and restarted whenever the rider asks for the list again, so it measures silence rather than total time. A new quote cannot restart it - quotes are refused once the window has closed.
+**Consequences**: An engaged rider is never cut off; a quiet one is freed after 10 minutes. The default is pinned in `server/tests/settings.test.ts`.

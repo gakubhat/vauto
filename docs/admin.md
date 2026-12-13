@@ -238,7 +238,7 @@ override* returns the phone to automatic resolution.
 | `quiet_hours_start` / `quiet_hours_end` | 22 / 7 | IST hours when scheduled leads are **not** sent. A trip whose lead time falls here is offered the evening before instead |
 | `evening_dispatch_hour` | 21 | IST hour a quiet-window trip is actually offered the evening before |
 | `scheduled_confirm_minutes` | 90 | If a scheduled trip still has no quote this long before pickup, expire it and warn the rider to arrange a backup |
-| `pick_deadline_minutes` | 30 | After the quote window closes with quotes, the rider must pick within this long or the trip expires and frees them to book again |
+| `pick_deadline_minutes` | 10 | After the quote window closes with quotes, the rider must pick within this long or the trip expires and frees them to book again |
 | `template_leads_per_driver_per_day` | 5 | Max platform-initiated template leads to one driver per day (0 = unlimited). Caps the cost of a dormant driver |
 
 ### Two things worth knowing

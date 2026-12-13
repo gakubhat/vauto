@@ -363,8 +363,9 @@ CREATE TABLE settings (
   scheduled_confirm_minutes INTEGER NOT NULL DEFAULT 90,
   -- After a trip's quote window closes with quotes, the rider is shown the list.
   -- If they do not pick one within this many minutes, the trip expires so it
-  -- stops blocking them from booking again.
-  pick_deadline_minutes INTEGER NOT NULL DEFAULT 30,
+  -- stops blocking them from booking again. Stamped when the list is shown, and
+  -- restarted whenever the rider asks for the list again: it is a silence timer.
+  pick_deadline_minutes INTEGER NOT NULL DEFAULT 10,
   -- Platform-initiated template leads per driver per day (0 = unlimited). Caps
   -- the cost of a dormant driver and stops spamming someone who is not replying.
   template_leads_per_driver_per_day INTEGER NOT NULL DEFAULT 5,

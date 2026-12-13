@@ -87,7 +87,7 @@ async function pendingQuoteItems(tripId: string): Promise<QuoteListItem[]> {
 /** Re-sends the full quote list so the rider always picks from one place. */
 export async function sendRiderQuoteList(
   trip: Trip,
-  opts: { windowClosed?: boolean } = {},
+  opts: { windowClosed?: boolean; extendDeadline?: boolean } = {},
 ): Promise<boolean> {
   const rider = await getRiderById(trip.rider_id);
   if (!rider) return false;
@@ -98,6 +98,17 @@ export async function sendRiderQuoteList(
     sessionState: 'collecting_quotes',
     tripId: trip.id,
   });
+  // The deadline is 10 minutes of *silence*, not 10 minutes total: when the
+  // rider themselves asks for the list again, restart it. Only after a deadline
+  // exists (the window has closed) and only while the trip is still open.
+  if (opts.extendDeadline && trip.pick_deadline_at) {
+    const settings = await getSettings();
+    await updateTripWhile(
+      trip.id,
+      { pick_deadline_at: new Date(Date.now() + settings.pick_deadline_minutes * 60_000).toISOString() },
+      ['open'],
+    );
+  }
   return true;
 }
 
