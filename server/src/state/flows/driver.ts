@@ -688,11 +688,15 @@ async function submitQuote(
 ): Promise<void> {
   const { data: existing } = await supabaseAdmin
     .from('quotes')
-    .select('amount_paise')
+    .select('id, amount_paise, status')
     .eq('trip_id', trip.id)
     .eq('driver_id', driverId)
     .maybeSingle();
-  if (existing) {
+  // A quote that is still live blocks a second one. A lapsed or withdrawn quote
+  // is void (the trip was reopened, or the driver took another ride), so the
+  // driver may price the trip again on the same row.
+  const live = existing && !['lapsed', 'withdrawn'].includes((existing as { status: string }).status);
+  if (live) {
     await resetSession(phone, { state: 'idle', role: 'driver' });
     return sendD(phone, tpl.alreadyQuoted(lang, (existing as { amount_paise: number }).amount_paise), 'idle');
   }
@@ -702,13 +706,20 @@ async function submitQuote(
     return sendD(phone, tripUnavailable(trip, lang), 'idle');
   }
 
-  await supabaseAdmin.from('quotes').insert({
-    id: uuid(),
-    trip_id: trip.id,
-    driver_id: driverId,
-    amount_paise: amountPaise,
-    status: 'pending',
-  });
+  if (existing) {
+    await supabaseAdmin
+      .from('quotes')
+      .update({ amount_paise: amountPaise, status: 'pending' })
+      .eq('id', (existing as { id: string }).id);
+  } else {
+    await supabaseAdmin.from('quotes').insert({
+      id: uuid(),
+      trip_id: trip.id,
+      driver_id: driverId,
+      amount_paise: amountPaise,
+      status: 'pending',
+    });
+  }
 
   const patch: Record<string, unknown> = {};
   if (!trip.first_quote_at) patch.first_quote_at = new Date().toISOString();
