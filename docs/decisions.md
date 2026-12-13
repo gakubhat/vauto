@@ -104,3 +104,57 @@ business logic stays on the server and is tested through the API.
 **Consequences**: Small changes take longer. Flow tests need the local
 Supabase stack. Tests are kept as regression guards, not deleted after going
 green.
+
+## D-007 - A town is a centre and a radius
+
+- Status: accepted
+- Date: 2026-12-13
+
+**Context**: Multi-town launch needs a boundary for each town: to check a shared pickup pin, and to keep matching inside one town.
+**Decision**: `service_areas` stores a centre point and `radius_km`. One SQL helper, `area_at_point`, is shared by the bounds check and matching. A polygon was considered and rejected for now: it is more accurate at the edges but needs a map editor in the dashboard, and the driver area filter already prevents cross-town matching.
+**Consequences**: A circle can spill into a neighbouring town; the pin check may accept a pin just outside the real town edge. Both town and driver radius are circles, so the geometry stays simple. A polygon can replace the shape later by changing `area_at_point` only.
+
+## D-008 - Matching filters by town first
+
+- Status: accepted
+- Date: 2026-12-13
+
+**Context**: A driver only serves his own town, but matching was purely radius-based, so a driver in the next town was offered trips whenever he was within range.
+**Decision**: `find_nearby_drivers` takes `p_area_id` and adds `AND (p_area_id IS NULL OR d.area_id = p_area_id)` before the radius test. Trips copy the rider's `area_id` at booking. A NULL trip area keeps the old behaviour (single town); a driver with a NULL area is not matched by a towned trip.
+**Consequences**: The office must assign every driver a town at onboarding, or he never receives a towned lead. A rider with no town (no towns configured) books exactly as before. The function's argument list changed, so the old overload must be dropped - the schema now drops both signatures first, because `CREATE OR REPLACE` leaves the old one in place.
+
+## D-009 - A shared pin is checked against the rider's town
+
+- Status: accepted
+- Date: 2026-12-13
+
+**Context**: A rider could share a pickup outside their town, producing a trip no driver there could reach and a false "No autos cover this area".
+**Decision**: On a shared pickup pin, `area_at_point` decides: inside the rider's town, proceed; inside another active town, offer to switch town (keeping the pin); in no town, say "Your location is outside [town]" and ask again. With no towns configured, or no town chosen yet, the pin is accepted (adopting a town when the pin is in one).
+**Consequences**: A rider who moved or is travelling is offered the switch rather than rejected. Landmarks are not checked - the office sets them inside the town by construction.
+
+## D-010 - Town is asked at signup only when there is a choice
+
+- Status: accepted
+- Date: 2026-12-13
+
+**Context**: The town decides landmarks and matching, so it must be known before booking. But asking it unconditionally adds a step to every signup - including a single-town deployment where there is nothing to choose - and breaks every test that assumes name-then-idle.
+**Decision**: After the name: with two or more active towns, show the picker (`awaiting_city`); with exactly one, assign it silently; with none, go straight to idle. A rider without a town is resolved the same way at booking time. **Change city** is always in the menu.
+**Consequences**: The signup flow has a new state only when it is useful. `docs/flows/rider.md` must describe the conditional step, and tests of signup in a single-town database are unchanged.
+
+## D-011 - Not listed records interest and does not book
+
+- Status: accepted
+- Date: 2026-12-13
+
+**Context**: Riders in towns not yet served should be heard from, but there are no drivers there to serve them.
+**Decision**: Tapping **Not listed** writes a `town_interest` row before any typing (so a low-literacy rider is not asked to spell a town to be heard), then offers an optional town name stored for planning only. The rider is returned to idle; no trip is created. Deduping is a guarded insert, because the unique indexes are partial and `ON CONFLICT (columns)` cannot infer a partial index.
+**Consequences**: No dead trips in unserved towns. The optional name is never used for routing. The dashboard shows towns asked for with counts, and the reply never promises a launch date.
+
+## D-012 - The rider menu is a list, not buttons
+
+- Status: accepted
+- Date: 2026-12-13
+
+**Context**: A WhatsApp reply message holds at most three buttons. The rider menu already had three (Book, Help, Language), and **Change city** makes four.
+**Decision**: `riderMenu` / `riderReady` / `riderPostComplete` are list messages with rows Book an auto, Change city, Help, Language. Row ids are `book_auto`, `change_city`, `menu_help`, `menu_language`; the old `help` / `language` text commands still work.
+**Consequences**: One more tap to open the list, but the menu can grow. Overlaps `rider-flow-cuts` R5, which removes idle keyword commands - the menu is now the only place these actions must live.

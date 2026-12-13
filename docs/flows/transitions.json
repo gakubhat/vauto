@@ -6,6 +6,9 @@
       "awaiting_language": "New number - choose Kannada or English",
       "awaiting_role": "Choose rider or driver",
       "awaiting_name": "Signup step 1 - name",
+      "awaiting_city": "Signup step 2 - choose your town",
+      "awaiting_town_name": "Not listed - optional town name",
+      "awaiting_city_switch": "Pin is in another town - switch?",
       "idle": "Nothing in progress",
       "awaiting_pickup_location": "Booking step 1 - pickup",
       "awaiting_drop_location": "Booking step 2 - destination",
@@ -49,6 +52,46 @@
         "from": "awaiting_role",
         "to": "awaiting_role",
         "action": "anything else - re-prompt"
+      },
+      {
+        "from": "awaiting_name",
+        "to": "awaiting_city",
+        "action": "types a name"
+      },
+      {
+        "from": "awaiting_city",
+        "to": "idle",
+        "action": "picks a town - stored on the rider"
+      },
+      {
+        "from": "awaiting_city",
+        "to": "awaiting_town_name",
+        "action": "taps Not listed - interest recorded first"
+      },
+      {
+        "from": "awaiting_city",
+        "to": "awaiting_city",
+        "action": "unknown or stale town - re-prompt"
+      },
+      {
+        "from": "awaiting_town_name",
+        "to": "idle",
+        "action": "types a town name or skips - never routed"
+      },
+      {
+        "from": "awaiting_city_switch",
+        "to": "awaiting_drop_location",
+        "action": "taps Switch - pin kept, town changed"
+      },
+      {
+        "from": "awaiting_city_switch",
+        "to": "awaiting_pickup_location",
+        "action": "taps Stay, or anything else - pickup choices"
+      },
+      {
+        "from": "idle",
+        "to": "awaiting_city",
+        "action": "taps Change city, or books with no town set"
       },
       {
         "from": "idle",
@@ -99,6 +142,21 @@
         "from": "awaiting_pickup_location",
         "to": "awaiting_pickup_location",
         "action": "types instead - explanatory re-prompt plus a Cancel option"
+      },
+      {
+        "from": "awaiting_pickup_location",
+        "to": "awaiting_pickup_location",
+        "action": "taps a landmark, More places or Share my location"
+      },
+      {
+        "from": "awaiting_pickup_location",
+        "to": "awaiting_city_switch",
+        "action": "shares a pin inside another town"
+      },
+      {
+        "from": "awaiting_pickup_location",
+        "to": "awaiting_pickup_location",
+        "action": "shares a pin outside every town - told the town, asked again"
       },
       {
         "from": "awaiting_pickup_location",

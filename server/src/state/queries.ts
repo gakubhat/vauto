@@ -51,6 +51,7 @@ export interface Rider {
   phone: string;
   name: string | null;
   preferred_language: string;
+  area_id: string | null;
   home_lat: number | null;
   home_lng: number | null;
   home_text: string | null;
@@ -64,6 +65,7 @@ export interface Driver {
   name: string | null;
   vehicle_no: string | null;
   preferred_language: string;
+  area_id: string | null;
   base_lat: number | null;
   base_lng: number | null;
   base_text: string | null;
@@ -84,7 +86,9 @@ export interface Trip {
   trip_number: number;
   rider_id: string;
   driver_id: string | null;
+  area_id: string | null;
   status: 'open' | 'assigned' | 'arrived' | 'in_progress' | 'completed' | 'cancelled' | 'expired' | 'disputed';
+  pickup_landmark_id: string | null;
   pickup_lat: number | null;
   pickup_lng: number | null;
   pickup_text: string | null;
@@ -314,4 +318,116 @@ export async function getRiderById(id: string): Promise<Rider | null> {
 export async function getDriverById(id: string): Promise<Driver | null> {
   const { data } = await supabaseAdmin.from('drivers').select('*').eq('id', id).maybeSingle();
   return (data as Driver | null) ?? null;
+}
+
+// ── Towns and landmarks ────────────────────────────────────────────────
+
+export interface ServiceArea {
+  id: string;
+  name: string;
+  name_kn: string | null;
+  centre_lat: number;
+  centre_lng: number;
+  radius_km: number;
+  active: boolean;
+}
+
+export interface Landmark {
+  id: string;
+  area_id: string;
+  name: string;
+  name_kn: string | null;
+  lat: number;
+  lng: number;
+  active: boolean;
+  sort_order: number;
+}
+
+/** Areas a rider may pick from. `includeId` keeps a rider's own town in the
+ *  list even after the office deactivates it, so they are never stuck. */
+export async function listAreas(opts: { includeId?: string | null } = {}): Promise<ServiceArea[]> {
+  let query = supabaseAdmin.from('service_areas').select('*').order('name');
+  if (opts.includeId) query = query.or(`active.eq.true,id.eq.${opts.includeId}`);
+  else query = query.eq('active', true);
+  const { data } = await query;
+  return (data ?? []) as ServiceArea[];
+}
+
+export async function getArea(id: string): Promise<ServiceArea | null> {
+  const { data } = await supabaseAdmin.from('service_areas').select('*').eq('id', id).maybeSingle();
+  return (data as ServiceArea | null) ?? null;
+}
+
+export async function createArea(row: {
+  name: string;
+  name_kn?: string | null;
+  centre_lat: number;
+  centre_lng: number;
+  radius_km: number;
+  active?: boolean;
+}): Promise<string> {
+  const id = uuid();
+  const { error } = await supabaseAdmin.from('service_areas').insert({
+    id,
+    name: row.name,
+    name_kn: row.name_kn ?? null,
+    centre_lat: row.centre_lat,
+    centre_lng: row.centre_lng,
+    radius_km: row.radius_km,
+    active: row.active ?? true,
+  });
+  if (error) throw new Error(error.message);
+  return id;
+}
+
+/** The town containing a point, from the database's own geometry. NULL = no town. */
+export async function areaAtPoint(lat: number, lng: number): Promise<string | null> {
+  const { data, error } = await supabaseAdmin.rpc('area_at_point', { p_lat: lat, p_lng: lng });
+  if (error) {
+    console.error('[AREA AT POINT ERROR]', error.message);
+    return null;
+  }
+  return (data as string | null) ?? null;
+}
+
+export async function listLandmarks(areaId: string): Promise<Landmark[]> {
+  const { data } = await supabaseAdmin
+    .from('landmarks')
+    .select('*')
+    .eq('area_id', areaId)
+    .eq('active', true)
+    .order('sort_order')
+    .order('name');
+  return (data ?? []) as Landmark[];
+}
+
+/**
+ * One row per rider per town; a repeat tap is not a new signal. Done as a
+ * guarded insert because the de-duping indexes are partial - Postgres will not
+ * infer them from an `ON CONFLICT (columns)` target. The unique indexes stay as
+ * the backstop against two taps racing.
+ */
+export async function recordTownInterest(row: {
+  riderId: string;
+  areaId?: string | null;
+  townText?: string | null;
+}): Promise<void> {
+  const town = row.townText?.trim() || null;
+  let existing = supabaseAdmin
+    .from('town_interest')
+    .select('id', { count: 'exact', head: true })
+    .eq('rider_id', row.riderId);
+  existing = row.areaId ? existing.eq('area_id', row.areaId) : existing.is('area_id', null).eq('town_norm', town ?? '');
+  const { count } = await existing;
+  if ((count ?? 0) > 0) return;
+  const { error } = await supabaseAdmin.from('town_interest').insert({
+    id: uuid(),
+    rider_id: row.riderId,
+    area_id: row.areaId ?? null,
+    town_text: town,
+  });
+  // A racing duplicate hits the unique index; that is still "already recorded".
+  if (error && !/duplicate key/.test(error.message)) {
+    console.error('[TOWN INTEREST ERROR]', error.message);
+  }
 }

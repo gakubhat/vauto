@@ -67,39 +67,117 @@ export function askName(lang: Lang): OutMessage {
   return { kind: 'text', body: t('ask_name', lang) };
 }
 
-/** The three things a rider can do from a resting point. Tappable, not typed. */
-function riderMenuButtons(lang: Lang): Button[] {
-  return [
-    btn('book_auto', 'book_auto', lang),
-    btn('menu_help', 'help', lang),
-    btn('menu_language', 'language', lang),
-  ];
+/**
+ * What a rider can do from a resting point. A WhatsApp reply message holds at
+ * most three buttons, and Change city makes four - so the menu is a list.
+ * Tappable, never typed.
+ */
+function riderMenuMessage(lang: Lang, body: string): OutMessage {
+  return {
+    kind: 'list',
+    body,
+    button: t('open_menu', lang),
+    sections: [
+      {
+        title: t('menu_title', lang),
+        rows: [
+          { id: 'book_auto', title: t('book_auto', lang) },
+          { id: 'change_city', title: t('change_city', lang) },
+          { id: 'menu_help', title: t('menu_help', lang) },
+          { id: 'menu_language', title: t('menu_language', lang) },
+        ],
+      },
+    ],
+  };
 }
 
 /** End of signup: clear next actions, no keyword to remember. */
 export function riderReady(lang: Lang): OutMessage {
-  return {
-    kind: 'buttons',
-    body: t('rider_ready', lang),
-    buttons: riderMenuButtons(lang),
-  };
+  return riderMenuMessage(lang, t('rider_ready', lang));
 }
 
 /** Closing message for a rider - same menu, so the next action is always visible. */
 export function riderPostComplete(lang: Lang): OutMessage {
-  return {
-    kind: 'buttons',
-    body: t('post_complete', lang),
-    buttons: riderMenuButtons(lang),
-  };
+  return riderMenuMessage(lang, t('post_complete', lang));
 }
 
 /** Shown for any unrecognised idle input, so nobody has to learn keywords. */
 export function riderMenu(lang: Lang): OutMessage {
+  return riderMenuMessage(lang, t('rider_menu', lang));
+}
+
+export interface AreaOption {
+  id: string;
+  name: string;
+}
+
+/** The town picker: one row per active town, plus Not listed at the end. */
+export function cityList(lang: Lang, areas: AreaOption[]): OutMessage {
+  return {
+    kind: 'list',
+    body: t('choose_city', lang),
+    button: t('choose_city_title', lang),
+    sections: [
+      {
+        title: t('choose_city_title', lang),
+        rows: [
+          ...areas.map((a) => ({ id: `city_${a.id}`, title: a.name })),
+          { id: 'city_not_listed', title: t('city_not_listed', lang) },
+        ],
+      },
+    ],
+  };
+}
+
+/** After Not listed: the interest is already recorded, this asks for a name. */
+export function notListedReply(lang: Lang): OutMessage {
   return {
     kind: 'buttons',
-    body: t('rider_menu', lang),
-    buttons: riderMenuButtons(lang),
+    body: t('not_listed_reply', lang),
+    buttons: [btn('skip', 'skip_town_name', lang)],
+  };
+}
+
+/** A shared pin fell in a different town than the rider chose. */
+export function citySwitchPrompt(lang: Lang, city: string): OutMessage {
+  return {
+    kind: 'buttons',
+    body: t('in_other_city', lang, { city }),
+    buttons: [btn('switch_yes', 'switch_city_yes', lang), btn('switch_no', 'switch_city_no', lang)],
+  };
+}
+
+export function outsideCity(lang: Lang, city: string): OutMessage {
+  return { kind: 'text', body: t('outside_city', lang, { city }) };
+}
+
+export interface LandmarkOption {
+  id: string;
+  name: string;
+}
+
+/**
+ * Pickup choices for a town. WhatsApp caps a list at 10 rows, so the last two
+ * rows are reserved for More places (when there is another page) and Share my
+ * location - which opens the native location picker as a second bubble,
+ * because a location request cannot carry buttons.
+ */
+export function landmarkList(
+  lang: Lang,
+  places: LandmarkOption[],
+  opts: { hasMore: boolean },
+): OutMessage {
+  const rows: Array<{ id: string; title: string }> = places.map((p) => ({
+    id: `landmark_${p.id}`,
+    title: p.name,
+  }));
+  if (opts.hasMore) rows.push({ id: 'more_places', title: t('more_places', lang) });
+  rows.push({ id: 'share_my_location', title: t('share_my_location', lang) });
+  return {
+    kind: 'list',
+    body: t('choose_place', lang),
+    button: t('open_places', lang),
+    sections: [{ title: t('choose_place_title', lang), rows: rows.slice(0, 10) }],
   };
 }
 

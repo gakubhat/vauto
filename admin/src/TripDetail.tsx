@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { getTrip, setTripStatus } from './api';
 import { Notice, useApi } from './ui';
+import { CoverageMap, type ExtraPin } from './Map';
 
 interface TripDetailData {
   id: string;
@@ -9,6 +10,12 @@ interface TripDetailData {
   status: string;
   rider_id: string;
   driver_id: string | null;
+  rider_name: string | null;
+  rider_phone: string | null;
+  driver_name: string | null;
+  driver_phone: string | null;
+  area_id: string | null;
+  area_name: string | null;
   pickup_lat: number | null;
   pickup_lng: number | null;
   pickup_text: string | null;
@@ -62,6 +69,16 @@ export function TripDetail() {
 
   const hasDispute = typeof t.dispute_lat === 'number' || Boolean(t.dispute_text);
 
+  // Every pinned point on one map, so a dispute call can be read at a glance.
+  const pins: ExtraPin[] = [];
+  const pin = (lat: number | null, lng: number | null, label: string, kind: ExtraPin['kind']) => {
+    if (typeof lat === 'number' && typeof lng === 'number') pins.push({ lat, lng, label, kind });
+  };
+  pin(t.pickup_lat, t.pickup_lng, 'Pickup', 'pickup');
+  pin(t.drop_lat, t.drop_lng, 'Drop', 'drop');
+  pin(t.dispute_lat, t.dispute_lng, 'Dispute location', 'plain');
+  const mapCentre = pins[0] ?? null;
+
   async function change(status: string) {
     const warning =
       status === 'open'
@@ -93,11 +110,15 @@ export function TripDetail() {
         </span>
       </h1>
       <p className="muted">
-        Rider <Link to={`/riders/${t.rider_id}`}>{t.rider_id.slice(0, 8)}</Link>
+        Rider{' '}
+        <Link to={`/riders/${t.rider_id}`}>{t.rider_name ?? 'unnamed'}</Link>
+        {t.rider_phone && <> {t.rider_phone}</>}
         {t.driver_id && (
           <>
             {' '}
-            · Driver <Link to={`/drivers/${t.driver_id}`}>{t.driver_id.slice(0, 8)}</Link>
+            · Driver{' '}
+            <Link to={`/drivers/${t.driver_id}`}>{t.driver_name ?? 'unnamed'}</Link>
+            {t.driver_phone && <> {t.driver_phone}</>}
           </>
         )}
       </p>
@@ -132,7 +153,7 @@ export function TripDetail() {
           </p>
         )}
         <p className="muted">
-          {t.distance_km ?? '?'} km · window closes{' '}
+          Town {t.area_name ?? 'none'} · {t.distance_km ?? '?'} km · window closes{' '}
           {t.quote_window_closes_at ? new Date(t.quote_window_closes_at).toLocaleString() : '—'}
           {t.pickup_at && ` · scheduled ${new Date(t.pickup_at).toLocaleString()}`}
         </p>
@@ -140,6 +161,14 @@ export function TripDetail() {
           Quoted {t.quoted_amount_paise ? `₹${Math.round(t.quoted_amount_paise / 100)}` : '—'} ·
           reported {t.reported_fare_paise ? `₹${Math.round(t.reported_fare_paise / 100)}` : '—'}
         </p>
+        {mapCentre && (
+          <CoverageMap
+            lat={mapCentre.lat}
+            lng={mapCentre.lng}
+            pins={pins}
+            height={300}
+          />
+        )}
         {t.cancel_reason && <p className="muted">Cancel reason: {t.cancel_reason}</p>}
         {t.resolution_note && (
           <p className="notice-ok">Office resolution: {t.resolution_note}</p>

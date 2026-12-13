@@ -15,6 +15,7 @@
     "test:flows:watch": "RUN_DB_TESTS=1 vitest tests/flows",
     "test:watch": "vitest",
     "sim": "tsx src/dev/simulate.ts",
+    "seed": "NODE_ENV=test tsx src/dev/seed.ts",
     "tunnel": "bash ../scripts/tunnel.sh",
     "check:whatsapp": "tsx src/dev/check-token.ts",
     "check:kyc": "tsx src/dev/check-kyc.ts",

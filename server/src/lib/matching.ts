@@ -204,6 +204,7 @@ export async function dispatchLeads(trip: Trip): Promise<DispatchResult> {
   const { data: drivers } = await supabaseAdmin.rpc('find_nearby_drivers', {
     p_lat: trip.pickup_lat,
     p_lng: trip.pickup_lng,
+    p_area_id: trip.area_id,
     p_limit: settings.max_drivers_per_lead,
   });
   let candidates = ((drivers ?? []) as LeadCandidate[]).filter((d) => !already.has(d.id));

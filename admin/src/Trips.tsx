@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getTrips } from './api';
-import { Notice, useApi } from './ui';
+import { Notice, useApi, useAreaScope } from './ui';
 
 interface Trip {
   id: string;
@@ -22,17 +22,19 @@ export function Trips() {
   const status = params.get('status') ?? '';
   const q = params.get('q') ?? '';
   const page = Math.max(1, Number(params.get('page') ?? 1) || 1);
+  const { area, scopeControl } = useAreaScope();
   const [qInput, setQInput] = useState(q);
   useEffect(() => setQInput(q), [q]);
 
   const search = new URLSearchParams();
   if (status) search.set('status', status);
   if (q) search.set('q', q);
+  if (area) search.set('area', area);
   if (page > 1) search.set('page', String(page));
 
   const { data: rows, error, loading, reload } = useApi<Trip[]>(
     () => getTrips(`?${search.toString()}`) as Promise<Trip[]>,
-    [status, q, page],
+    [status, q, area, page],
   );
 
   function setParam(key: string, value: string) {
@@ -46,6 +48,7 @@ export function Trips() {
   return (
     <>
       <h1>Trips</h1>
+      <div className="row">{scopeControl}</div>
       <div className="row">
         <input
           placeholder="Trip number or rider name/phone"

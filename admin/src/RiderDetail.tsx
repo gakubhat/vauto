@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { getRider, patchRider, setRiderRole } from './api';
+import { getRider, getTowns, patchRider, setRiderRole } from './api';
 import { DeleteUserButton } from './DeleteUserButton';
 import { Notice, useApi } from './ui';
 import { RecoverPanel } from './RecoverPanel';
@@ -10,6 +10,7 @@ interface RiderDetailData {
   phone: string;
   name: string | null;
   preferred_language: string;
+  area_id: string | null;
   home_lat: number | null;
   home_lng: number | null;
   home_text: string | null;
@@ -31,6 +32,13 @@ export function RiderDetail() {
   const [homeLng, setHomeLng] = useState('');
   const [homeText, setHomeText] = useState('');
   const [language, setLanguage] = useState('kannada');
+  const [areas, setAreas] = useState<Array<{ id: string; name: string }>>([]);
+
+  useEffect(() => {
+    void getTowns()
+      .then((rows) => setAreas(rows as Array<{ id: string; name: string }>))
+      .catch(() => setAreas([]));
+  }, []);
 
   useEffect(() => {
     if (!r) return;
@@ -93,6 +101,21 @@ export function RiderDetail() {
         <div className="row">
           <label style={{ width: 90 }}>Name</label>
           <input value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div className="row">
+          <label style={{ width: 90 }}>Town</label>
+          <select
+            value={r.area_id ?? ''}
+            onChange={(e) => void act(() => patchRider(r.id, { area_id: e.target.value || null }))}
+          >
+            <option value="">none (asked at next booking)</option>
+            {areas.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+          <span className="muted">The rider's town: landmarks and matching follow it.</span>
         </div>
         <div className="row">
           <label style={{ width: 90 }}>Home lat</label>

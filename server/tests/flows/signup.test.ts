@@ -40,11 +40,15 @@ describe('signup', () => {
     expect((await stateOf(NEW_RIDER))?.state).toBe('idle');
 
     const last = messageLog.filter((m) => m.to === NEW_RIDER).slice(-1)[0];
-    expect(last.msg.kind).toBe('buttons');
+    // The menu is a list: four actions (Book / Change city / Help / Language)
+    // do not fit WhatsApp's three-button cap.
+    expect(last.msg.kind).toBe('list');
     // A brand-new rider defaults to Kannada before choosing a language.
     expect((last.msg as { body: string }).body).toContain('ಆಟೋ');
-    const ids = (last.msg as { buttons: Array<{ id: string }> }).buttons.map((b) => b.id);
-    expect(ids).toEqual(expect.arrayContaining(['book_auto', 'help', 'language']));
+    const ids = (last.msg as { sections: Array<{ rows: Array<{ id: string }> }> }).sections
+      .flatMap((s) => s.rows)
+      .map((r) => r.id);
+    expect(ids).toEqual(expect.arrayContaining(['book_auto', 'change_city', 'menu_help', 'menu_language']));
 
     const { data } = await supabaseAdmin.from('riders').select('*').eq('phone', NEW_RIDER).single();
     expect((data as { name: string } | null)?.name).toBe('Sita');
@@ -69,9 +73,11 @@ describe('signup', () => {
 
     expect((await stateOf(NEW_RIDER))?.state).toBe('idle');
     const last = messageLog.filter((m) => m.to === NEW_RIDER).slice(-1)[0];
-    expect(last.msg.kind).toBe('buttons');
-    const ids = (last.msg as { buttons: Array<{ id: string }> }).buttons.map((b) => b.id);
-    expect(ids).toEqual(expect.arrayContaining(['book_auto', 'help', 'language']));
+    expect(last.msg.kind).toBe('list');
+    const ids = (last.msg as { sections: Array<{ rows: Array<{ id: string }> }> }).sections
+      .flatMap((s) => s.rows)
+      .map((r) => r.id);
+    expect(ids).toEqual(expect.arrayContaining(['book_auto', 'change_city', 'menu_help', 'menu_language']));
   }, 60000);
 
   it('rejects text where a pickup location is expected, and explains why', async () => {

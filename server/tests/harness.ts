@@ -186,7 +186,7 @@ export async function stateOf(
 
 // ── DB ──
 
-function assertDestructiveAllowed(): void {
+export function assertDestructiveAllowed(): void {
   const problem = destructiveGuardError({
     allowDestructiveTests: config.allowDestructiveTests,
     testSupabaseUrl: config.testSupabaseUrl,
@@ -307,23 +307,37 @@ export async function truncateAll(): Promise<void> {
   await wipe('driver_daily', 'driver_id', ZERO);
   await wipe('route_daily', 'cell', '__dummy__');
   await wipe('daily_summary', 'day', '1900-01-01');
-  await wipe('drivers', 'phone', '__dummy__');
-  await wipe('riders', 'phone', '__dummy__');
+    await wipe('drivers', 'phone', '__dummy__');
+    await wipe('riders', 'phone', '__dummy__');
+    await wipe('town_interest', 'id', ZERO);
+    await wipe('landmarks', 'id', ZERO);
+    await wipe('service_areas', 'id', ZERO);
 }
 
-export async function seedRider(phone = RIDER_PHONE, name = 'Sita'): Promise<string> {
+export async function seedRider(
+  phone = RIDER_PHONE,
+  name = 'Sita',
+  opts: { areaId?: string | null } = {},
+): Promise<string> {
   const { data: existing } = await supabaseAdmin
     .from('riders')
     .select('id')
     .eq('phone', phone)
     .maybeSingle();
   if (existing) {
+    if (opts.areaId) await supabaseAdmin.from('riders').update({ area_id: opts.areaId }).eq('phone', phone);
     await upsertSession(phone, { role: 'rider', state: 'idle' });
     return (existing as { id: string }).id;
   }
   const { data } = await supabaseAdmin
     .from('riders')
-    .insert({ id: crypto.randomUUID(), phone, name, preferred_language: 'english' })
+    .insert({
+      id: crypto.randomUUID(),
+      phone,
+      name,
+      preferred_language: 'english',
+      ...(opts.areaId ? { area_id: opts.areaId } : {}),
+    })
     .select('id')
     .single();
   await upsertSession(phone, { role: 'rider', state: 'idle' });
@@ -341,6 +355,8 @@ export async function seedDriver(
     approved?: boolean;
     subscriptionUntil?: string | null;
     language?: string;
+    /** Which town this driver belongs to. NULL = unassigned, never matched by a town. */
+    areaId?: string | null;
     /** WhatsApp only delivers free-form within 24h of this. */
     lastReplyAt?: string | null;
   } = {},
@@ -365,6 +381,7 @@ export async function seedDriver(
         base_lat: opts.lat ?? PICKUP.lat,
         base_lng: opts.lng ?? PICKUP.lng,
         radius_km: opts.radiusKm ?? 5,
+        ...(opts.areaId ? { area_id: opts.areaId } : {}),
         approval_status: opts.approved === false ? 'pending' : 'approved',
         preferred_language: opts.language ?? 'kannada',
         last_reply_at:

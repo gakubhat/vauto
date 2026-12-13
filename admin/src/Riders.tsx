@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getRiders } from './api';
-import { Notice, useApi } from './ui';
+import { Notice, useApi, useAreaScope } from './ui';
 
 interface Rider {
   id: string;
@@ -15,12 +15,17 @@ interface Rider {
 export function Riders() {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
+  const { area, scopeControl } = useAreaScope();
   const [qInput, setQInput] = useState(q);
   useEffect(() => setQInput(q), [q]);
 
+  const scope = new URLSearchParams();
+  if (q) scope.set('q', q);
+  if (area) scope.set('area', area);
+
   const { data: rows, error, loading, reload } = useApi<Rider[]>(
-    () => getRiders(q ? `?q=${encodeURIComponent(q)}` : '') as Promise<Rider[]>,
-    [q],
+    () => getRiders(`?${scope.toString()}`) as Promise<Rider[]>,
+    [q, area],
   );
 
   function search() {
@@ -33,6 +38,7 @@ export function Riders() {
   return (
     <>
       <h1>Riders</h1>
+      <div className="row">{scopeControl}</div>
       <div className="row">
         <input
           placeholder="Search name or phone"

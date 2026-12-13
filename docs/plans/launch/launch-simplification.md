@@ -22,7 +22,6 @@
 | Rider flow cuts | [rider-flow-cuts](../rider/rider-flow-cuts.md) | proposed |
 | Driver flow cuts | [driver-flow-cuts](../driver/driver-flow-cuts.md) | proposed |
 | Config and matching | [config-and-matching](../system/config-and-matching.md) | proposed |
-| Cities and landmarks | [cities-and-landmarks](../cities/cities-and-landmarks.md) | proposed |
 | Launch readiness | [launch-readiness](launch-readiness.md) | proposed |
 
 ## Cross-cutting open questions
@@ -34,3 +33,4 @@
 
 - 2026-12-13: Plan drafted from the flow docs review. No code changed.
 - 2026-12-13: Split into topic plans. Steps moved to their topic files.
+- 2026-12-13: Cities and landmarks implemented and removed from the topic table (D-007 to D-012).

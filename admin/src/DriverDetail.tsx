@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { getDriver, patchDriver, recordSubscription, requestDriverKyc, setApproval, setDriverRole, uploadDriverKyc } from './api';
+import { getDriver, getTowns, patchDriver, recordSubscription, requestDriverKyc, setApproval, setDriverRole, uploadDriverKyc } from './api';
 import { DeleteUserButton } from './DeleteUserButton';
 import { KycImage } from './KycImage';
+import { TownMap } from './Map';
 import { RecoverPanel } from './RecoverPanel';
 
 interface DriverDetailData {
@@ -13,6 +14,7 @@ interface DriverDetailData {
   base_lat: number | null;
   base_lng: number | null;
   base_text: string | null;
+  area_id: string | null;
   radius_km: number;
   approval_status: string;
   preferred_language: string;
@@ -52,6 +54,7 @@ export function DriverDetail() {
   const [baseLng, setBaseLng] = useState('');
   const [baseText, setBaseText] = useState('');
   const [language, setLanguage] = useState('kannada');
+  const [areas, setAreas] = useState<Array<{ id: string; name: string }>>([]);
 
   async function load() {
     setLoadError(null);
@@ -77,6 +80,9 @@ export function DriverDetail() {
 
   useEffect(() => {
     void load();
+    void getTowns()
+      .then((rows) => setAreas(rows as Array<{ id: string; name: string }>))
+      .catch(() => setAreas([]));
   }, [id]);
 
   if (loadError) {
@@ -107,8 +113,9 @@ export function DriverDetail() {
     void load();
   }
 
-  // Matching runs on coordinates, so base is edited as numbers. Both or neither.
-  async function saveBase(id: string) {
+  // Matching runs on coordinates and the radius, and both come from this one
+  // panel (map or fields), so they are saved in one write.
+  async function saveCoverage(id: string) {
     const lat = baseLat.trim() === '' ? null : Number(baseLat);
     const lng = baseLng.trim() === '' ? null : Number(baseLng);
     if ((lat === null) !== (lng === null)) {
@@ -119,11 +126,16 @@ export function DriverDetail() {
       alert('Latitude and longitude must be numbers.');
       return;
     }
+    if (!Number.isInteger(radius) || radius <= 0) {
+      alert('Radius must be a positive whole number of km.');
+      return;
+    }
     await act(() =>
       patchDriver(id, {
         base_lat: lat,
         base_lng: lng,
         base_text: baseText.trim() === '' ? null : baseText.trim(),
+        radius_km: radius,
       }),
     );
   }
@@ -293,6 +305,20 @@ export function DriverDetail() {
             </a>
           )}
         </p>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Click the map to move the waiting spot, drag the blue handle on the circle's edge to
+          size how far he covers. The fields below follow, and you can still type exact numbers.
+        </p>
+        <TownMap
+          lat={Number(baseLat) || d.base_lat || 0}
+          lng={Number(baseLng) || d.base_lng || 0}
+          radiusKm={radius || d.radius_km}
+          onChange={(next) => {
+            setBaseLat(next.lat.toFixed(6));
+            setBaseLng(next.lng.toFixed(6));
+            setRadius(Math.round(next.radiusKm));
+          }}
+        />
         <div className="row">
           <label style={{ width: 90 }}>Base lat</label>
           <input value={baseLat} onChange={(e) => setBaseLat(e.target.value)} style={{ width: 120 }} />
@@ -304,10 +330,22 @@ export function DriverDetail() {
           <input value={baseText} onChange={(e) => setBaseText(e.target.value)} />
         </div>
         <div className="row">
-          <button onClick={() => void saveBase(d.id)}>Save base location</button>
-          <span className="muted">
-            Right-click the waiting spot in Google Maps and paste the two numbers.
-          </span>
+          <button className="primary" onClick={() => void saveCoverage(d.id)}>
+            Save waiting spot and radius
+          </button>
+          <span className="muted">Writes the base location and the coverage radius together.</span>
+        </div>
+        <div className="row">
+          <label style={{ width: 90 }}>Town</label>
+          <select value={d.area_id ?? ''} onChange={(e) => void act(() => patchDriver(d.id, { area_id: e.target.value || null }))}>
+            <option value="">unassigned (never matched by a town)</option>
+            {(areas ?? []).map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+          <span className="muted">A driver belongs to one town; set at in-person onboarding.</span>
         </div>
         <div className="row">
           <label style={{ width: 90 }}>Radius (km)</label>
@@ -317,9 +355,6 @@ export function DriverDetail() {
             onChange={(e) => setRadius(Number(e.target.value))}
             style={{ width: 90 }}
           />
-          <button onClick={() => void act(() => patchDriver(d.id, { radius_km: radius }))}>
-            Save radius
-          </button>
         </div>
       </div>
 

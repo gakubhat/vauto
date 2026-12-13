@@ -17,7 +17,6 @@ Load only one topic folder at a time. Start from its plan, follow its **Related*
 | rider | [rider-flow-cuts](rider/rider-flow-cuts.md) | proposed | config-and-matching (R6) |
 | driver | [driver-flow-cuts](driver/driver-flow-cuts.md) | proposed | - |
 | system | [config-and-matching](system/config-and-matching.md) | proposed | - |
-| cities | [cities-and-landmarks](cities/cities-and-landmarks.md) | proposed | - |
 
 ## Rules
 

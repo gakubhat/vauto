@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { getStats } from './api';
-import { Notice, useApi } from './ui';
+import { Notice, useApi, useAreaScope } from './ui';
 
 interface Stats {
   trips_today: number;
@@ -38,12 +38,16 @@ function Card({
 }
 
 export function Dashboard() {
-  const { data: stats, error, loading, reload } = useApi<Stats>(() => getStats() as Promise<Stats>);
+  const { area, scopeControl } = useAreaScope();
+  const { data: stats, error, loading, reload } = useApi<Stats>(
+    () => getStats(area) as Promise<Stats>,
+    [area],
+  );
 
   if (!stats) {
     return (
       <>
-        <h1>Dashboard — last 24 hours</h1>
+        <h1>Dashboard · last 24 hours</h1>
         <Notice error={error} loading={loading} onRetry={reload} />
       </>
     );
@@ -53,7 +57,8 @@ export function Dashboard() {
 
   return (
     <>
-      <h1>Dashboard — last 24 hours</h1>
+      <h1>Dashboard · last 24 hours</h1>
+      <div className="row">{scopeControl}</div>
 
       {needsAction > 0 && (
         <p className="notice-bad">

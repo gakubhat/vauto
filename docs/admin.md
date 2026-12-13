@@ -67,6 +67,8 @@ Build and run everything with `npm run build:all` (see `docs/local-setup.md`).
 | Help | `/help` | Open help requests, oldest first — phone, waiting time, last messages, **Mark handled**. "Open only" toggle |
 | Sessions | `/sessions` | Live `conversation_sessions` — **the state-machine debugger**. Filter, see stuck rows badged, and **Reset** any one of them inline |
 | Recover | `/recover/:phone` | Diagnosis for one phone in plain language, plus reset / delete-session. Linked from Sessions and both detail pages |
+| Towns | `/cities` | Each town (name, Kannada name, centre, radius, active), and the towns riders asked for that we do not serve yet. **Edit** opens the town's centre and radius on a map - click to move the centre, drag the circle's edge to resize - with the number fields kept in sync for exact entry |
+| Landmarks | `/cities/:id/landmarks` | One town's landmarks: the list (and CSV import) on the left, every landmark plotted on the map on the right. Click the map to drop a new pin, or a pin/list row to rename, reorder, hide or delete it |
 | Analytics | `/analytics` | Funnel (7 days), driver leaderboard and area demand (30 days) |
 | Settings | `/settings` | Editable configuration |
 
@@ -169,7 +171,7 @@ override* returns the phone to automatic resolution.
 | POST | `/login` | Office login |
 | GET | `/me` | Current admin |
 | GET | `/stats` | Dashboard counters |
-| GET | `/drivers` | List (`?approval=&subscription=&q=`) |
+| GET | `/drivers` | List (`?approval=&subscription=&q=&area=`). `area` is a town id, or `unassigned` for drivers with no town |
 | POST | `/drivers` | **Seed a driver** |
 | GET | `/drivers/:id` | Detail |
 | PATCH | `/drivers/:id` | Edit name, vehicle, base location, radius, `preferred_language` (`kannada`\|`english`) |
@@ -178,11 +180,11 @@ override* returns the phone to automatic resolution.
 | POST | `/drivers/:id/request-kyc` | Ask the driver to re-send documents on WhatsApp (only inside the 24h window) |
 | POST | `/drivers/:id/subscription` | `{ paid_amount_paise, paid_via, valid_until }` — records offline cash/QR |
 | POST | `/drivers/:id/role` | Office role override (`rider` \| `driver` \| `auto` to clear) |
-| GET | `/riders` | List (`?q=`) |
+| GET | `/riders` | List (`?q=&area=`, same `area` values) |
 | GET | `/riders/:id` | Detail |
 | PATCH | `/riders/:id` | Edit name, home location, `preferred_language` (`kannada`\|`english`) |
 | POST | `/riders/:id/role` | Office role override (`rider` \| `driver` \| `auto` to clear) |
-| GET | `/trips` | List (`?status=&q=&page=`) |
+| GET | `/trips` | List (`?status=&q=&page=&area=`). `area` filters on the town at booking, so history stays correct after a rider moves |
 | GET | `/trips/:id` | Detail — includes quotes, dispatches, events and messages |
 | POST | `/trips/:id/status` | `{ status, reason?, resolution_note? }`. Reopening resets and re-dispatches; closing messages the rider **and** the driver and resets both sessions, and a resolved dispute records the note |
 | GET | `/events` | Timeline (`?trip_id=`) |
@@ -194,11 +196,24 @@ override* returns the phone to automatic resolution.
 | POST | `/help/:id/reopen` | Re-open a handled request |
 | GET | `/messages` | Chat history for a phone (`?phone=`) |
 | GET / PUT | `/settings` | Read and edit configuration |
+| GET | `/areas` | Towns (active and inactive) |
+| POST | `/areas` | Create a town: `{ name, name_kn?, centre_lat, centre_lng, radius_km, active? }` |
+| PATCH | `/areas/:id` | Edit a town's name, centre, radius or `active` |
+| GET | `/areas/:id/landmarks` | A town's landmarks, in display order |
+| POST | `/areas/:id/landmarks` | Add a landmark: `{ name, name_kn?, lat, lng, active?, sort_order? }` |
+| POST | `/areas/:id/landmarks/import` | Bulk-add from CSV: `{ csv }` with `name,name_kn,lat,lng,sort_order` (header optional, UTF-8 for Kannada). Returns `{ added, skipped, errors: [{ line, reason }] }` |
+| PATCH | `/landmarks/:id` | Edit a landmark |
+| DELETE | `/landmarks/:id` | Delete a landmark |
+| GET | `/town-interest` | Towns riders asked for that we do not serve, with counts |
 | GET | `/analytics/funnel` | Stage-by-stage conversion |
-| GET | `/analytics/drivers` | Response-rate leaderboard |
+| GET | `/analytics/drivers` | Response-rate leaderboard (each row carries base location, radius and town for the supply map) |
 | GET | `/analytics/areas` | Demand by pickup area, unclaimed hotspots |
 | GET | `/analytics/rollups` | Nightly aggregates (`?days=7`) |
 | POST | `/analytics/rollup` | Backfill/re-run a day's rollup (`{ day }`, defaults to today) |
+
+**Maps** use Leaflet with OpenStreetMap tiles - no API key, nothing to sign up for. They are a convenience over the exact number fields, not the source of truth: a town's centre and radius are still just two numbers, and the map writes the same values the fields show. Besides the editable town map and the landmarks page, maps appear read-only on **Driver Detail** (a driver's base and covered radius), **Trip Detail** (pickup, drop and dispute pins) and **Analytics** (drivers with their coverage circles against trip pickups, red where a trip got no quote).
+
+**Town scope.** Drivers, Riders, Trips and Analytics share one filter, kept in the URL as `?area=<town id>` (or `?area=unassigned`), so it survives reload and can be pasted to another staffer. "All towns" clears it. The lists with no town column (Sessions, Help) do not have the filter yet.
 
 ## Settings (editable, no deploy)
 

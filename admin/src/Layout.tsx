@@ -1,9 +1,15 @@
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate, useSearchParams } from 'react-router-dom';
 
 export function Layout() {
   const [q, setQ] = useState('');
   const navigate = useNavigate();
+  // The town scope lives in the URL. Every sidebar link carries it forward, so
+  // choosing a town once applies to every page you move to - and changing it on
+  // a page updates the sidebar at once, because this reads the same param.
+  const [params] = useSearchParams();
+  const area = params.get('area') ?? '';
+  const withArea = (path: string): string => (area ? `${path}?area=${encodeURIComponent(area)}` : path);
 
   function find(e: React.FormEvent) {
     e.preventDefault();
@@ -13,16 +19,23 @@ export function Layout() {
 
   return (
     <div className="layout">
-      <nav className="sidebar">
-        <h2>VAuto</h2>
-        <NavLink to="/">Dashboard</NavLink>
-        <NavLink to="/drivers">Drivers</NavLink>
-        <NavLink to="/riders">Riders</NavLink>
-        <NavLink to="/trips">Trips</NavLink>
-        <NavLink to="/help">Help</NavLink>
-        <NavLink to="/sessions">Sessions</NavLink>
-        <NavLink to="/analytics">Analytics</NavLink>
-        <NavLink to="/settings">Settings</NavLink>
+      <nav className="sidebar" aria-label="Main">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">V</span>
+          <div>
+            <div className="brand-name">VAuto</div>
+            <div className="brand-sub">Office console</div>
+          </div>
+        </div>
+        <NavLink to={withArea('/')}>Dashboard</NavLink>
+        <NavLink to={withArea('/drivers')}>Drivers</NavLink>
+        <NavLink to={withArea('/riders')}>Riders</NavLink>
+        <NavLink to={withArea('/trips')}>Trips</NavLink>
+        <NavLink to={withArea('/cities')}>Towns</NavLink>
+        <NavLink to={withArea('/help')}>Help</NavLink>
+        <NavLink to={withArea('/sessions')}>Sessions</NavLink>
+        <NavLink to={withArea('/analytics')}>Analytics</NavLink>
+        <NavLink to={withArea('/settings')}>Settings</NavLink>
         <button
           className="logout"
           onClick={() => {

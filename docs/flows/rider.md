@@ -9,18 +9,22 @@ A number that exists in neither `riders` nor `drivers` gets role-selection butto
 | Step | State | Prompt | Stored |
 |---|---|---|---|
 | 1 | `awaiting_name` | "What's your name?" | `riders.name` |
-| 2 | `idle` | Menu: Book an auto / Help / Language | — |
+| 2 | `awaiting_city` | "Which town are you in?" - a list of active towns, **Not listed** last. **Only when there are two or more**: one active town is assigned silently, none skips the step | `riders.area_id` |
+| 3 | `idle` | Menu: Book an auto / Change city / Help / Language | — |
 
-Step 2 is skippable. Home location later enables a one-tap booking (*"auto to home"* / *"auto from home"*).
+Step 3 is skippable. Tapping **Not listed** on step 2 records a `town_interest` row before asking for an optional town name, and never starts a booking. Home location later enables a one-tap booking (*"auto to home"* / *"auto from home"*).
 
 ## States
 
 | State | Meaning | Exits |
 |---|---|---|
 | `awaiting_role` | New number, no role yet | `role_rider` → `awaiting_name` |
-| `awaiting_name` | Signup step 1 | any text → `idle` with a Book button |
+| `awaiting_name` | Signup step 1 | any text → `awaiting_city` |
+| `awaiting_city` | Signup step 2 / Change city — pick a town, or Not listed | `city_{areaId}` → `idle` (stored on the rider); `city_not_listed` → `awaiting_town_name` (interest stored first); anything else → re-prompt |
+| `awaiting_town_name` | Not listed: optional town name | any text or `skip_town_name` → `idle`. Stored for planning only, never routed |
+| `awaiting_city_switch` | A shared pin fell in another town | `switch_city_yes` → `awaiting_drop_location` (town changed, pin kept); `switch_city_no` or anything else → `awaiting_pickup_location` |
 | `idle` | Nothing in progress | see priority table |
-| `awaiting_pickup_location` | Booking step 1 — map picker only (matching needs coordinates) | location → `awaiting_drop_location`; `cancel_booking` → `idle`; anything else → an **explanatory re-prompt** plus a Cancel option (never the identical prompt again) |
+| `awaiting_pickup_location` | Booking step 1 — the town's landmark list (More places / Share my location), or the map picker when the town has none | `landmark_{id}` → `awaiting_drop_location` at the landmark's coordinates; `more_places` → next page; `share_my_location` → the map picker; location → `awaiting_drop_location` (or `awaiting_city_switch` if it is in another town, or a re-prompt if it is outside every town); `cancel_booking` → `idle`; typed text → an **explanatory re-prompt** plus a Cancel option (never the identical prompt again) |
 | `awaiting_drop_location` | Booking step 2. Sent as two bubbles — the map picker, then *Type the destination* / *Cancel* | location **or text** → `awaiting_trip_confirm`; `type_drop` → prompts for typed text (stays here); `cancel_booking` → `idle` |
 | `awaiting_trip_confirm` | Confirm card | `book_now` → `collecting_quotes`; `cancel_booking` → `idle`; `schedule` → `awaiting_schedule_slot` (only when `scheduling_enabled`; off at launch); `change_pickup` → `awaiting_pickup_location`; `change_drop` → `awaiting_drop_location` |
 | `awaiting_schedule_slot` | Which 3-hour window? The **next 6 from now**, rolling across days, each row labelled with its day ("3–6 PM today") | `slot_{date}_{hour}` → `awaiting_schedule_time` |
@@ -47,6 +51,9 @@ stateDiagram-v2
     awaiting_language : New number - choose Kannada or English
     awaiting_role : Choose rider or driver
     awaiting_name : Signup step 1 - name
+    awaiting_city : Signup step 2 - choose your town
+    awaiting_town_name : Not listed - optional town name
+    awaiting_city_switch : Pin is in another town - switch?
     idle : Nothing in progress
     awaiting_pickup_location : Booking step 1 - pickup
     awaiting_drop_location : Booking step 2 - destination
@@ -70,6 +77,14 @@ stateDiagram-v2
     awaiting_language --> awaiting_language : anything else - re-prompt
     awaiting_role --> awaiting_name : taps Rider
     awaiting_role --> awaiting_role : anything else - re-prompt
+    awaiting_name --> awaiting_city : types a name
+    awaiting_city --> idle : picks a town - stored on the rider
+    awaiting_city --> awaiting_town_name : taps Not listed - interest recorded first
+    awaiting_city --> awaiting_city : unknown or stale town - re-prompt
+    awaiting_town_name --> idle : types a town name or skips - never routed
+    awaiting_city_switch --> awaiting_drop_location : taps Switch - pin kept, town changed
+    awaiting_city_switch --> awaiting_pickup_location : taps Stay, or anything else - pickup choices
+    idle --> awaiting_city : taps Change city, or books with no town set
     idle --> awaiting_pickup_location : types auto or book
     idle --> awaiting_drop_location : sends a location - used as pickup
     idle --> awaiting_language : types language
@@ -80,6 +95,9 @@ stateDiagram-v2
     idle --> idle : anything else incl. hi - menu Book an auto, Help, Language
     awaiting_pickup_location --> awaiting_drop_location : shares a location
     awaiting_pickup_location --> awaiting_pickup_location : types instead - explanatory re-prompt plus a Cancel option
+    awaiting_pickup_location --> awaiting_pickup_location : taps a landmark, More places or Share my location
+    awaiting_pickup_location --> awaiting_city_switch : shares a pin inside another town
+    awaiting_pickup_location --> awaiting_pickup_location : shares a pin outside every town - told the town, asked again
     awaiting_pickup_location --> idle : taps Cancel booking
     awaiting_drop_location --> awaiting_trip_confirm : sends location or types area
     awaiting_drop_location --> awaiting_drop_location : taps Type the destination - prompts for typed text
@@ -134,7 +152,6 @@ stateDiagram-v2
     collecting_quotes --> idle : office closes the trip - rider told, free to book
     ride_in_progress --> idle : office closes the trip - rider told, free to book
     awaiting_completion_confirm --> idle : office closes the trip - stale Yes/No can no longer change it
-    awaiting_name --> [*]
 ```
 
 <!-- DIAGRAM:END -->
@@ -182,8 +199,13 @@ Rating, Try again / Change details, completion Yes/No, the fare check and Cancel
 |---|---|
 | `role_rider` / `role_driver` | Role selection |
 | `lang_kannada` / `lang_english` | Language |
-| `book_auto` | Book an auto — the menu's primary button (signup, after a trip, and the idle menu) |
-| `help` / `language` | Menu buttons: reach the office, or change language |
+| `book_auto` | Book an auto — the menu's primary row (signup, after a trip, and the idle menu) |
+| `change_city` | Menu row: pick a town again |
+| `menu_help` / `menu_language` (also `help` / `language`) | Menu rows: reach the office, or change language |
+| `city_{areaId}` / `city_not_listed` | Town picker: a town, or record interest |
+| `skip_town_name` | Not listed: skip the optional town name |
+| `landmark_{id}` / `more_places` / `share_my_location` | Pickup: a saved place, the next page, or the map picker |
+| `switch_city_yes` / `switch_city_no` | Shared pin in another town: switch to it, or stay |
 | `book_now` / `schedule` | Confirm card |
 | `cancel_booking` | Cancel an in-progress booking (drop step and confirm card) |
 | `type_drop` | Drop step: "I'll type the destination instead" |
@@ -233,6 +255,7 @@ and `trips.cancel_reason` holds the typed text.
 16. **Early-morning scheduling** — the pickup slots are rolling windows from now (including overnight), each labelled with its day. A trip whose lead time falls in the quiet window (22:00–07:00 IST) is offered to drivers the evening before, and the rider is told a driver is not guaranteed. **Pre-dawn/early slots are hidden once the quiet window starts** — after that the evening-before send has gone and a night send is forbidden, so the earliest bookable pickup slides to the morning. If a scheduled trip still has no quote `scheduled_confirm_minutes` (default 90) before pickup, it is expired and the rider is warned to arrange a backup — not left to find out at pickup time.
 17. **No keywords needed** — anything unrecognised while idle, including "hi", shows a **button menu**: Book an auto / Help / Language. "auto"/"book" still start a booking directly (explicit intent). The old "send auto to book, language to switch…" help text is gone.
 18. **Wrong pickup / unclear drop while booking** — the drop step sends two bubbles: the map picker, then a `[Type the destination]` / `[Cancel booking]` quick-reply (a location request cannot carry a reply button). Tapping *Type the destination* prompts for the area name — an explicit path for riders who don't realise a plain text reply works. The confirm card has `Book now` and `Cancel`. Cancelling resets to idle, shows the menu, and creates nothing.
+18b. **Pickup is a town thing** - a rider with a town is offered that town's landmark list (a page of places, **More places** when there is another page, and **Share my location**) instead of only the map picker; tapping a place uses its coordinates, so matching is unchanged. A shared pin is checked against the town: inside it, proceed; inside another active town, offered a switch (the pin is kept); in no town, told *"Your location is outside [town]"* and asked again. With no towns configured, or no town chosen yet, the pin is accepted exactly as before. Landmarks are never bounds-checked - the office sets them inside their town.
 19. **Typing where the pickup is expected** — rejected, because matching needs coordinates. The re-prompt is deliberately **different** from the first one: it explains *why* (a nearby driver has to find your exact spot) and what to do, instead of re-sending the identical line, which looked like the bot had not heard them. A `Cancel booking` option rides along on that path, so a stuck rider is never trapped on booking step 1.
 20. **Two riders pick the same driver** — Postgres assigns exactly one (the unique index decides). The loser gets *"That auto just took another ride"* and the **refreshed list**, on which that driver is already gone (his other quotes were withdrawn). If nothing is left and the window has closed, the trip expires with **Try again**.
 21. **The rider never picks** — once the window closes with quotes, the rider has `pick_deadline_minutes` (default 30) to choose. The deadline is stamped **when the list is shown**, not at window close, so a delayed scheduler cannot cut it short. After it, the trip expires, offers **Try again**, and frees them to book again. A pick tapped after the deadline is refused, and every scheduler expiry is conditional on the trip still being `open`, so a stale copy can never expire a ride the rider has already been assigned. Without it, an open trip would block them via `one_active_trip_per_rider` indefinitely.

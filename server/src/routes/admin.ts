@@ -8,12 +8,16 @@ import {
   clearSettingsCache,
   ensureDriver,
   ensureRider,
+  getArea,
+  getDriverById,
+  getRiderById,
   getRoleOverride,
   getTrip,
   setRoleOverride,
 } from '../state/queries';
 import { reopenTrip } from '../lib/matching';
 import { closeTripByOffice, type OfficeCloseStatus } from '../lib/close-trip';
+import { areaError, landmarkError, parseLandmarkCsv } from '../lib/places';
 import { deleteDriverCompletely, deleteRiderCompletely } from '../lib/delete-user';
 import { notifyDriverOfApproval } from '../lib/notify-driver';
 import { buildSettingsPatch } from '../lib/settings';
@@ -59,19 +63,43 @@ function assertDeleteAllowed(): void {
 
 // ── Dashboard ──────────────────────────────────────────────────────────
 
-adminRouter.get('/stats', authenticate, async (_req: Request, res: Response) => {
+/**
+ * Applies a town scope to a query. A real id filters to it; the literal
+ * `unassigned` keeps only rows with no town, so a filtered list never hides
+ * them silently (a driver with no town is never matched by a towned trip).
+ */
+function applyArea<T extends { eq: (c: string, v: unknown) => T; is: (c: string, v: null) => T }>(
+  query: T,
+  area: string | undefined,
+  column = 'area_id',
+): T {
+  if (!area) return query;
+  if (area === 'unassigned') return query.is(column, null);
+  return query.eq(column, area);
+}
+
+adminRouter.get('/stats', authenticate, async (req: Request, res: Response) => {
+  const { area } = req.query as Record<string, string | undefined>;
   const since = new Date(Date.now() - 86_400_000).toISOString();
-  const count = async (table: string, filter?: [string, unknown]): Promise<number> => {
+  // The people and trip counters honour the town scope, so the dashboard tells
+  // the same story as the pages it links to.
+  // `scoped` is only for those counts. The KYC and help queues are office-wide
+  // work: hiding a pending request because it is in another town would leave it
+  // unanswered, so those stay global.
+  const count = async (table: string, filter?: [string, unknown], scoped = true): Promise<number> => {
     let q = supabaseAdmin.from(table).select('id', { count: 'exact', head: true });
     if (filter) q = q.eq(filter[0], filter[1] as never);
+    if (scoped) q = applyArea(q, area);
     const { count: n } = await q;
     return n ?? 0;
   };
 
-  const { data: tripsToday } = await supabaseAdmin
+  let statsTrips = supabaseAdmin
     .from('trips')
     .select('id, status, first_quote_at, created_at')
     .gte('created_at', since);
+  statsTrips = applyArea(statsTrips, area);
+  const { data: tripsToday } = await statsTrips;
 
   const rows = (tripsToday ?? []) as Array<{
     id: string;
@@ -95,9 +123,9 @@ adminRouter.get('/stats', authenticate, async (_req: Request, res: Response) => 
       ? Math.round((rows.filter((r) => !r.first_quote_at).length / rows.length) * 100)
       : 0,
     median_seconds_to_first_quote: median === null ? null : Math.round(median / 1000),
-    pending_kyc: await count('drivers', ['approval_status', 'pending']),
+    pending_kyc: await count('drivers', ['approval_status', 'pending'], false),
     active_drivers: await count('drivers', ['approval_status', 'approved']),
-    disputed_open: await count('trips', ['status', 'disputed']),
+    disputed_open: await count('trips', ['status', 'disputed'], false),
     help_open: await countOpenHelp(),
     riders_total: await count('riders'),
   });
@@ -114,9 +142,10 @@ async function countOpenHelp(): Promise<number> {
 // ── Drivers ────────────────────────────────────────────────────────────
 
 adminRouter.get('/drivers', authenticate, async (req: Request, res: Response) => {
-  const { approval, subscription, q } = req.query as Record<string, string | undefined>;
+  const { approval, subscription, q, area } = req.query as Record<string, string | undefined>;
   let query = supabaseAdmin.from('drivers').select('*').order('created_at', { ascending: false });
   if (approval) query = query.eq('approval_status', approval);
+  query = applyArea(query, area);
   if (q) query = query.or(`name.ilike.%${q}%,phone.ilike.%${q}%,vehicle_no.ilike.%${q}%`);
   const { data } = await query;
   let rows = (data ?? []) as Array<Record<string, unknown>>;
@@ -214,7 +243,7 @@ adminRouter.patch('/drivers/:id', authenticate, async (req: Request, res: Respon
   const b = req.body as Record<string, unknown>;
   const allowed = [
     'name', 'vehicle_no', 'aadhaar_no', 'vehicle_verified',
-    'base_lat', 'base_lng', 'base_text', 'radius_km',
+    'base_lat', 'base_lng', 'base_text', 'radius_km', 'area_id',
     'preferred_language',
   ];
   if ('preferred_language' in b && b.preferred_language !== 'kannada' && b.preferred_language !== 'english') {
@@ -401,8 +430,9 @@ adminRouter.delete('/drivers/:id', authenticate, async (req: Request, res: Respo
 // ── Riders ─────────────────────────────────────────────────────────────
 
 adminRouter.get('/riders', authenticate, async (req: Request, res: Response) => {
-  const { q } = req.query as Record<string, string | undefined>;
+  const { q, area } = req.query as Record<string, string | undefined>;
   let query = supabaseAdmin.from('riders').select('*').order('created_at', { ascending: false });
+  query = applyArea(query, area);
   if (q) query = query.or(`name.ilike.%${q}%,phone.ilike.%${q}%`);
   const { data } = await query;
   res.json(data ?? []);
@@ -430,7 +460,7 @@ adminRouter.get('/riders/:id', authenticate, async (req: Request, res: Response)
 
 adminRouter.patch('/riders/:id', authenticate, async (req: Request, res: Response) => {
   const b = req.body as Record<string, unknown>;
-  const allowed = ['name', 'home_lat', 'home_lng', 'home_text', 'preferred_language'];
+  const allowed = ['name', 'area_id', 'home_lat', 'home_lng', 'home_text', 'preferred_language'];
   if ('preferred_language' in b && b.preferred_language !== 'kannada' && b.preferred_language !== 'english') {
     return res.status(400).json({ error: "preferred_language must be 'kannada' or 'english'" });
   }
@@ -465,11 +495,14 @@ adminRouter.delete('/riders/:id', authenticate, async (req: Request, res: Respon
 const TRIPS_PAGE_SIZE = 100;
 
 adminRouter.get('/trips', authenticate, async (req: Request, res: Response) => {
-  const { status, q, page } = req.query as Record<string, string | undefined>;
+  const { status, q, page, area } = req.query as Record<string, string | undefined>;
   const p = Math.max(1, Math.floor(Number(page ?? 1)) || 1);
 
   let query = supabaseAdmin.from('trips').select('*');
   if (status) query = query.eq('status', status);
+  // trips.area_id is the town at booking - a snapshot, so history stays
+  // correct even after the rider moves.
+  query = applyArea(query, area);
 
   // Search by trip number or by the rider's name/phone. The filter must run in
   // the database, not in memory, or pagination would skip matches on later pages.
@@ -524,7 +557,22 @@ adminRouter.get('/trips/:id', authenticate, async (req: Request, res: Response) 
     .select('*')
     .eq('trip_id', req.params.id)
     .order('created_at', { ascending: true });
-  res.json({ ...trip, quotes: quotes ?? [], dispatches: dispatches ?? [], events: events ?? [], messages: messages ?? [] });
+  const row = trip as { area_id: string | null; rider_id: string; driver_id: string | null };
+  // Names, not opaque ids: the office works from who the person is.
+  const rider = await getRiderById(row.rider_id);
+  const driver = row.driver_id ? await getDriverById(row.driver_id) : null;
+  res.json({
+    ...trip,
+    area_name: row.area_id ? ((await getArea(row.area_id))?.name ?? null) : null,
+    rider_name: rider?.name ?? null,
+    rider_phone: rider?.phone ?? null,
+    driver_name: driver?.name ?? null,
+    driver_phone: driver?.phone ?? null,
+    quotes: quotes ?? [],
+    dispatches: dispatches ?? [],
+    events: events ?? [],
+    messages: messages ?? [],
+  });
 });
 
 adminRouter.post('/trips/:id/status', authenticate, async (req: Request, res: Response) => {
@@ -801,14 +849,171 @@ adminRouter.put('/settings', authenticate, async (req: Request, res: Response) =
   res.json(data);
 });
 
+// ── Towns and landmarks ────────────────────────────────────────────────
+
+adminRouter.get('/areas', authenticate, async (_req: Request, res: Response) => {
+  const { data } = await supabaseAdmin.from('service_areas').select('*').order('name');
+  res.json(data ?? []);
+});
+
+adminRouter.post('/areas', authenticate, async (req: Request, res: Response) => {
+  const b = req.body as Record<string, unknown>;
+  const problem = areaError(b, false);
+  if (problem) return res.status(400).json({ error: problem });
+  const { data, error } = await supabaseAdmin
+    .from('service_areas')
+    .insert({
+      id: uuid(),
+      name: (b.name as string).trim(),
+      name_kn: (b.name_kn as string | null) ?? null,
+      centre_lat: b.centre_lat as number,
+      centre_lng: b.centre_lng as number,
+      radius_km: b.radius_km as number,
+      active: (b.active as boolean | undefined) ?? true,
+    })
+    .select()
+    .single();
+  if (error) return res.status(400).json({ error: error.message });
+  res.json(data);
+});
+
+adminRouter.patch('/areas/:id', authenticate, async (req: Request, res: Response) => {
+  const b = req.body as Record<string, unknown>;
+  const problem = areaError(b, true);
+  if (problem) return res.status(400).json({ error: problem });
+  const allowed = ['name', 'name_kn', 'centre_lat', 'centre_lng', 'radius_km', 'active'];
+  const patch: Record<string, unknown> = {};
+  for (const k of allowed) if (k in b) patch[k] = b[k];
+  if (typeof patch.name === 'string') patch.name = patch.name.trim();
+  const { data, error } = await supabaseAdmin
+    .from('service_areas')
+    .update(patch)
+    .eq('id', req.params.id)
+    .select()
+    .single();
+  if (error) return res.status(400).json({ error: error.message });
+  res.json(data);
+});
+
+adminRouter.get('/areas/:id/landmarks', authenticate, async (req: Request, res: Response) => {
+  const { data } = await supabaseAdmin
+    .from('landmarks')
+    .select('*')
+    .eq('area_id', req.params.id)
+    .order('sort_order')
+    .order('name');
+  res.json(data ?? []);
+});
+
+adminRouter.post('/areas/:id/landmarks', authenticate, async (req: Request, res: Response) => {
+  const b = req.body as Record<string, unknown>;
+  const problem = landmarkError(b, false);
+  if (problem) return res.status(400).json({ error: problem });
+  const { data, error } = await supabaseAdmin
+    .from('landmarks')
+    .insert({
+      id: uuid(),
+      area_id: req.params.id,
+      name: (b.name as string).trim(),
+      name_kn: (b.name_kn as string | null) ?? null,
+      lat: b.lat as number,
+      lng: b.lng as number,
+      active: (b.active as boolean | undefined) ?? true,
+      sort_order: (b.sort_order as number | undefined) ?? 0,
+    })
+    .select()
+    .single();
+  if (error) return res.status(400).json({ error: error.message });
+  res.json(data);
+});
+
+/**
+ * Bulk-add landmarks from CSV: `name,name_kn,lat,lng,sort_order`, header
+ * optional. Valid rows are inserted; bad rows come back with their line number
+ * so the office can fix the file and re-send only what failed.
+ */
+adminRouter.post('/areas/:id/landmarks/import', authenticate, async (req: Request, res: Response) => {
+  const { csv } = req.body as { csv?: unknown };
+  if (typeof csv !== 'string' || !csv.trim()) {
+    return res.status(400).json({ error: 'csv (text) is required' });
+  }
+  const { rows, errors } = parseLandmarkCsv(csv);
+  let added = 0;
+  for (const r of rows) {
+    const { error } = await supabaseAdmin.from('landmarks').insert({
+      id: uuid(),
+      area_id: req.params.id,
+      name: r.name,
+      name_kn: r.name_kn,
+      lat: r.lat,
+      lng: r.lng,
+      sort_order: r.sort_order,
+    });
+    if (error) errors.push({ line: r.line, reason: error.message });
+    else added += 1;
+  }
+  res.json({ added, skipped: errors.length, errors });
+});
+
+adminRouter.patch('/landmarks/:id', authenticate, async (req: Request, res: Response) => {
+  const b = req.body as Record<string, unknown>;
+  const problem = landmarkError(b, true);
+  if (problem) return res.status(400).json({ error: problem });
+  const allowed = ['name', 'name_kn', 'lat', 'lng', 'active', 'sort_order'];
+  const patch: Record<string, unknown> = {};
+  for (const k of allowed) if (k in b) patch[k] = b[k];
+  if (typeof patch.name === 'string') patch.name = patch.name.trim();
+  const { data, error } = await supabaseAdmin
+    .from('landmarks')
+    .update(patch)
+    .eq('id', req.params.id)
+    .select()
+    .single();
+  if (error) return res.status(400).json({ error: error.message });
+  res.json(data);
+});
+
+adminRouter.delete('/landmarks/:id', authenticate, async (req: Request, res: Response) => {
+  const { error } = await supabaseAdmin.from('landmarks').delete().eq('id', req.params.id);
+  if (error) return res.status(400).json({ error: error.message });
+  res.json({ ok: true });
+});
+
+/** Towns riders asked for that we do not serve yet, most-asked first. */
+adminRouter.get('/town-interest', authenticate, async (_req: Request, res: Response) => {
+  const { data } = await supabaseAdmin
+    .from('town_interest')
+    .select('area_id, town_text, created_at, service_areas(name)');
+  const rows = (data ?? []) as Array<{
+    area_id: string | null;
+    town_text: string | null;
+    created_at: string;
+    // A to-one embed, but PostgREST types it as an array.
+    service_areas: Array<{ name: string }> | null;
+  }>;
+  const byTown = new Map<string, { town: string; count: number; last: string }>();
+  for (const r of rows) {
+    const town = r.service_areas?.[0]?.name ?? r.town_text ?? 'Unnamed town';
+    const key = town.toLowerCase();
+    const cur = byTown.get(key) ?? { town, count: 0, last: r.created_at };
+    cur.count += 1;
+    if (r.created_at > cur.last) cur.last = r.created_at;
+    byTown.set(key, cur);
+  }
+  res.json([...byTown.values()].sort((a, b) => b.count - a.count));
+});
+
 // ── Analytics ──────────────────────────────────────────────────────────
 
-adminRouter.get('/analytics/funnel', authenticate, async (_req: Request, res: Response) => {
+adminRouter.get('/analytics/funnel', authenticate, async (req: Request, res: Response) => {
+  const { area } = req.query as Record<string, string | undefined>;
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const { data: trips } = await supabaseAdmin
+  let funnelQuery = supabaseAdmin
     .from('trips')
     .select('id, status, first_quote_at, assigned_at, completed_at')
     .gte('created_at', since);
+  funnelQuery = applyArea(funnelQuery, area);
+  const { data: trips } = await funnelQuery;
   const rows = (trips ?? []) as Array<Record<string, string | null>>;
   const total = rows.length;
   res.json({
@@ -821,22 +1026,36 @@ adminRouter.get('/analytics/funnel', authenticate, async (_req: Request, res: Re
 });
 
 adminRouter.get('/analytics/drivers', authenticate, async (req: Request, res: Response) => {
-  const { days } = req.query as Record<string, string | undefined>;
+  const { days, area } = req.query as Record<string, string | undefined>;
   const window = Math.min(Math.max(Number(days ?? 30) || 30, 1), 365);
   const since = new Date(Date.now() - window * 86_400_000).toISOString();
 
-  const { data: drivers } = await supabaseAdmin
+  let driverQuery = supabaseAdmin
     .from('drivers')
-    .select('id, name, phone, vehicle_no, approval_status, subscription_until, rating_avg')
+    .select('id, name, phone, vehicle_no, approval_status, subscription_until, rating_avg, base_lat, base_lng, radius_km, area_id')
     .eq('approval_status', 'approved');
-  const { data: dispatches } = await supabaseAdmin
-    .from('lead_dispatches')
-    .select('driver_id')
-    .gte('sent_at', since);
-  const { data: quotes } = await supabaseAdmin
-    .from('quotes')
-    .select('driver_id, status')
-    .gte('created_at', since);
+  driverQuery = applyArea(driverQuery, area);
+  const { data: drivers } = await driverQuery;
+
+  // Leads and quotes are scoped through their trip's town, so a town view
+  // counts only work that happened in that town.
+  const tripIdsInArea = async (): Promise<string[] | null> => {
+    if (!area) return null;
+    let q = supabaseAdmin.from('trips').select('id');
+    q = applyArea(q, area);
+    const { data } = await q;
+    return ((data ?? []) as Array<{ id: string }>).map((r) => r.id);
+  };
+  const scopedTripIds = await tripIdsInArea();
+
+  let dispatchQuery = supabaseAdmin.from('lead_dispatches').select('driver_id').gte('sent_at', since);
+  let quoteQuery = supabaseAdmin.from('quotes').select('driver_id, status').gte('created_at', since);
+  if (scopedTripIds) {
+    dispatchQuery = dispatchQuery.in('trip_id', scopedTripIds);
+    quoteQuery = quoteQuery.in('trip_id', scopedTripIds);
+  }
+  const { data: dispatches } = await dispatchQuery;
+  const { data: quotes } = await quoteQuery;
 
   const leadsBy = new Map<string, number>();
   for (const d of (dispatches ?? []) as Array<{ driver_id: string }>) {
@@ -857,6 +1076,11 @@ adminRouter.get('/analytics/drivers', authenticate, async (req: Request, res: Re
       phone: d.phone,
       vehicle_no: d.vehicle_no,
       rating_avg: d.rating_avg,
+      // For the supply map: where the driver waits and how far he covers.
+      base_lat: d.base_lat,
+      base_lng: d.base_lng,
+      radius_km: d.radius_km,
+      area_id: d.area_id,
       leads_sent: leads,
       quotes_sent: sent,
       response_rate: leads ? Math.round((sent / leads) * 100) : 0,
@@ -886,29 +1110,85 @@ adminRouter.post('/analytics/rollup', authenticate, async (req: Request, res: Re
 });
 
 adminRouter.get('/analytics/areas', authenticate, async (req: Request, res: Response) => {
-  const { days } = req.query as Record<string, string | undefined>;
+  const { days, area } = req.query as Record<string, string | undefined>;
   const window = Math.min(Math.max(Number(days ?? 30) || 30, 1), 365);
   const since = new Date(Date.now() - window * 86_400_000).toISOString();
-  const { data: trips } = await supabaseAdmin
+  let areaQuery = supabaseAdmin
     .from('trips')
-    .select('id, status, pickup_lat, pickup_lng')
+    .select('id, status, pickup_lat, pickup_lng, pickup_landmark_id')
     .gte('created_at', since);
+  areaQuery = applyArea(areaQuery, area);
+  const { data: trips } = await areaQuery;
   const rows = (trips ?? []) as Array<{
     id: string;
     status: string;
     pickup_lat: number | null;
     pickup_lng: number | null;
+    pickup_landmark_id: string | null;
   }>;
-  const byCell = new Map<string, { trips: number; unclaimed: number }>();
+  const byCell = new Map<
+    string,
+    {
+      trips: number;
+      unclaimed: number;
+      points: Array<{
+        id: string;
+        lat: number;
+        lng: number;
+        status: string;
+        unclaimed: boolean;
+        landmarkId: string | null;
+      }>;
+    }
+  >();
+  let hotspotCount = 0;
   for (const t of rows) {
     if (typeof t.pickup_lat !== 'number' || typeof t.pickup_lng !== 'number') continue;
+    const isHotspot = Boolean(t.pickup_landmark_id);
+    if (isHotspot) hotspotCount += 1;
     const key = `${t.pickup_lat.toFixed(2)},${t.pickup_lng.toFixed(2)}`;
-    const cell = byCell.get(key) ?? { trips: 0, unclaimed: 0 };
+    const cell = byCell.get(key) ?? { trips: 0, unclaimed: 0, points: [] };
+    const unclaimed = !['assigned', 'arrived', 'in_progress', 'completed'].includes(t.status);
     cell.trips += 1;
-    if (!['assigned', 'arrived', 'in_progress', 'completed'].includes(t.status)) cell.unclaimed += 1;
+    if (unclaimed) cell.unclaimed += 1;
+    // Raw points for the supply/demand map; `cell` stays the rounded public key.
+    // `id` links each pin back to its trip, `landmarkId` marks a hotspot there.
+    cell.points.push({
+      id: t.id,
+      lat: t.pickup_lat,
+      lng: t.pickup_lng,
+      status: t.status,
+      unclaimed,
+      landmarkId: t.pickup_landmark_id,
+    });
     byCell.set(key, cell);
   }
-  res.json(
-    [...byCell.entries()].map(([cell, v]) => ({ cell, ...v })).sort((a, b) => b.trips - a.trips),
-  );
+
+  // Hotspot density: how often each landmark was chosen, and how many of those
+  // trips got no quote - a hotspot with many asks but no supply is the signal.
+  const byLandmark = new Map<string, { trips: number; unclaimed: number }>();
+  for (const t of rows) {
+    if (!t.pickup_landmark_id) continue;
+    const cur = byLandmark.get(t.pickup_landmark_id) ?? { trips: 0, unclaimed: 0 };
+    cur.trips += 1;
+    if (!['assigned', 'arrived', 'in_progress', 'completed'].includes(t.status)) cur.unclaimed += 1;
+    byLandmark.set(t.pickup_landmark_id, cur);
+  }
+  let landmarks: Array<{ id: string; name: string; name_kn: string | null; lat: number; lng: number; trips: number; unclaimed: number }> = [];
+  if (byLandmark.size > 0) {
+    const { data: lm } = await supabaseAdmin
+      .from('landmarks')
+      .select('id, name, name_kn, lat, lng')
+      .in('id', [...byLandmark.keys()]);
+    landmarks = ((lm ?? []) as Array<{ id: string; name: string; name_kn: string | null; lat: number; lng: number }>)
+      .map((l) => ({ ...l, ...(byLandmark.get(l.id) ?? { trips: 0, unclaimed: 0 }) }))
+      .sort((a, b) => b.trips - a.trips);
+  }
+
+  res.json({
+    cells: [...byCell.entries()].map(([cell, v]) => ({ cell, ...v })).sort((a, b) => b.trips - a.trips),
+    hotspot_count: hotspotCount,
+    pin_count: rows.filter((t) => typeof t.pickup_lat === 'number' && !t.pickup_landmark_id).length,
+    landmarks,
+  });
 });

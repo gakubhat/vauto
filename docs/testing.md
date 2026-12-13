@@ -145,6 +145,7 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | `dedupe.test.ts` | Inbound message ids are accepted once, forgotten after the redelivery window, and never dropped when the id is missing |
 | `quote-list.test.ts` | The quote list reports the true count and says *showing the cheapest 9* when it cannot show them all |
 | `destructive-guard.test.ts` | The test database guard refuses a missing or live URL and needs the explicit opt-in |
+| `places.test.ts` | Town and landmark validation: required name, numeric centre/coordinates, a positive whole radius, whole-number order; the landmark CSV parser (optional header, Kannada column, quoted commas, per-line errors, CRLF) |
 | `docs.test.ts` | Docs drift guard: states, buttons, admin routes, analytics events and the test-file list all match the code |
 
 ### Flows — real database
@@ -188,6 +189,8 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | `flows/drop-proof-silence.test.ts` | Skipping or ignoring the drop-location ask on a disputed trip still replies with the dispute message |
 | `flows/ratings.test.ts` | A trip's rating counts once per side, and a changed rating replaces the earlier one |
 | `flows/flow-error.test.ts` | A flow that throws sends the localized fallback instead of silence |
+| `flows/area-matching.test.ts` | Two towns: a driver is only offered trips in his own town, even when both are within radius |
+| `flows/city-and-landmarks.test.ts` | Rider town step at signup, landmark pickup, a shared pin outside the town re-prompted, a pin in another town offered as a switch, and Not listed recording interest without a trip |
 
 ### Rules
 

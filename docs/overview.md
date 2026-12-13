@@ -104,10 +104,18 @@ The suites and the admin UI no longer share a database. Tests use `TEST_SUPABASE
 ## Data model
 
 ```
-riders(id, phone, name, preferred_language, home_lat, home_lng, home_text,
+service_areas(id, name, name_kn, centre_lat, centre_lng, radius_km, active, created_at)
+  -- the town: centre + radius is its boundary; matching and the pin check share it
+landmarks(id, area_id, name, name_kn, lat, lng, active, sort_order, created_at)
+  -- a tappable pickup place the office maintains; coordinates are inside its town
+town_interest(id, rider_id, area_id, town_text, town_norm, created_at)
+  -- demand for a town not yet launched; town_norm is a generated lower(btrim) key
+
+riders(id, phone, name, preferred_language, area_id, home_lat, home_lng, home_text,
        rating_avg, rating_count, created_at)
 
 drivers(id, phone, name, vehicle_no,
+        area_id,                               -- one town, set by the office at onboarding
         base_lat, base_lng, base_text, radius_km,
         approval_status,                       -- pending | approved | suspended
         kyc_aadhaar_url, kyc_aadhaar_back_url, kyc_selfie_url,
@@ -116,7 +124,7 @@ drivers(id, phone, name, vehicle_no,
         subscription_until, trial_ends_at,
         rating_avg, rating_count, last_reply_at, created_at)
 
-trips(id, trip_number, rider_id, driver_id, status,
+trips(id, trip_number, rider_id, driver_id, area_id, status,   -- area_id: the rider's town at booking
       pickup_lat, pickup_lng, pickup_text,
       drop_lat, drop_lng, drop_text,
       dispute_lat, dispute_lng, dispute_text,   -- evidence, only on a dispute

@@ -8,7 +8,7 @@ or `TODO.md` rather than treating it as current guidance.
 
 | Item | Status |
 |---|---|
-| **RLS** | Enabled on **all 16 application tables** (no policies). Applied live 2026-09-30. Add new tables to `scripts/enable-rls.sql` |
+| **RLS** | Enabled on **all application tables** (no policies): 16 as of 2026-09-30, 19 after towns/landmarks/town interest. Add new tables to `scripts/enable-rls.sql` |
 | Webhook signature | `X-Hub-Signature-256` verified on every POST; forged requests get 401. Needs `WHATSAPP_APP_SECRET` |
 | Per-staffer admin logins | Still one `ADMIN_PHONE` + password, one 12h JWT. No audit trail of *which* staffer acted |
 | **`office_alert` template** | Office alerts are free-form, so they are dropped outside the 24h window. Register the template before relying on alerts |

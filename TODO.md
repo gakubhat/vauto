@@ -4,34 +4,6 @@ Known gaps. Split by when they must be fixed.
 
 ## Before public launch
 
-- [ ] **Cities and service areas.** Add a `service_areas` table (name, Kannada
-  name, centre and radius or bounds, active flag). Drivers get one `area_id`,
-  set by the office at in-person onboarding. Trips get their area from the
-  pickup. Riders must choose a city on signup and can change it later. Matching
-  filters by area first, then by radius. Needs a `schema.sql` delta, RLS in
-  `scripts/enable-rls.sql`, and a `docs/decisions.md` entry.
-
-- [ ] **Landmarks per city.** Add a `landmarks` table (English and Kannada name,
-  coordinates, `area_id`). Office manages them from the dashboard, ideally by
-  dropping a pin on a map. The rider's pickup list is the city's landmarks, with
-  a **More places** row for paging (WhatsApp list messages hold about 10 rows)
-  and **Share my location** as the alternative. A landmark's coordinates satisfy
-  rule 8, so matching is unchanged.
-
-- [ ] **Check shared pins against city bounds.** A pin outside the rider's city
-  gets "Your location is outside [city]. Choose again", not a pickup no driver
-  can reach.
-
-- [ ] **Rider city selection and "Not listed".** The city list ends with
-  **Not listed**. Tapping it records interest with no typing required, then
-  offers an optional typed town name. Interest goes in a `town_interest` table,
-  one row per rider per town, with RLS enabled. Typed text is never used for
-  routing. Show "towns asked for, with counts" on the dashboard. The reply must
-  not promise a launch date.
-
-- [ ] **Admin: cities and landmarks screens.** Create and edit cities (bounds,
-  active flag) and landmarks (names, coordinates). Backed by the admin API, with
-  the logic on the server so it can be tested there.
 
 - [ ] **Quote and pickup confirmation copy.** Show distance with its unit, never
   raw coordinates ("Pickup pin shared" instead), and remove "Somewhere nearby".

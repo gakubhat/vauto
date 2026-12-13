@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { createDriver, getDrivers } from './api';
-import { Notice, useApi } from './ui';
+import { Notice, useApi, useAreaScope } from './ui';
 
 interface Driver {
   id: string;
@@ -9,6 +9,7 @@ interface Driver {
   name: string | null;
   vehicle_no: string | null;
   radius_km: number;
+  area_id: string | null;
   approval_status: string;
   subscription_until: string | null;
   rating_avg: number;
@@ -19,6 +20,7 @@ export function Drivers() {
   const approval = params.get('approval') ?? '';
   const subscription = params.get('subscription') ?? '';
   const q = params.get('q') ?? '';
+  const { area, scopeControl } = useAreaScope();
   const [qInput, setQInput] = useState(q);
   const [showSeed, setShowSeed] = useState(false);
   const [form, setForm] = useState({ phone: '', name: '', vehicle_no: '', radius_km: 3 });
@@ -29,10 +31,11 @@ export function Drivers() {
   if (approval) search.set('approval', approval);
   if (subscription) search.set('subscription', subscription);
   if (q) search.set('q', q);
+  if (area) search.set('area', area);
 
   const { data: rows, error, loading, reload } = useApi<Driver[]>(
     () => getDrivers(`?${search.toString()}`) as Promise<Driver[]>,
-    [approval, subscription, q],
+    [approval, subscription, q, area],
   );
 
   function setParam(key: string, value: string) {
@@ -64,6 +67,7 @@ export function Drivers() {
   return (
     <>
       <h1>Drivers</h1>
+      <div className="row">{scopeControl}</div>
       <div className="row">
         <input
           placeholder="Search name, phone, vehicle"
@@ -137,6 +141,7 @@ export function Drivers() {
               <th>Phone</th>
               <th>Vehicle</th>
               <th>Radius</th>
+              <th>Town</th>
               <th>Status</th>
               <th>Rating</th>
             </tr>
@@ -150,13 +155,14 @@ export function Drivers() {
                 <td>{d.phone}</td>
                 <td>{d.vehicle_no ?? '—'}</td>
                 <td>{d.radius_km} km</td>
+                <td>{d.area_id ? '✓' : <span className="badge warn">none</span>}</td>
                 <td>{badge(d)}</td>
                 <td>{d.rating_avg.toFixed(1)}</td>
               </tr>
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={6} className="muted">
+                <td colSpan={7} className="muted">
                   No drivers match these filters.
                 </td>
               </tr>

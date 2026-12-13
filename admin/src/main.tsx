@@ -8,6 +8,8 @@ import { Drivers } from './Drivers';
 import { DriverDetail } from './DriverDetail';
 import { Riders } from './Riders';
 import { RiderDetail } from './RiderDetail';
+import { Towns } from './Towns';
+import { Landmarks } from './Landmarks';
 import { Trips } from './Trips';
 import { TripDetail } from './TripDetail';
 import { Sessions } from './Sessions';
@@ -38,6 +40,8 @@ function App() {
           <Route path="riders" element={<Riders />} />
           <Route path="riders/:id" element={<RiderDetail />} />
           <Route path="trips" element={<Trips />} />
+          <Route path="cities" element={<Towns />} />
+          <Route path="cities/:id/landmarks" element={<Landmarks />} />
           <Route path="trips/:id" element={<TripDetail />} />
           <Route path="help" element={<Help />} />
           <Route path="sessions" element={<Sessions />} />

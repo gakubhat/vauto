@@ -17,24 +17,39 @@ export function Login() {
   }
 
   return (
-    <div style={{ maxWidth: 320, margin: '80px auto' }}>
-      <h1>VAuto Admin</h1>
-      <form onSubmit={submit} className="panel">
-        <div className="row">
-          <input placeholder="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+    <div className="login-wrap">
+      <div className="login-head">
+        <span className="brand-mark" aria-hidden="true">V</span>
+        <div>
+          <h1>VAuto Admin</h1>
+          <p className="muted">Office console · Hosapete</p>
         </div>
-        <div className="row">
+      </div>
+      <form onSubmit={submit} className="panel login-panel">
+        <div className="field">
+          <label htmlFor="login-phone">Phone</label>
           <input
+            id="login-phone"
+            inputMode="tel"
+            autoComplete="username"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="login-pass">Password</label>
+          <input
+            id="login-pass"
             type="password"
-            placeholder="Password"
+            autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
         <button className="primary" type="submit">
-          Login
+          Log in
         </button>
-        {error && <p style={{ color: 'red' }}>{error}</p>}
+        {error && <p className="notice-bad" role="alert" style={{ marginTop: 12 }}>{error}</p>}
       </form>
     </div>
   );

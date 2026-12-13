@@ -15,10 +15,19 @@ import {
   ensureRider,
   getActiveTripForRider,
   getDriverById,
+  getRiderById,
   getSettings,
   getTrip,
+  areaAtPoint,
+  getArea,
+  listAreas,
+  listLandmarks,
+  recordTownInterest,
   updateTrip,
   updateTripWhile,
+  type Landmark,
+  type Rider,
+  type ServiceArea,
   type Trip,
 } from '../queries';
 import { resetSession, upsertSession, type Session } from '../store';
@@ -145,13 +154,16 @@ async function createTrip(
     ? pickupAt.toISOString()
     : new Date(Date.now() + settings.quote_window_minutes * 60_000).toISOString();
 
+  const rider = await getRiderById(riderId);
   const row = {
     id: uuid(),
     rider_id: riderId,
+    area_id: rider?.area_id ?? null,  // the town at booking: matching filters on it
     status: 'open',
     pickup_lat: pickupLat,
     pickup_lng: pickupLng,
     pickup_text: (d.pickup_text as string | null) ?? null,
+    pickup_landmark_id: (d.pickup_landmark_id as string | null) ?? null,
     drop_lat: dropLat,
     drop_lng: dropLng,
     drop_text: (d.drop_text as string | null) ?? null,
@@ -198,35 +210,82 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
   if (state === 'awaiting_name') {
     if (!text) return sendR(phone, tpl.askName(lang), 'awaiting_name');
     await supabaseAdmin.from('riders').update({ name: text }).eq('id', rider.id);
-    // No home-location step: the location picker opens on the rider's current
-    // position, so asking for pickup each time costs them nothing extra.
+    // A town is needed before booking (landmarks and matching are per town), so
+    // it is asked once at signup and changeable later from the menu. With one
+    // town there is nothing to choose, so it is assigned silently.
+    const areas = await listAreas();
+    if (areas.length <= 1) {
+      if (areas.length === 1) {
+        await supabaseAdmin.from('riders').update({ area_id: areas[0].id }).eq('id', rider.id);
+      }
+      await resetSession(phone, { state: 'idle', role: 'rider' });
+      return sendR(phone, tpl.riderReady(lang), 'idle');
+    }
+    return askCity(phone, lang, 'awaiting_city');
+  }
+
+  if (state === 'awaiting_city') {
+    return handleCityChoice(phone, rider.id, lang, text, 'awaiting_city');
+  }
+
+  if (state === 'awaiting_town_name') {
+    // The interest row already exists; this only enriches it for planning, and
+    // typed text is never used for routing.
+    if (text && text !== 'skip_town_name') {
+      await recordTownInterest({ riderId: rider.id, townText: text.slice(0, 120) });
+    }
     await resetSession(phone, { state: 'idle', role: 'rider' });
-    return sendR(phone, tpl.riderReady(lang), 'idle');
+    return sendR(phone, tpl.text(t('not_listed_thanks', lang)), 'idle');
   }
 
   // ── Booking: pickup and drop ────────────────────────────────────────
   if (state === 'awaiting_pickup_location') {
+    if (text === 'cancel_booking' || text.toLowerCase() === 'cancel') {
+      await resetSession(phone, { state: 'idle', role: 'rider' });
+      return sendR(phone, tpl.riderMenu(lang), 'idle');
+    }
+    // A landmark is a tappable place the office already gave coordinates.
+    if (text.startsWith('landmark_')) {
+      const landmarkId = text.slice('landmark_'.length);
+      const place = (await listLandmarks(rider.area_id as string)).find((p) => p.id === landmarkId);
+      if (place) {
+        // Keep the id so the trip records that this was a hotspot, not a pin.
+        await upsertSession(phone, { data: { pickup_landmark_id: place.id } });
+        return setPickupFromCoords(phone, lang, place.lat, place.lng, landmarkName(place, lang));
+      }
+      return sendPickupOptions(phone, rider, lang, data);
+    }
+    if (text === 'more_places') {
+      await upsertSession(phone, { data: { landmark_page: Number(data.landmark_page ?? 0) + 1 } });
+      return sendPickupOptions(phone, rider, lang, { ...data, landmark_page: Number(data.landmark_page ?? 0) + 1 });
+    }
+    if (text === 'share_my_location') {
+      return sendR(phone, tpl.askPickup(lang), 'awaiting_pickup_location');
+    }
     // Pickup must be a real location: matching runs on coordinates, so a typed
     // name would leave the rider invisible to every driver in range.
     if (!input.location) {
-      if (text === 'cancel_booking' || text.toLowerCase() === 'cancel') {
-        await resetSession(phone, { state: 'idle', role: 'rider' });
-        return sendR(phone, tpl.riderMenu(lang), 'idle');
-      }
       // Typed instead of tapping the button: say why, and offer a way out.
       await sendR(phone, tpl.needLocation(lang), 'awaiting_pickup_location');
       return sendR(phone, tpl.pickupOptions(lang), 'awaiting_pickup_location');
     }
-    const address = await resolveAddress(input.location.lat, input.location.lng, input.location);
-    await upsertSession(phone, {
-      state: 'awaiting_drop_location',
-      data: {
-        pickup_lat: input.location.lat,
-        pickup_lng: input.location.lng,
-        ...(address ? { pickup_text: address } : {}),
-      },
-    });
-    return sendDropPrompt(phone, lang);
+    // A shared pin must fall in the rider's town: a pickup no driver there can
+    // reach would surface as a false "No autos cover this area".
+    const check = await checkPickupArea(rider, input.location.lat, input.location.lng, lang);
+    if (check === 'outside') return sendPickupOptions(phone, rider, lang, data);
+    if (check === 'switch_prompt') return; // the prompt is already sent
+    return setPickupFromCoords(phone, lang, input.location.lat, input.location.lng, undefined, input.location);
+  }
+
+  if (state === 'awaiting_city_switch') {
+    const pending = data.pending_pin as { lat: number; lng: number } | undefined;
+    if (text === 'switch_city_yes' && pending) {
+      await supabaseAdmin.from('riders').update({ area_id: data.switch_area_id as string }).eq('id', rider.id);
+      // Continue with the pin they already shared, now that it is in their town.
+      return setPickupFromCoords(phone, lang, pending.lat, pending.lng);
+    }
+    // Stay, or anything else: back to the pickup choices for their current town.
+    return sendPickupOptions(phone, rider, lang, data);
   }
 
   if (state === 'awaiting_drop_location') {
@@ -672,6 +731,10 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
     return sendDropPrompt(phone, lang);
   }
 
+  if (text === 'change_city') {
+    return askCity(phone, lang, 'awaiting_city', rider.area_id);
+  }
+
   if (
     text === 'book_auto' ||
     lower === 'auto' ||
@@ -679,8 +742,12 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
     text === 'ಆಟೋ' ||
     text === 'ಬುಕ್'
   ) {
+    // Landmarks and matching are per town. A rider without one (an old row, or
+    // one whose town was removed) is asked only when there is a choice.
+    const areaId = await resolveRiderArea(phone, rider, lang);
+    if (areaId === 'asked') return;
     await upsertSession(phone, { state: 'awaiting_pickup_location', role: 'rider', data: {} });
-    return sendR(phone, tpl.askPickup(lang), 'awaiting_pickup_location');
+    return sendPickupOptions(phone, { ...rider, area_id: areaId }, lang, {});
   }
 
   if (lower === 'status' || lower === 'my trip' || text === 'ಸ್ಥಿತಿ') {
@@ -700,6 +767,173 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
 }
 
 // ── helpers ─────────────────────────────────────────────────────────────
+
+/** Kannada name when the reader wants Kannada and one exists, else English. */
+function areaName(a: ServiceArea, lang: Lang): string {
+  return lang === 'kannada' && a.name_kn ? a.name_kn : a.name;
+}
+
+function landmarkName(p: Landmark, lang: Lang): string {
+  return lang === 'kannada' && p.name_kn ? p.name_kn : p.name;
+}
+
+/**
+ * The rider's town for this message, asking only when there is a real choice.
+ * Already set -> that id. No towns at all -> null (single-town: behave exactly
+ * as before, no filter). Exactly one active town -> assign it silently. Two or
+ * more -> send the picker and return 'asked'.
+ */
+async function resolveRiderArea(
+  phone: string,
+  rider: Rider,
+  lang: Lang,
+): Promise<string | null | 'asked'> {
+  if (rider.area_id) return rider.area_id;
+  const areas = await listAreas();
+  if (areas.length === 0) return null;
+  if (areas.length === 1) {
+    await supabaseAdmin.from('riders').update({ area_id: areas[0].id }).eq('id', rider.id);
+    return areas[0].id;
+  }
+  await askCity(phone, lang, 'awaiting_city');
+  return 'asked';
+}
+
+/** Send the town picker. `keepId` keeps a rider's current town in the list. */
+async function askCity(
+  phone: string,
+  lang: Lang,
+  state: 'awaiting_city',
+  keepId: string | null = null,
+): Promise<void> {
+  const areas = await listAreas({ includeId: keepId });
+  await upsertSession(phone, { state, role: 'rider' });
+  return sendR(phone, tpl.cityList(lang, areas.map((a) => ({ id: a.id, name: areaName(a, lang) }))), state);
+}
+
+/** One town tap. Returns to the rider's next step, or records "Not listed". */
+async function handleCityChoice(
+  phone: string,
+  riderId: string,
+  lang: Lang,
+  text: string,
+  state: 'awaiting_city',
+): Promise<void> {
+  if (text.startsWith('city_')) {
+    const value = text.slice('city_'.length);
+    if (value === 'not_listed') {
+      // Interest is recorded before any typing, so a low-literacy rider is not
+      // asked to spell a town name to be heard.
+      await recordTownInterest({ riderId });
+      await upsertSession(phone, { state: 'awaiting_town_name', role: 'rider' });
+      return sendR(phone, tpl.notListedReply(lang), 'awaiting_town_name');
+    }
+    const area = await getArea(value);
+    if (area) {
+      await supabaseAdmin.from('riders').update({ area_id: area.id }).eq('id', riderId);
+      await resetSession(phone, { state: 'idle', role: 'rider' });
+      await sendR(phone, tpl.text(t('city_set', lang, { city: areaName(area, lang) })), 'idle');
+      return sendR(phone, tpl.riderReady(lang), 'idle');
+    }
+  }
+  // Unknown or stale row: re-offer the list rather than guessing.
+  return askCity(phone, lang, state);
+}
+
+/**
+ * Pickup choices for a rider with a town: the town's landmarks, paged, plus
+ * Share my location. Falls back to the plain location request when the town
+ * has no landmarks yet.
+ */
+async function sendPickupOptions(
+  phone: string,
+  rider: Rider,
+  lang: Lang,
+  data: Record<string, unknown>,
+): Promise<void> {
+  if (!rider.area_id) {
+    await upsertSession(phone, { state: 'awaiting_pickup_location', role: 'rider' });
+    return sendR(phone, tpl.askPickup(lang), 'awaiting_pickup_location');
+  }
+  const places = await listLandmarks(rider.area_id);
+  if (places.length === 0) {
+    await upsertSession(phone, { state: 'awaiting_pickup_location', role: 'rider' });
+    await sendR(phone, tpl.text(t('no_landmarks', lang)), 'awaiting_pickup_location');
+    return sendR(phone, tpl.askPickup(lang), 'awaiting_pickup_location');
+  }
+  // Eight places a page, so More places and Share my location always fit.
+  const PAGE = 8;
+  const page = Math.max(0, Number(data.landmark_page ?? 0));
+  const slice = places.slice(page * PAGE, page * PAGE + PAGE);
+  await upsertSession(phone, { state: 'awaiting_pickup_location', role: 'rider', data: { landmark_page: page } });
+  return sendR(
+    phone,
+    tpl.landmarkList(lang, slice.map((p) => ({ id: p.id, name: landmarkName(p, lang) })), {
+      hasMore: (page + 1) * PAGE < places.length,
+    }),
+    'awaiting_pickup_location',
+  );
+}
+
+/** Store a pickup from coordinates, then move on to the destination. */
+async function setPickupFromCoords(
+  phone: string,
+  lang: Lang,
+  lat: number,
+  lng: number,
+  text?: string,
+  loc?: { lat: number; lng: number; name?: string; address?: string },
+): Promise<void> {
+  const pickupText = text ?? (await resolveAddress(lat, lng, loc));
+  await upsertSession(phone, {
+    state: 'awaiting_drop_location',
+    data: {
+      pickup_lat: lat,
+      pickup_lng: lng,
+      ...(pickupText ? { pickup_text: pickupText } : {}),
+    },
+  });
+  return sendDropPrompt(phone, lang);
+}
+
+/**
+ * Bounds check for a shared pickup pin. Inside the rider's town: proceed.
+ * Inside another active town: offer to switch rather than reject a rider who
+ * simply moved or is travelling. In no town: say so and re-prompt.
+ */
+async function checkPickupArea(
+  rider: Rider,
+  lat: number,
+  lng: number,
+  lang: Lang,
+): Promise<'ok' | 'outside' | 'switch_prompt'> {
+  const home = rider.area_id ? await getArea(rider.area_id) : null;
+  const found = await areaAtPoint(lat, lng);
+  if (!home) {
+    // No town chosen and the pin is in one: adopt it. No town at all is
+    // configured: nothing to be outside of - proceed exactly as before towns.
+    if (found) {
+      await supabaseAdmin.from('riders').update({ area_id: found }).eq('id', rider.id);
+      return 'ok';
+    }
+    return (await listAreas()).length === 0 ? 'ok' : 'outside';
+  }
+  if (!found || found === home.id) {
+    if (!found) {
+      await sendR(rider.phone, tpl.outsideCity(lang, areaName(home, lang)), 'awaiting_pickup_location');
+      return 'outside';
+    }
+    return 'ok';
+  }
+  const other = await getArea(found);
+  if (!other) return 'ok';
+  await upsertSession(rider.phone, {
+    state: 'awaiting_city_switch',
+    data: { pending_pin: { lat, lng }, switch_area_id: other.id },
+  });
+  await sendR(rider.phone, tpl.citySwitchPrompt(lang, areaName(other, lang)), 'awaiting_city_switch');
+  return 'switch_prompt';
+}
 
 function confirmDistance(d: Record<string, unknown>): number | null {
   const a = d.pickup_lat as number | undefined;

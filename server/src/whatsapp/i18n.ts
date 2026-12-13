@@ -61,6 +61,50 @@ const T: Record<string, Entry> = {
   rider_menu: { en: 'What would you like to do?', kn: 'ನೀವು ಏನು ಮಾಡಲು ಬಯಸುತ್ತೀರಿ?' },
   menu_help: { en: 'Help', kn: 'ಸಹಾಯ' },
   menu_language: { en: 'Language', kn: 'ಭಾಷೆ' },
+  menu_title: { en: 'Menu', kn: 'ಮೆನು' },
+  open_menu: { en: 'Open menu', kn: 'ಮೆನು ತೆರೆಯಿರಿ' },
+
+  // City choice
+  choose_city: {
+    en: 'Which town are you in? Pick the nearest one.',
+    kn: 'ನೀವು ಯಾವ ಪಟ್ಟಣದಲ್ಲಿದ್ದೀರಿ? ಹತ್ತಿರದ ಒಂದನ್ನು ಆರಿಸಿ.',
+  },
+  choose_city_title: { en: 'Your town', kn: 'ನಿಮ್ಮ ಪಟ್ಟಣ' },
+  city_not_listed: { en: 'Not listed', kn: 'ಪಟ್ಟಿಯಲ್ಲಿಲ್ಲ' },
+  city_set: { en: 'Town set to {city}.', kn: 'ಪಟ್ಟಣ {city} ಎಂದು ಆಯ್ಕೆಯಾಗಿದೆ.' },
+  change_city: { en: 'Change city', kn: 'ಪಟ್ಟಣ ಬದಲಿಸಿ' },
+  not_listed_reply: {
+    en: "Thanks - we've noted you want autos in your town. We're not there yet, so we can't take bookings for it now. If you know the town's name, type it (or tap Skip).",
+    kn: 'ಧನ್ಯವಾದ - ನಿಮ್ಮ ಪಟ್ಟಣದಲ್ಲಿ ಆಟೋ ಬೇಕೆಂದು ಗಮನಿಸಿದ್ದೇವೆ. ಇನ್ನೂ ಅಲ್ಲಿ ಸೇವೆ ಇಲ್ಲ, ಹಾಗಾಗಿ ಈಗ ಬುಕಿಂಗ್ ಸಾಧ್ಯವಿಲ್ಲ. ಪಟ್ಟಣದ ಹೆಸರು ಗೊತ್ತಿದ್ದರೆ ಟೈಪ್ ಮಾಡಿ (ಅಥವಾ ಬಿಡಿ ಒತ್ತಿ).',
+  },
+  not_listed_thanks: {
+    en: "Thanks - we've noted it. When autos start in your town, you'll hear from us here.",
+    kn: 'ಧನ್ಯವಾದ - ಗಮನಿಸಿದ್ದೇವೆ. ನಿಮ್ಮ ಪಟ್ಟಣದಲ್ಲಿ ಆಟೋ ಸೇವೆ ಆರಂಭವಾದಾಗ ಇಲ್ಲೇ ತಿಳಿಸುತ್ತೇವೆ.',
+  },
+  outside_city: {
+    en: 'Your location is outside {city}. Please choose again.',
+    kn: 'ನಿಮ್ಮ ಸ್ಥಳ {city} ವ್ಯಾಪ್ತಿಯ ಹೊರಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಆಯ್ಕೆ ಮಾಡಿ.',
+  },
+  in_other_city: {
+    en: 'You look like you are in {city}. Switch to {city}?',
+    kn: 'ನೀವು {city} ನಲ್ಲಿದ್ದೀರಿ ಎನಿಸುತ್ತದೆ. {city} ಗೆ ಬದಲಿಸುವುದೇ?',
+  },
+  switch_yes: { en: 'Switch', kn: 'ಬದಲಿಸಿ' },
+  switch_no: { en: 'Stay', kn: 'ಇರಲಿ' },
+
+  // Landmark pickup
+  choose_place: {
+    en: 'Where should the auto come? Pick a place, or share your location.',
+    kn: 'ಆಟೋ ಎಲ್ಲಿಗೆ ಬರಬೇಕು? ಸ್ಥಳ ಆರಿಸಿ ಅಥವಾ ಲೊಕೇಶನ್ ಹಂಚಿ.',
+  },
+  choose_place_title: { en: 'Pickup', kn: 'ಪಿಕಪ್' },
+  open_places: { en: 'See places', kn: 'ಸ್ಥಳಗಳನ್ನು ನೋಡಿ' },
+  more_places: { en: 'More places', kn: 'ಇನ್ನಷ್ಟು ಸ್ಥಳಗಳು' },
+  share_my_location: { en: 'Share my location', kn: 'ನನ್ನ ಲೊಕೇಶನ್ ಹಂಚಿ' },
+  no_landmarks: {
+    en: 'No saved places in your town yet. Share your location instead.',
+    kn: 'ನಿಮ್ಮ ಪಟ್ಟಣದಲ್ಲಿ ಇನ್ನೂ ಸ್ಥಳಗಳಿಲ್ಲ. ಬದಲಾಗಿ ನಿಮ್ಮ ಲೊಕೇಶನ್ ಹಂಚಿ.',
+  },
 
   // Rider booking
   ask_pickup: {

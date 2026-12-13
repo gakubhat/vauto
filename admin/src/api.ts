@@ -47,7 +47,7 @@ export const deleteDriver = (id: string) =>
 export const deleteRider = (id: string) =>
   request(admin(`/riders/${id}`), { method: 'DELETE' });
 
-export const getStats = () => request(admin('/stats'));
+export const getStats = (area = '') => request(admin(`/stats${qs({ area })}`));
 export const getDrivers = (params = '') => request(admin(`/drivers${params}`));
 export const getDriver = (id: string) => request(admin(`/drivers/${id}`));
 export const createDriver = (body: unknown) =>
@@ -125,6 +125,40 @@ export const reopenHelpRequest = (id: string) =>
 export const getSettings = () => request(admin('/settings'));
 export const putSettings = (body: unknown) =>
   request(admin('/settings'), { method: 'PUT', body: JSON.stringify(body) });
-export const getFunnel = () => request(admin('/analytics/funnel'));
-export const getDriverStats = (days = 30) => request(admin(`/analytics/drivers?days=${days}`));
-export const getAreas = (days = 30) => request(admin(`/analytics/areas?days=${days}`));
+// Towns and landmarks
+export const getTowns = () => request(admin('/areas'));
+export const createTown = (body: unknown) =>
+  request(admin('/areas'), { method: 'POST', body: JSON.stringify(body) });
+export const patchTown = (id: string, body: unknown) =>
+  request(admin(`/areas/${id}`), { method: 'PATCH', body: JSON.stringify(body) });
+export const getLandmarks = (areaId: string) => request(admin(`/areas/${areaId}/landmarks`));
+export const createLandmark = (areaId: string, body: unknown) =>
+  request(admin(`/areas/${areaId}/landmarks`), { method: 'POST', body: JSON.stringify(body) });
+export interface LandmarkImportResult {
+  added: number;
+  skipped: number;
+  errors: Array<{ line: number; reason: string }>;
+}
+export const importLandmarks = (areaId: string, csv: string) =>
+  request(admin(`/areas/${areaId}/landmarks/import`), {
+    method: 'POST',
+    body: JSON.stringify({ csv }),
+  }) as Promise<LandmarkImportResult>;
+export const patchLandmark = (id: string, body: unknown) =>
+  request(admin(`/landmarks/${id}`), { method: 'PATCH', body: JSON.stringify(body) });
+export const deleteLandmark = (id: string) =>
+  request(admin(`/landmarks/${id}`), { method: 'DELETE' });
+export const getTownInterest = () => request(admin('/town-interest'));
+
+// `area` is the town scope (`?area=<id>` / `unassigned`) shared by every page.
+const qs = (params: Record<string, string | number | undefined>): string => {
+  const s = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') s.set(k, String(v));
+  const out = s.toString();
+  return out ? `?${out}` : '';
+};
+export const getFunnel = (area = '') => request(admin(`/analytics/funnel${qs({ area })}`));
+export const getDriverStats = (days = 30, area = '') =>
+  request(admin(`/analytics/drivers${qs({ days, area })}`));
+export const getAreas = (days = 30, area = '') =>
+  request(admin(`/analytics/areas${qs({ days, area })}`));

@@ -1,5 +1,7 @@
-import { getAreas, getDriverStats, getFunnel } from './api';
-import { Notice, useApi } from './ui';
+import { Link } from 'react-router-dom';
+import { getAreas, getDriverStats, getFunnel, getTowns } from './api';
+import { Notice, useApi, useAreaScope, type Town } from './ui';
+import { SupplyDemandMap } from './Map';
 
 interface Funnel {
   trips: number;
@@ -14,6 +16,10 @@ interface DriverRow {
   name: string | null;
   phone: string;
   vehicle_no: string | null;
+  base_lat: number | null;
+  base_lng: number | null;
+  radius_km: number;
+  area_id: string | null;
   leads_sent: number;
   quotes_sent: number;
   response_rate: number;
@@ -23,19 +29,53 @@ interface AreaRow {
   cell: string;
   trips: number;
   unclaimed: number;
+  /** Raw pickup points (the cell key is the rounded public number). */
+  points: Array<{
+    id: string;
+    lat: number;
+    lng: number;
+    status: string;
+    unclaimed: boolean;
+    landmarkId: string | null;
+  }>;
+}
+
+interface Hotspot {
+  id: string;
+  name: string;
+  name_kn: string | null;
+  lat: number;
+  lng: number;
+  trips: number;
+  unclaimed: number;
+}
+
+interface AreasData {
+  cells: AreaRow[];
+  hotspot_count: number;
+  pin_count: number;
+  landmarks: Hotspot[];
 }
 
 interface AnalyticsData {
   funnel: Funnel;
   drivers: DriverRow[];
-  areas: AreaRow[];
+  areas: AreasData;
 }
 
 export function Analytics() {
+  const { area, scopeControl } = useAreaScope();
+  // Every panel follows the town scope - the funnel, the driver table and the
+  // map are all filtered by the same `?area=`.
   const { data, error, loading, reload } = useApi<AnalyticsData>(async () => {
-    const [f, d, a] = await Promise.all([getFunnel(), getDriverStats(30), getAreas(30)]);
-    return { funnel: f as Funnel, drivers: d as DriverRow[], areas: a as AreaRow[] };
-  });
+    const [f, d, a] = await Promise.all([getFunnel(area), getDriverStats(30, area), getAreas(30, area)]);
+    return { funnel: f as Funnel, drivers: d as DriverRow[], areas: a as AreasData };
+  }, [area]);
+  // The map needs each town's centre, so it asks for the full rows, not the
+  // trimmed shape the scope control uses.
+  const { data: towns } = useApi<Array<Town & { centre_lat: number; centre_lng: number }>>(
+    () => getTowns() as Promise<Array<Town & { centre_lat: number; centre_lng: number }>>,
+  );
 
   if (!data) {
     return (
@@ -48,11 +88,118 @@ export function Analytics() {
 
   const { funnel, drivers, areas } = data;
 
+  const plottedDrivers = drivers.filter(
+    (d): d is DriverRow & { base_lat: number; base_lng: number } =>
+      typeof d.base_lat === 'number' && typeof d.base_lng === 'number',
+  );
+  const pickups = areas.cells.flatMap((a) =>
+    a.points.map((p) => ({
+      id: p.id,
+      lat: p.lat,
+      lng: p.lng,
+      unclaimed: p.unclaimed,
+      hotspot: Boolean(p.landmarkId),
+    })),
+  );
+  const unclaimedCount = pickups.filter((p) => p.unclaimed).length;
+  const hotspotShare = pickups.length
+    ? Math.round((areas.hotspot_count / pickups.length) * 100)
+    : 0;
+
   return (
     <>
       <h1>Analytics</h1>
+      <div className="row">{scopeControl}</div>
 
-      <h2>Funnel — last 7 days</h2>
+      <h2>Supply and demand</h2>
+      <p className="muted">
+        Where drivers are and how far they reach, against where riders are actually booking.
+        The counts below are the real numbers; the map shows their shape.
+      </p>
+      <div className="cards">
+        <div className="card">
+          <div className="n">{plottedDrivers.length}</div>
+          <div className="l">Drivers with a base</div>
+        </div>
+        <div className="card">
+          <div className="n">{pickups.length}</div>
+          <div className="l">Trip pickups (30d)</div>
+        </div>
+        <div className="card">
+          <div className={`n ${unclaimedCount > 0 ? 'bad' : ''}`}>{unclaimedCount}</div>
+          <div className="l">Got no quote</div>
+        </div>
+        <div className="card" title="Trips that started from a saved landmark rather than a shared pin">
+          <div className="n">{hotspotShare}%</div>
+          <div className="l">From a hotspot ({areas.hotspot_count} vs {areas.pin_count} pins)</div>
+        </div>
+      </div>
+      <SupplyDemandMap
+        towns={towns ?? []}
+        area={area}
+        drivers={plottedDrivers.map((d) => ({
+          id: d.id,
+          name: d.name ?? d.phone,
+          lat: d.base_lat,
+          lng: d.base_lng,
+          radiusKm: d.radius_km,
+        }))}
+        pickups={pickups}
+        cells={areas.cells.map((c) => ({ cell: c.cell, trips: c.trips, unclaimed: c.unclaimed }))}
+        hotspots={areas.landmarks.map((h) => ({
+          id: h.id,
+          name: h.name,
+          lat: h.lat,
+          lng: h.lng,
+          trips: h.trips,
+        }))}
+      />
+      <p className="muted">
+        Tap a driver on the map to see his coverage circle - tap him again, or another driver,
+        to hide it. One circle at a time, so you always know whose it is. Triangles are pickups
+        from a shared pin, diamonds from a saved hotspot.
+      </p>
+
+      {areas.landmarks.length > 0 && (
+        <>
+          <h2>Hotspot density</h2>
+          <p className="muted">
+            Which saved places riders actually choose, and how many of those trips found no
+            auto. A busy hotspot with a high missed count is where supply is needed.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Hotspot</th>
+                <th>Trip starts</th>
+                <th>Got no quote</th>
+                <th>Missed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {areas.landmarks.map((h) => (
+                <tr key={h.id}>
+                  <td>
+                    <a
+                      href={`https://www.google.com/maps?q=${h.lat},${h.lng}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {h.name}
+                    </a>{' '}
+                    {h.name_kn && <span className="muted">{h.name_kn}</span>}
+                  </td>
+                  <td>{h.trips}</td>
+                  <td>{h.trips - h.unclaimed}</td>
+                  <td>{h.unclaimed > 0 ? <span className="badge bad">{h.unclaimed}</span> : '0'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+
+      <h2>Funnel · last 7 days</h2>
       <div className="cards">
         <div className="card">
           <div className="n">{funnel.trips}</div>
@@ -76,7 +223,7 @@ export function Analytics() {
         </div>
       </div>
 
-      <h2>Driver response rate — last 30 days</h2>
+      <h2>Driver response rate · last 30 days</h2>
       <table>
         <thead>
           <tr>
@@ -91,7 +238,8 @@ export function Analytics() {
           {drivers.map((d) => (
             <tr key={d.id}>
               <td>
-                {d.name ?? '—'} <span className="muted">{d.phone}</span>
+                <Link to={`/drivers/${d.id}`}>{d.name ?? d.phone}</Link>{' '}
+                {d.name && <span className="muted">{d.phone}</span>}
               </td>
               <td>{d.vehicle_no ?? '—'}</td>
               <td>{d.leads_sent}</td>
@@ -102,25 +250,6 @@ export function Analytics() {
         </tbody>
       </table>
 
-      <h2>Demand by pickup area — last 30 days</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Cell</th>
-            <th>Trips</th>
-            <th>Unclaimed</th>
-          </tr>
-        </thead>
-        <tbody>
-          {areas.slice(0, 30).map((a) => (
-            <tr key={a.cell}>
-              <td>{a.cell}</td>
-              <td>{a.trips}</td>
-              <td>{a.unclaimed}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </>
   );
 }

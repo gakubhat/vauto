@@ -25,6 +25,9 @@ CREATE TYPE cancelled_by_type AS ENUM ('rider', 'driver', 'office', 'system');
 
 -- Drop order is children first: FKs point at trips/drivers/riders, so those go
 -- last. Every table created below MUST be listed here, or a re-run collides.
+DROP TABLE IF EXISTS town_interest CASCADE;
+DROP TABLE IF EXISTS landmarks CASCADE;
+DROP TABLE IF EXISTS service_areas CASCADE;
 DROP TABLE IF EXISTS bot_messages CASCADE;
 DROP TABLE IF EXISTS events CASCADE;
 DROP TABLE IF EXISTS ratings CASCADE;
@@ -43,11 +46,30 @@ DROP TABLE IF EXISTS drivers CASCADE;
 DROP TABLE IF EXISTS riders CASCADE;
 DROP TABLE IF EXISTS settings CASCADE;
 
+-- One row per town the platform serves. `centre` + `radius_km` is the town's
+-- boundary: a shared pin is inside a town when it falls within this circle, and
+-- matching only ever considers drivers in the trip's town. Landmarks belong to
+-- an area and their coordinates are inside it by construction (office-set), so
+-- only shared pins are bounds-checked.
+CREATE TABLE service_areas (
+  id UUID PRIMARY KEY,
+  name TEXT NOT NULL,
+  name_kn TEXT,
+  centre_lat DOUBLE PRECISION NOT NULL,
+  centre_lng DOUBLE PRECISION NOT NULL,
+  radius_km INTEGER NOT NULL CHECK (radius_km > 0),
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_areas_active ON service_areas(active);
+
 CREATE TABLE riders (
   id UUID PRIMARY KEY,
   phone VARCHAR(20) NOT NULL UNIQUE,
   name VARCHAR(255),
   preferred_language VARCHAR(10) NOT NULL DEFAULT 'kannada',
+  area_id UUID REFERENCES service_areas(id) ON DELETE SET NULL,
   home_lat DOUBLE PRECISION,
   home_lng DOUBLE PRECISION,
   home_text TEXT,
@@ -56,12 +78,49 @@ CREATE TABLE riders (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- A rider's pickup can be a landmark instead of a shared pin: the office knows
+-- the town's places and their coordinates, so the rider taps a name. Tappable
+-- choices must fit a WhatsApp list, so `sort_order` decides what shows first.
+CREATE TABLE landmarks (
+  id UUID PRIMARY KEY,
+  area_id UUID NOT NULL REFERENCES service_areas(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  name_kn TEXT,
+  lat DOUBLE PRECISION NOT NULL,
+  lng DOUBLE PRECISION NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_landmarks_area ON landmarks(area_id) WHERE active;
+
+-- Demand for towns not yet launched. A rider tapping "Not listed" writes a row
+-- before typing anything; the optional town name is kept for planning only and
+-- never used for routing. Two rows for the same rider and town collapse: one
+-- per listed area, and one per normalised typed name.
+CREATE TABLE town_interest (
+  id UUID PRIMARY KEY,
+  rider_id UUID NOT NULL REFERENCES riders(id) ON DELETE CASCADE,
+  area_id UUID REFERENCES service_areas(id) ON DELETE SET NULL,
+  town_text TEXT,
+  town_norm TEXT GENERATED ALWAYS AS (lower(btrim(town_text))) STORED,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX one_interest_per_rider_area
+  ON town_interest (rider_id, area_id) WHERE area_id IS NOT NULL;
+CREATE UNIQUE INDEX one_interest_per_rider_town
+  ON town_interest (rider_id, town_norm) WHERE town_norm IS NOT NULL;
+CREATE INDEX idx_town_interest_area ON town_interest(area_id);
+
 CREATE TABLE drivers (
   id UUID PRIMARY KEY,
   phone VARCHAR(20) NOT NULL UNIQUE,
   name VARCHAR(255),
   vehicle_no VARCHAR(32),
   preferred_language VARCHAR(10) NOT NULL DEFAULT 'kannada',
+  area_id UUID REFERENCES service_areas(id) ON DELETE SET NULL,
   base_lat DOUBLE PRECISION,
   base_lng DOUBLE PRECISION,
   base_text TEXT,
@@ -92,7 +151,11 @@ CREATE TABLE trips (
   trip_number SERIAL,
   rider_id UUID NOT NULL REFERENCES riders(id),
   driver_id UUID REFERENCES drivers(id) ON DELETE SET NULL,
+  area_id UUID REFERENCES service_areas(id) ON DELETE SET NULL,  -- the rider's town at booking
   status trip_status NOT NULL DEFAULT 'open',
+  -- The landmark the rider tapped, if any. NULL means a shared pin (or a typed
+  -- place), which is what makes "hotspot or current location" answerable.
+  pickup_landmark_id UUID REFERENCES landmarks(id) ON DELETE SET NULL,
   pickup_lat DOUBLE PRECISION,
   pickup_lng DOUBLE PRECISION,
   pickup_text TEXT,
@@ -331,11 +394,48 @@ CREATE TABLE settings (
 
 INSERT INTO settings (id) VALUES (TRUE) ON CONFLICT (id) DO NOTHING;
 
--- Matching: approved, subscribed, not already on a trip, within their own radius.
+-- Which town contains this point? The nearest active area whose circle does.
+-- Used for the bounds check on a shared pickup pin and for matching. Returns
+-- NULL when the point is in no town - callers must treat that as "outside".
+CREATE OR REPLACE FUNCTION area_at_point(
+  p_lat DOUBLE PRECISION,
+  p_lng DOUBLE PRECISION
+)
+RETURNS UUID
+LANGUAGE sql STABLE
+AS $$
+  SELECT a.id
+  FROM service_areas a
+  WHERE a.active
+    AND ST_DWithin(
+      ST_SetSRID(ST_MakePoint(a.centre_lng, a.centre_lat), 4326)::geography,
+      ST_SetSRID(ST_MakePoint(p_lng, p_lat), 4326)::geography,
+      a.radius_km * 1000
+    )
+  ORDER BY ST_Distance(
+    ST_SetSRID(ST_MakePoint(a.centre_lng, a.centre_lat), 4326)::geography,
+    ST_SetSRID(ST_MakePoint(p_lng, p_lat), 4326)::geography
+  ) ASC
+  LIMIT 1;
+$$;
 
-CREATE OR REPLACE FUNCTION find_nearby_drivers(
+-- Matching: approved, subscribed, not already on a trip, within their own radius.
+-- The area filter runs first: a driver only ever sees trips in his own town, so a
+-- rider is never offered an auto from the next town that happens to be in range.
+-- A NULL p_area_id (a trip with no town) keeps the old behaviour; a NULL
+-- d.area_id (a driver the office has not assigned yet) is excluded when the trip
+-- has a town.
+
+-- CREATE OR REPLACE cannot change a function's argument list: it would leave
+-- the old 3-arg version in place as a second overload. Drop any existing
+-- version first so exactly one signature exists after this file runs.
+DROP FUNCTION IF EXISTS find_nearby_drivers(DOUBLE PRECISION, DOUBLE PRECISION, INTEGER);
+DROP FUNCTION IF EXISTS find_nearby_drivers(DOUBLE PRECISION, DOUBLE PRECISION, UUID, INTEGER);
+
+CREATE FUNCTION find_nearby_drivers(
   p_lat DOUBLE PRECISION,
   p_lng DOUBLE PRECISION,
+  p_area_id UUID,
   p_limit INTEGER
 )
 RETURNS TABLE (
@@ -364,6 +464,7 @@ AS $$
   WHERE d.approval_status = 'approved'
     AND d.base_lat IS NOT NULL
     AND d.base_lng IS NOT NULL
+    AND (p_area_id IS NULL OR d.area_id = p_area_id)
     AND ST_DWithin(
       ST_SetSRID(ST_MakePoint(d.base_lng, d.base_lat), 4326)::geography,
       ST_SetSRID(ST_MakePoint(p_lng, p_lat), 4326)::geography,
@@ -579,6 +680,9 @@ SELECT cron.schedule(
 -- storage.objects is excluded too; Supabase manages Storage separately.
 -- ─────────────────────────────────────────────────────────────────────────────
 
+ALTER TABLE service_areas ENABLE ROW LEVEL SECURITY;
+ALTER TABLE landmarks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE town_interest ENABLE ROW LEVEL SECURITY;
 ALTER TABLE riders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE drivers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE trips ENABLE ROW LEVEL SECURITY;
