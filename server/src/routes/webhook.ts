@@ -23,6 +23,7 @@ import { GRAPH_API } from '../whatsapp/api';
 import { langOf } from '../whatsapp/i18n';
 import { getSettings } from '../state/queries';
 import { normalisePhone } from '../lib/help';
+import { firstTime } from '../lib/dedupe';
 
 /**
  * Download a WhatsApp media message and store it in a private bucket.
@@ -241,9 +242,19 @@ webhookRouter.post('/', async (req: Request, res: Response) => {
     return;
   }
 
-  const message = (value?.messages as Record<string, unknown>[] | undefined)?.[0];
-  const from = message?.from as string | undefined;
-  if (!from || !message) return;
+  // One delivery can carry several messages; each one is a separate turn.
+  // Meta redelivers on its own schedule, so a message id seen recently is
+  // dropped rather than acted on twice.
+  const messages = (value?.messages as Record<string, unknown>[] | undefined) ?? [];
+  for (const message of messages) {
+    if (!firstTime(String(message.id ?? ''))) continue;
+    await handleInboundMessage(message).catch((e) => console.error('[INBOUND ERROR]', e));
+  }
+});
+
+async function handleInboundMessage(message: Record<string, unknown>): Promise<void> {
+  const from = message.from as string | undefined;
+  if (!from) return;
 
   const phone = from.startsWith('+') ? from : `+${from}`;
 
@@ -327,7 +338,7 @@ webhookRouter.post('/', async (req: Request, res: Response) => {
       console.error('[RIDER FLOW ERROR]', e),
     );
   }
-});
+}
 
 /** Test seam: feed a raw webhook payload without HTTP. */
 export async function handleInboundPayload(payload: Record<string, unknown>): Promise<void> {

@@ -79,6 +79,8 @@ Stack:
 
 **Addition: a transport-agnostic message layer.** Flow code emits an abstract message spec (`{ text, buttons[], list, location, flow }`); a thin adapter renders it for WhatsApp. Same flow code can render to a native driver app later. Cheap now, expensive to retrofit.
 
+**Inbound messages.** A delivery is acknowledged with `200` before it is processed, and every message in it is handled in turn, not only the first. A message id seen in the last 10 minutes is dropped, so a Meta redelivery never books or quotes twice. The window is in memory, which is enough for the single app instance we run.
+
 ## Environment and database
 
 | Item | Value |

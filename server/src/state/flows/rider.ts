@@ -145,7 +145,7 @@ async function createTrip(
   riderId: string,
   session: Session,
   pickupAt: Date | null,
-): Promise<Trip> {
+): Promise<Trip | null> {
   const settings = await getSettings();
   const d = session.data;
   const pickupLat = (d.pickup_lat as number | null) ?? null;
@@ -182,9 +182,12 @@ async function createTrip(
     quote_window_closes_at: closesAt,
   };
   const { error } = await supabaseAdmin.from('trips').insert(row);
-  if (error) console.error('[TRIP INSERT ERROR]', error.message);
-  const trip = (await getTrip(row.id)) as Trip;
-  return trip;
+  if (error) {
+    // Usually one_active_trip_per_rider: a second booking while one is live.
+    console.error('[TRIP INSERT ERROR]', error.message);
+    return null;
+  }
+  return getTrip(row.id);
 }
 
 export async function handleRiderMessage(phone: string, input: RiderInput): Promise<void> {
@@ -524,8 +527,10 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
     // Anything else - including Skip - just continues. This optional ask must
     // never hold up the rating or the end of the trip.
     if (proofNext === 'disputed') {
+      // Still answer: a silent Skip looks like a dead bot. Say where the
+      // dispute stands and how to reach the office.
       await resetSession(phone, { state: 'idle', role: 'rider' });
-      return;
+      return sendR(phone, tpl.disputed(lang, (await getSettings()).helpline ?? '-'), 'idle', tripId);
     }
     return afterCompletion(phone, tripId, lang);
   }
@@ -781,6 +786,14 @@ async function createAndOpen(
   const rider = await ensureRider(phone);
   const lang: Lang = langOf(rider.preferred_language);
   const trip = await createTrip(riderId, session, pickupAt);
+  if (!trip) {
+    // The booking was refused, so the rider must hear about the trip they
+    // already have, not a silence or a stale "finding an auto".
+    const live = await getActiveTripForRider(riderId);
+    if (live) return showActiveTrip(phone, riderId, live, lang, session);
+    await resetSession(phone, { state: 'idle', role: 'rider' });
+    return sendR(phone, tpl.riderMenu(lang), 'idle');
+  }
   await upsertSession(phone, {
     state: 'collecting_quotes',
     role: 'rider',
