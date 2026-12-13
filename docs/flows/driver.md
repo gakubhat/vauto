@@ -156,9 +156,9 @@ Two ways to answer, both valid:
 
 **Validation:** the amount must parse to a plausible number (10–10000 rupees). Anything else re-prompts *"Just send the amount in rupees, like 70."*
 
-**One quote per driver per trip.** A second number for the same trip is rejected: *"You've already quoted ₹70 for this trip."* (Future: allow changing a quote.)
+**One live quote per driver per trip.** A second number while that quote is still `pending` is rejected: *"You've already quoted ₹70 for this trip."* A lapsed or withdrawn quote is void, so the driver can price the reopened trip again (edge case 8).
 
-**Quotes on several trips at once** are allowed. The moment one is accepted, the rest are set to `withdrawn` and those riders are notified. `one_active_trip_per_driver` means this can never double-book the driver.
+**Quotes on several trips at once** are allowed. The moment one is accepted, the rest are set to `withdrawn`. Those riders are **not** pushed a message; the quote simply disappears from their refreshed list, and a stale tap is refused (rider flow, edge case 8b). `one_active_trip_per_driver` means this can never double-book the driver.
 
 ## Message priority in `idle`
 
@@ -193,8 +193,8 @@ now report the driver's real situation instead.
 
 | State | Accepted input | Anything else |
 |---|---|---|
-| `trip_assigned` | `start_trip`, `arrived_{tripId}`, "arrived", "cancel" | *"You have a trip to Gandhi Circle. Tap I've arrived when you get there."* |
-| `en_route` | `arrived_{tripId}`, "arrived", "cancel" | Re-sends *"Tap I have arrived when you get there."* |
+| `trip_assigned` | `start_trip`, `arrived_{tripId}`, "arrived", "cancel" | *"Tap when you start towards the rider."* |
+| `en_route` | `arrived_{tripId}`, "arrived", "cancel" | *"Tap when you reach the pickup."* |
 | `awaiting_ride_otp` | 4-digit code | *"Ask the rider for the 4-digit code and send it."* |
 | `ride_in_progress` | `DONE` | *"Send DONE when you drop the rider."* |
 
