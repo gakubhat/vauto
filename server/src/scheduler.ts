@@ -55,10 +55,10 @@ export async function runSchedulerTick(): Promise<void> {
       }
     }
 
-    // 1b. Staged dispatch: widen to the next batch of nearby drivers while the
-    // trip still has too few quotes and there is time left in its window. This
-    // is what keeps a trip from blasting every driver the moment it is created.
-    const { data: expand } = await supabaseAdmin
+    // 1b. A dispatch whose sends all failed is retried: the trip stayed open and
+    // a retry was scheduled. This is the only thing that sets next_lead_batch_at
+    // now that everyone covering a pickup is offered in one batch.
+    const { data: retry } = await supabaseAdmin
       .from('trips')
       .select('*')
       .eq('status', 'open')
@@ -66,26 +66,7 @@ export async function runSchedulerTick(): Promise<void> {
       .not('next_lead_batch_at', 'is', null)
       .lte('next_lead_batch_at', new Date().toISOString());
 
-    for (const trip of (expand ?? []) as Trip[]) {
-      const { count } = await supabaseAdmin
-        .from('quotes')
-        .select('id', { count: 'exact', head: true })
-        .eq('trip_id', trip.id)
-        .eq('status', 'pending');
-      if ((count ?? 0) >= settings.lead_stage_expand_below) {
-        // Enough quotes already - stop widening.
-        await updateTrip(trip.id, { next_lead_batch_at: null });
-        continue;
-      }
-      // Do not start a stage with no time left to be answered.
-      if (
-        trip.quote_window_closes_at &&
-        new Date(trip.quote_window_closes_at).getTime() - Date.now() <
-          settings.lead_stage_interval_minutes * 60_000
-      ) {
-        await updateTrip(trip.id, { next_lead_batch_at: null });
-        continue;
-      }
+    for (const trip of (retry ?? []) as Trip[]) {
       await dispatchLeads(trip);
     }
 

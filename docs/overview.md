@@ -165,13 +165,12 @@ role_overrides(phone PK, role, previous_role, set_at, set_by)
   -- office role correction; consulted before riders/drivers so it survives cleanup
 
 settings(singleton: quote_window_minutes, max_drivers_per_lead,
-         default_radius_km, radius_options, auto_pick_cheapest,
+         default_radius_km, radius_options,
          fare_check_enabled, scheduling_enabled, trial_days, trial_min_rides,
          dispute_hours,
          scheduled_lead_hours, quiet_hours_start, quiet_hours_end,
          evening_dispatch_hour, scheduled_confirm_minutes, pick_deadline_minutes,
-         lead_stage_size, lead_stage_interval_minutes, lead_stage_expand_below,
-         template_leads_per_driver_per_day, lead_warm_band_km,
+         template_leads_per_driver_per_day,
          subscription_price_paise, renewal_contact, helpline,
          office_number, lead_template, kyc_approved_template)
 ```
@@ -228,12 +227,12 @@ The driver is released the moment he sends `DONE` (the trip no longer blocks his
 0. **Button-first, no keywords.** A resting rider sees a menu — **Book an auto** / **Help** / **Language** — after signup and for anything unrecognised (including "hi"). Booking is tappable throughout, and the drop step and confirm card carry a **Cancel** so a wrong pickup can be abandoned and restarted. Typing is a shortcut, never a requirement.
 
 1. Trip is created → matched drivers each receive a lead: *"Gandhi Circle → Bus Stand, 1.8 km. Reply with your price (e.g. 70)."* Lead also carries a `quote_{tripId}` button for drivers who prefer tapping.
-2. **Dispatched in stages.** The nearest `lead_stage_size` drivers are offered first (the nearest pool is shuffled so the same few are not always first). If the trip still has fewer than `lead_stage_expand_below` quotes after `lead_stage_interval_minutes`, the next nearest batch is offered — up to `max_drivers_per_lead`. A driver is never offered the same trip twice. Only **dormant** drivers (outside the 24h window) cost money, and they are templated at most `template_leads_per_driver_per_day` times a day; warm drivers are unlimited and free. This bounds both message cost and driver noise. **Within `lead_warm_band_km` of the pickup, warm drivers are offered first** — free to reach and demonstrably at their phone — while beyond it nearest-first wins, so a warm driver further away never beats a cold one who is closer to the rider.
+2. **Dispatched in one batch.** Every approved driver whose `radius_km` covers the pickup is offered the trip at once, up to `max_drivers_per_lead` (the nearest pool is shuffled so the same few are not always first). A driver is never offered the same trip twice. Only **dormant** drivers (outside the 24h window) cost money, and they are templated at most `template_leads_per_driver_per_day` times a day; warm drivers are unlimited and free. Staging and warm-first ranking were removed for launch (config-and-matching) — with few drivers there is no second batch worth holding back, and it returns to the plan once driver density is known.
 2. **The rider is told what dispatch actually did**: *"We told N autos nearby"* when drivers were reached, or *"No autos cover this area right now"* (with Try again / Change details) when nobody was — in which case the trip is expired **immediately** rather than left to run out a window that cannot produce a quote. Never show a driver count before booking: it is an implied promise the platform does not make.
 3. Driver replies with a number. That becomes a `quote`.
 4. **The rider gets one WhatsApp list of pending quotes**, refreshed as each quote arrives (name, vehicle, rating, amount), **ordered cheapest-first, then by who replied first, then by rating** — so equal quotes are not ordered by luck. Tapping a row assigns that auto. Cancel is the last row. WhatsApp caps a list at 10 rows, so 9 quotes plus Cancel.
 5. Rider picks from the list → assignment.
-6. **At window close**, if the rider has not picked: they are asked to choose from the same list and given a **pick deadline** (`pick_deadline_minutes`, default 30). If they still do not pick, the trip expires with **Try again**, so it cannot block them from booking again. Zero quotes → expire. Office can turn on `auto_pick_cheapest` to assign the cheapest instead (off by default — the rider chooses).
+6. **At window close**, if the rider has not picked: they are asked to choose from the same list and given a **pick deadline** (`pick_deadline_minutes`, default 30). If they still do not pick, the trip expires with **Try again**, so it cannot block them from booking again. Zero quotes → expire. The rider always taps; there is no auto-pick.
 
 ### The double-assignment guard
 
@@ -402,7 +401,7 @@ The point of v1 is to learn, so instrumentation is part of the MVP, not a follow
 
 **One append-only `events` table.** Never `UPDATE`, never `DELETE`. `properties JSONB` means new fields need no migration. Inserts are fire-and-forget and never block the message path.
 
-Event types: `trip_created · lead_sent · lead_stage_sent · lead_dispatch_failed · quote_received · quote_withdrawn · trip_assigned · pickup_started · driver_arrived · otp_verified · done_marked · completed · drop_location_captured · help_requested · cancelled · expired · disputed · dispute_resolved · rated · fare_reported · kyc_uploaded · kyc_requested · user_deleted`
+Event types: `trip_created · lead_sent · lead_batch_sent · lead_dispatch_failed · quote_received · quote_withdrawn · trip_assigned · pickup_started · driver_arrived · otp_verified · done_marked · completed · drop_location_captured · help_requested · cancelled · expired · disputed · dispute_resolved · rated · fare_reported · kyc_uploaded · kyc_requested · user_deleted`
 
 Timestamps are denormalised onto `trips` so the funnel is a single row scan: `created_at → first_quote_at → assigned_at → arrived_at → started_at → done_at → completed_at`. Delivery/read receipts update `lead_dispatches.delivered_at`/`read_at` instead of writing events.
 

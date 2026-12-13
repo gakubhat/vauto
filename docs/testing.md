@@ -146,6 +146,7 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | `quote-list.test.ts` | The quote list reports the true count and says *showing the cheapest 9* when it cannot show them all |
 | `destructive-guard.test.ts` | The test database guard refuses a missing or live URL and needs the explicit opt-in |
 | `places.test.ts` | Town and landmark validation: required name, numeric centre/coordinates, a positive whole radius, whole-number order; the landmark CSV parser (optional header, Kannada column, quoted commas, per-line errors, CRLF) |
+| `settings.test.ts` | The launch defaults of the tuned knobs are accepted unchanged (removing knobs must not change the default case), and a zero quote window or negative dispute clock is still refused |
 | `docs.test.ts` | Docs drift guard: states, buttons, admin routes, analytics events and the test-file list all match the code |
 
 ### Flows — real database
@@ -156,7 +157,7 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | `flows/signup.test.ts` | Rider name + Book button; driver name → vehicle → base → radius → KYC → pending; typed text where a location or image is expected is rejected |
 | `flows/lifecycle.test.ts` | Full ride: quotes → assign → OTP → DONE → confirm → rate; the dispute safety net; rating is skippable |
 | `flows/quotes-list.test.ts` | Quotes as one list, refreshed; rider picks a row; window close does not auto-assign |
-| `flows/expiry.test.ts` | Quote-window expiry, Try again reusing pickup/drop, Change details, auto-pick-cheapest, reopening |
+| `flows/expiry.test.ts` | Quote-window expiry, Try again reusing pickup/drop, Change details, reopening |
 | `flows/scheduling.test.ts` | Rolling 3-hour slots → exact time; `pickup_at`; leads held back until dispatch |
 | `flows/scheduler.test.ts` | One scheduler pass: scheduled dispatch, missed-window recovery, all-send-failure retry, dispute alert |
 | `flows/no-cover.test.ts` | No autos cover the pickup: told immediately; Try again / Change details; "We told N autos" when covered |

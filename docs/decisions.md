@@ -158,3 +158,30 @@ green.
 **Context**: A WhatsApp reply message holds at most three buttons. The rider menu already had three (Book, Help, Language), and **Change city** makes four.
 **Decision**: `riderMenu` / `riderReady` / `riderPostComplete` are list messages with rows Book an auto, Change city, Help, Language. Row ids are `book_auto`, `change_city`, `menu_help`, `menu_language`; the old `help` / `language` text commands still work.
 **Consequences**: One more tap to open the list, but the menu can grow. Overlaps `rider-flow-cuts` R5, which removes idle keyword commands - the menu is now the only place these actions must live.
+
+## D-013 - Dispatch is one batch, no staging or warm ranking
+
+- Status: accepted
+- Date: 2026-12-13
+
+**Context**: Staged dispatch and warm-first ordering were tuned for dense driver pools. The first town has few drivers, so the second stage almost always fires, and the extra knobs were a cost and noise surface with nothing to balance yet.
+**Decision**: Every covering driver is offered a trip at once, capped at `max_drivers_per_lead`, nearest pool shuffled. `lead_stage_size`, `lead_stage_interval_minutes`, `lead_stage_expand_below` and `lead_warm_band_km` are removed. `next_lead_batch_at` is now only set to retry a batch whose sends all failed.
+**Consequences**: Fewer settings and a simpler scheduler. A large town will blast every driver at once - staging returns as a plan once driver density is known. The `lead_stage_sent` event is renamed `lead_batch_sent`.
+
+## D-014 - The rider always picks; no auto-pick
+
+- Status: accepted
+- Date: 2026-12-13
+
+**Context**: `auto_pick_cheapest` let the office assign the cheapest quote at window close. It contradicts the product rule that the rider chooses, and the simplicity review explicitly says not to auto-assign.
+**Decision**: Removed. At window close the rider is shown the list with a pick deadline; if they do not pick, the trip expires.
+**Consequences**: No setting can silently assign a driver the rider never saw. A rider who ignores the list loses the trip - the deadline is the cleanup, and Try again reopens it.
+
+## D-015 - Tuned knobs stay until data says otherwise
+
+- Status: accepted
+- Date: 2026-12-13
+
+**Context**: `config-and-matching` S1 asked to strip every tuning knob to a fixed default. But nothing has measured the first town, and several knobs are the subject of open TODO items.
+**Decision**: Keep `quote_window_minutes`, `pick_deadline_minutes`, `max_drivers_per_lead`, `dispute_hours`, `scheduled_confirm_minutes` and `TRIP_OTP_TTL_SECONDS` as settings with their current defaults, now pinned by `server/tests/settings.test.ts`. The scheduled-trip TODO items depend on the OTP TTL and the scheduler, so those are not removable yet.
+**Consequences**: The default case is guarded against accidental change. Revisit each knob when local response data exists - the defaults (30 min window, 30 min pick) are the simplicity review's stated concern.

@@ -347,7 +347,6 @@ CREATE TABLE settings (
   -- Off for launch: with few drivers a scheduled trip usually goes unfilled,
   -- which costs more trust than not offering it. Turn on when supply can serve it.
   scheduling_enabled BOOLEAN NOT NULL DEFAULT FALSE,
-  auto_pick_cheapest BOOLEAN NOT NULL DEFAULT FALSE,
   fare_check_enabled BOOLEAN NOT NULL DEFAULT FALSE,
   trial_days INTEGER NOT NULL DEFAULT 30,
   trial_min_rides INTEGER NOT NULL DEFAULT 10,
@@ -366,18 +365,9 @@ CREATE TABLE settings (
   -- If they do not pick one within this many minutes, the trip expires so it
   -- stops blocking them from booking again.
   pick_deadline_minutes INTEGER NOT NULL DEFAULT 30,
-  -- Staged dispatch: offer leads to a small nearest batch first, then widen only
-  -- if the trip still has too few quotes. Bounds message cost and driver noise.
-  lead_stage_size INTEGER NOT NULL DEFAULT 10,
-  lead_stage_interval_minutes INTEGER NOT NULL DEFAULT 6,
-  lead_stage_expand_below INTEGER NOT NULL DEFAULT 3,
   -- Platform-initiated template leads per driver per day (0 = unlimited). Caps
   -- the cost of a dormant driver and stops spamming someone who is not replying.
   template_leads_per_driver_per_day INTEGER NOT NULL DEFAULT 5,
-  -- Within this many km of the pickup, warm drivers (free to reach, at their
-  -- phone) are offered before cold ones. Beyond it, nearest-first wins, so a
-  -- warm driver further away never jumps a cold one nearby. 0 disables it.
-  lead_warm_band_km INTEGER NOT NULL DEFAULT 1,
   subscription_price_paise INTEGER NOT NULL DEFAULT 19900,
   renewal_contact VARCHAR(30),
   helpline VARCHAR(30),

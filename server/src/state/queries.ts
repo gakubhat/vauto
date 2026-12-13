@@ -7,7 +7,6 @@ export interface Settings {
   default_radius_km: number;
   radius_options: number[];
   scheduling_enabled: boolean;
-  auto_pick_cheapest: boolean;
   fare_check_enabled: boolean;
   trial_days: number;
   trial_min_rides: number;
@@ -18,11 +17,7 @@ export interface Settings {
   evening_dispatch_hour: number;
   scheduled_confirm_minutes: number;
   pick_deadline_minutes: number;
-  lead_stage_size: number;
-  lead_stage_interval_minutes: number;
-  lead_stage_expand_below: number;
   template_leads_per_driver_per_day: number;
-  lead_warm_band_km: number;
   subscription_price_paise: number;
   renewal_contact: string | null;
   helpline: string | null;

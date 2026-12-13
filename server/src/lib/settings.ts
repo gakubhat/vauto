@@ -18,16 +18,11 @@ const NUMERIC: Record<string, [number, number]> = {
   evening_dispatch_hour: [0, 23],
   scheduled_confirm_minutes: [1, 720],
   pick_deadline_minutes: [1, 1440],
-  lead_stage_size: [1, 200],
-  lead_stage_interval_minutes: [1, 120],
-  lead_stage_expand_below: [0, 100],
   template_leads_per_driver_per_day: [0, 100],
-  lead_warm_band_km: [0, 50],
   subscription_price_paise: [0, 100_000_000],
 };
 
 const PASSTHROUGH = [
-  'auto_pick_cheapest',
   'fare_check_enabled',
   'scheduling_enabled',
   'renewal_contact',

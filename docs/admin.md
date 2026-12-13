@@ -223,7 +223,6 @@ override* returns the phone to automatic resolution.
 | `max_drivers_per_lead` | 25 | Cap on drivers notified per trip |
 | `default_radius_km` | 3 | Offered at driver signup |
 | `radius_options` | 2, 3, 5, 8 | Signup buttons |
-| `auto_pick_cheapest` | false | Off: rider must pick when the window closes. On: assign cheapest |
 | `fare_check_enabled` | false | Quoted-vs-paid prompt after drop |
 | `scheduling_enabled` | false | Off at launch. On: the confirm card offers **Schedule** (future pickups). Keep off until supply can serve them |
 | `trial_days` | 30 | Stored, **not read**. Approving or seeding a driver writes a fixed 30-day `subscription_until` as a reminder |
@@ -240,11 +239,7 @@ override* returns the phone to automatic resolution.
 | `evening_dispatch_hour` | 21 | IST hour a quiet-window trip is actually offered the evening before |
 | `scheduled_confirm_minutes` | 90 | If a scheduled trip still has no quote this long before pickup, expire it and warn the rider to arrange a backup |
 | `pick_deadline_minutes` | 30 | After the quote window closes with quotes, the rider must pick within this long or the trip expires and frees them to book again |
-| `lead_stage_size` | 10 | How many nearby drivers are offered a trip per dispatch stage |
-| `lead_stage_interval_minutes` | 6 | Minutes before widening to the next stage if the trip still needs quotes |
-| `lead_stage_expand_below` | 3 | Widen only while pending quotes are below this count |
 | `template_leads_per_driver_per_day` | 5 | Max platform-initiated template leads to one driver per day (0 = unlimited). Caps the cost of a dormant driver |
-| `lead_warm_band_km` | 1 | Within this many km of the pickup, warm (recently active) drivers are offered before cold ones; beyond it, nearest-first. 0 disables |
 
 ### Two things worth knowing
 

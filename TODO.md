@@ -31,6 +31,12 @@ Known gaps. Split by when they must be fixed.
 - [ ] **Native Kannada review.** Have native speakers review the real messages
   with local riders and drivers, including truncation on real devices.
 
+- [ ] **Revisit dispatch tuning once the town has data.** Dispatch is one batch
+  with no staging or warm-first ranking, and the quote window / pick deadline /
+  driver cap are still the default numbers (D-013, D-015). Use local response
+  data to decide whether staging returns and whether the 30-minute window is
+  right for **Book now**. Source: `docs/reviews/product-simplicity-review.md`.
+
 ## Future: scheduled trips
 
 Scheduling is off at launch (`scheduling_enabled = false`). These items must be

@@ -14,9 +14,8 @@ Load only one topic folder at a time. Start from its plan, follow its **Related*
 |---|---|---|---|
 | launch | [launch-simplification](launch/launch-simplification.md) (umbrella) | active | - |
 | launch | [launch-readiness](launch/launch-readiness.md) | proposed | - |
-| rider | [rider-flow-cuts](rider/rider-flow-cuts.md) | proposed | config-and-matching (R6) |
+| rider | [rider-flow-cuts](rider/rider-flow-cuts.md) | proposed | - |
 | driver | [driver-flow-cuts](driver/driver-flow-cuts.md) | proposed | - |
-| system | [config-and-matching](system/config-and-matching.md) | proposed | - |
 
 ## Rules
 

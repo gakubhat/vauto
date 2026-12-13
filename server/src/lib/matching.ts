@@ -235,24 +235,13 @@ export async function dispatchLeads(trip: Trip): Promise<DispatchResult> {
   );
   const warmOf = (id: string): boolean => inWhatsAppWindow(info.get(id)?.last_reply_at);
 
-  // First stage only: shuffle the nearest pool for fair exposure. Later stages
-  // stay nearest-first, so the trip still prefers closer autos as it widens.
-  if (already.size === 0 && settings.lead_stage_size > 0) {
-    const pool = Math.min(candidates.length, settings.lead_stage_size * 2);
-    candidates = [...shuffle(candidates.slice(0, pool)), ...candidates.slice(pool)];
-  }
+  // Shuffle the nearest pool so the same few drivers are not always offered
+  // first. Everyone covering the pickup is offered in one batch, so there is no
+  // later stage for nearest-first ordering to matter in.
+  const pool = Math.min(candidates.length, remainingCap * 2);
+  candidates = [...shuffle(candidates.slice(0, pool)), ...candidates.slice(pool)];
 
-  // Warm-first, but only inside lead_warm_band_km of the pickup: a free, alert
-  // driver fills stage 1 first, while a warm driver further out never jumps a
-  // cold one who is closer to the rider. A stable partition keeps the shuffle's
-  // rotation within each group.
-  const band = settings.lead_warm_band_km;
-  if (band > 0) {
-    const preferred = (d: LeadCandidate): boolean => warmOf(d.id) && d.distance_km <= band;
-    candidates = [...candidates.filter(preferred), ...candidates.filter((d) => !preferred(d))];
-  }
-
-  const batchSize = Math.min(settings.lead_stage_size, remainingCap, candidates.length);
+  const batchSize = Math.min(remainingCap, candidates.length);
 
   // Choose the batch up front, skipping dormant drivers who have hit their
   // template cap, so the offer rows exist before we send (a driver who replies
@@ -365,15 +354,11 @@ export async function dispatchLeads(trip: Trip): Promise<DispatchResult> {
       .in('driver_id', failedIds);
   }
 
-  // Claim dispatch and schedule the next stage. A failed batch stays retryable.
-  const sentSoFar = already.size + (batch.length - failedIds.length);
-  const more =
-    failed > 0 || (sentSoFar < settings.max_drivers_per_lead && candidates.length > batch.length);
+  // Claim dispatch. There is no next stage, so nothing is scheduled - except a
+  // retry when a send failed, which stays retryable on the next scheduler pass.
   const patch: Record<string, unknown> = {
     leads_dispatched: true,
-    next_lead_batch_at: more
-      ? new Date(Date.now() + settings.lead_stage_interval_minutes * 60_000).toISOString()
-      : null,
+    next_lead_batch_at: failed > 0 ? new Date(Date.now() + 60_000).toISOString() : null,
   };
   // A scheduled trip is created with quote_window_closes_at = pickup_at, but
   // leads go out earlier. Give the trip a real quote window from now to pickup.
@@ -384,10 +369,10 @@ export async function dispatchLeads(trip: Trip): Promise<DispatchResult> {
   }
   await updateTrip(trip.id, patch);
 
-  recordEvent('lead_stage_sent', {
+  recordEvent('lead_batch_sent', {
     actorRole: 'system',
     tripId: trip.id,
-    properties: { stage_size: batch.length, reached, failed, more },
+    properties: { batch_size: batch.length, reached, failed },
   });
 
   // Nobody was reachable because every send failed, which is not the same as
@@ -554,8 +539,8 @@ export async function acceptQuote(quoteId: string): Promise<AssignResult> {
   return { ok: true, tripId: trip.id };
 }
 
-/** Window closed: expire if nobody quoted; otherwise the rider must pick
- *  (unless auto_pick_cheapest is on). Idempotent so the scheduler can retry. */
+/** Window closed: expire if nobody quoted; otherwise the rider must pick.
+ *  Idempotent so the scheduler can retry. */
 export async function closeQuoteWindow(trip: Trip): Promise<void> {
   const settings = await getSettings();
 
@@ -567,13 +552,6 @@ export async function closeQuoteWindow(trip: Trip): Promise<void> {
     .order('amount_paise', { ascending: true });
 
   const pending = (quotes ?? []) as Array<{ id: string; amount_paise: number }>;
-
-  if (pending.length > 0 && settings.auto_pick_cheapest) {
-    for (const q of pending) {
-      const res = await acceptQuote(q.id);
-      if (res.ok) return;
-    }
-  }
 
   if (pending.length > 0) {
     const rider = await getRiderById(trip.rider_id);

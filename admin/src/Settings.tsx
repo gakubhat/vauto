@@ -7,7 +7,6 @@ interface SettingsData {
   max_drivers_per_lead: number;
   default_radius_km: number;
   radius_options: number[];
-  auto_pick_cheapest: boolean;
   fare_check_enabled: boolean;
   scheduling_enabled: boolean;
   trial_days: number;
@@ -19,11 +18,7 @@ interface SettingsData {
   evening_dispatch_hour: number;
   scheduled_confirm_minutes: number;
   pick_deadline_minutes: number;
-  lead_stage_size: number;
-  lead_stage_interval_minutes: number;
-  lead_stage_expand_below: number;
   template_leads_per_driver_per_day: number;
-  lead_warm_band_km: number;
   subscription_price_paise: number;
   renewal_contact: string | null;
   helpline: string | null;
@@ -45,11 +40,7 @@ const BOUNDS: Partial<Record<keyof SettingsData, [number, number]>> = {
   evening_dispatch_hour: [0, 23],
   scheduled_confirm_minutes: [1, 720],
   pick_deadline_minutes: [1, 1440],
-  lead_stage_size: [1, 200],
-  lead_stage_interval_minutes: [1, 120],
-  lead_stage_expand_below: [0, 100],
   template_leads_per_driver_per_day: [0, 100],
-  lead_warm_band_km: [0, 50],
   subscription_price_paise: [0, 100_000_000],
 };
 
@@ -156,11 +147,7 @@ export function Settings() {
         {num('Evening dispatch hour (IST, 0–23)', 'evening_dispatch_hour')}
         {num('Warn rider if no driver (minutes before pickup)', 'scheduled_confirm_minutes')}
         {num('Rider must pick a quote within (minutes)', 'pick_deadline_minutes')}
-        {num('Drivers contacted per dispatch stage', 'lead_stage_size')}
-        {num('Minutes before widening to the next stage', 'lead_stage_interval_minutes')}
-        {num('Widen only while pending quotes are below', 'lead_stage_expand_below')}
         {num('Max template leads per driver per day (0 = unlimited)', 'template_leads_per_driver_per_day')}
-        {num('Prefer warm drivers within (km, 0 = off)', 'lead_warm_band_km')}
         <div className="row">
           <label style={{ width: 260 }}>Radius options (km)</label>
           <input
@@ -170,7 +157,6 @@ export function Settings() {
           />
           <span className="muted">Comma-separated, offered to drivers at signup.</span>
         </div>
-        {bool('Auto-pick cheapest at window close (off = rider chooses)', 'auto_pick_cheapest')}
         {bool('Fare check after drop', 'fare_check_enabled')}
         {bool('Offer scheduled (later) pickups', 'scheduling_enabled')}
         <p className="muted" style={{ marginTop: -4, marginBottom: 12 }}>

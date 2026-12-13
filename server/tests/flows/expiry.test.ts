@@ -15,7 +15,6 @@ import {
   riderStep,
   seedDriver,
   seedRider,
-  setAutoPickCheapest,
   setupMockSendMessage,
   stateOf,
   truncateAll,
@@ -28,7 +27,6 @@ beforeAll(async () => {
 beforeEach(async () => {
   messageLog.length = 0;
   await truncateAll();
-  await setAutoPickCheapest(false);
 });
 afterAll(async () => {
   await truncateAll();
@@ -88,20 +86,6 @@ describe('quote window expiry', () => {
     expect(change).toBeTruthy();
     await riderStep({ text: change });
     expect((await stateOf(RIDER_PHONE))?.state).toBe('awaiting_pickup_location');
-  }, 60000);
-
-  it('auto-accepts the cheapest quote when the window closes and the setting is on', async () => {
-    await setAutoPickCheapest(true);
-    await seedRider();
-    await seedDriver(DRIVER_A_PHONE, { name: 'Ramesh', lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
-    const tripId = await postTrip();
-
-    await driverStep(DRIVER_A_PHONE, { text: '120' });
-    await closeQuoteWindow((await getTrip(tripId)) as never);
-
-    const trip = await getTrip(tripId);
-    expect(trip?.status).toBe('assigned');
-    expect(trip?.quoted_amount_paise).toBe(12000);
   }, 60000);
 
   it('does not auto-assign when the window closes; rider must pick', async () => {

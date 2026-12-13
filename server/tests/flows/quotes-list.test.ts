@@ -15,7 +15,6 @@ import {
   riderStep,
   seedDriver,
   seedRider,
-  setAutoPickCheapest,
   setupMockSendMessage,
   stateOf,
   truncateAll,
@@ -28,7 +27,6 @@ beforeAll(async () => {
 beforeEach(async () => {
   messageLog.length = 0;
   await truncateAll();
-  await setAutoPickCheapest(false);
 });
 afterAll(async () => {
   await truncateAll();

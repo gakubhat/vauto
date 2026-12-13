@@ -140,7 +140,7 @@ stateDiagram-v2
 
 ## The lead
 
-Sent in **stages** to approved, subscribed drivers whose `radius_km` covers the pickup, capped at `max_drivers_per_lead` (default 25). The nearest `lead_stage_size` drivers (default 10) are offered first; if the trip still has fewer than `lead_stage_expand_below` pending quotes after `lead_stage_interval_minutes`, the next nearest batch is offered. Within `lead_warm_band_km` of the pickup, warm drivers are offered before cold ones; beyond it, nearest-first wins. A driver is never offered the same trip twice.
+Sent in **one batch** to approved, subscribed drivers whose `radius_km` covers the pickup, capped at `max_drivers_per_lead` (default 25); the nearest pool is shuffled so the same few are not always first. A driver is never offered the same trip twice.
 
 > 🚕 New trip
 > From: Gandhi Circle (400 m away)
@@ -253,7 +253,7 @@ and `trips.cancel_reason` holds the typed text.
 7. **Quote arrives after the rider accepted someone else** — the quote is never created; the driver's reply gets *"That trip was taken."*
 7b. **A driver wins one ride while holding quotes on others** — his other pending quotes are set to `withdrawn` and he is told *"your other quotes were withdrawn - you can only be on one ride at a time"*, so the vanished rides are not a mystery.
 7c. **"Will I actually get rides?"** — asked at signup. The pending-approval and verified messages say plainly that leads are shared among drivers nearby, that riders pick on price, rating and reply speed, and that every lead becoming a ride is not guaranteed. Setting this expectation up front is cheaper than a churn conversation later.
-7d. **Staying responsive pays** — a driver who replied in the last 22h is "warm": within `lead_warm_band_km` (default 1 km) of a pickup, warm drivers are offered the trip before dormant ones, and warm leads are free to send. It nudges drivers to stay reachable, but it is bounded by distance — a warm driver across town never beats a cold one nearby — so the rider's pickup is never sacrificed for cost.
+7d. **Staying responsive pays** — a driver who replied in the last 22h is "warm", and warm leads are free to send (dormant ones are capped by `template_leads_per_driver_per_day`). Warm-first ordering was removed for launch; see [config-and-matching](../plans/system/config-and-matching.md).
 7e. **The office can recover skipped documents** — a driver may skip any of the three KYC photos. From the driver page the office can **upload** the missing Aadhaar front/back or selfie, or **ask the driver** to send them again. The request re-enters the same `awaiting_kyc_aadhaar_front → back → selfie` steps and only reaches the driver inside the 24h window; outside it the office uploads instead. Re-sending only writes the steps that produced an image, so it never wipes a document that is already on file.
 8. **Driver quotes their own trip twice** — rejected with the existing amount (see above) while that quote is still live. A quote that was **lapsed** (Try again reopened the trip) or **withdrawn** (he won another ride) is void, so he can price the trip again and the new amount replaces the old one.
 9. **Lead undelivered** — recorded from the `statuses` webhook. Never re-sent automatically in v1; used only for delivery analytics (presence comes from replies).

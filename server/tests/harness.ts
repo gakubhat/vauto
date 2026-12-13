@@ -237,10 +237,6 @@ async function setSetting(patch: Record<string, unknown>): Promise<void> {
   clearSettingsCache();
 }
 
-export async function setAutoPickCheapest(value: boolean): Promise<void> {
-  await setSetting({ auto_pick_cheapest: value });
-}
-
 export async function setFareCheck(value: boolean): Promise<void> {
   await setSetting({ fare_check_enabled: value });
 }
@@ -250,25 +246,8 @@ export async function setScheduling(value: boolean): Promise<void> {
   await setSetting({ scheduling_enabled: value });
 }
 
-/** Staged-dispatch knobs for a test. */
-export async function setStaging(opts: {
-  size?: number;
-  intervalMinutes?: number;
-  expandBelow?: number;
-}): Promise<void> {
-  const patch: Record<string, unknown> = {};
-  if (opts.size !== undefined) patch.lead_stage_size = opts.size;
-  if (opts.intervalMinutes !== undefined) patch.lead_stage_interval_minutes = opts.intervalMinutes;
-  if (opts.expandBelow !== undefined) patch.lead_stage_expand_below = opts.expandBelow;
-  await setSetting(patch);
-}
-
 export async function setTemplateCap(value: number): Promise<void> {
   await setSetting({ template_leads_per_driver_per_day: value });
-}
-
-export async function setWarmBand(value: number): Promise<void> {
-  await setSetting({ lead_warm_band_km: value });
 }
 
 export async function setHelpline(value: string | null): Promise<void> {

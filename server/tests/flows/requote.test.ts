@@ -10,7 +10,6 @@ import {
   postTrip,
   seedDriver,
   seedRider,
-  setAutoPickCheapest,
   setQuietWindow,
   setupMockSendMessage,
   stateOf,
@@ -24,7 +23,6 @@ beforeAll(async () => {
 beforeEach(async () => {
   messageLog.length = 0;
   await truncateAll();
-  await setAutoPickCheapest(false);
   await setQuietWindow(0, 0);
 });
 afterAll(async () => {

@@ -19,9 +19,7 @@ import {
   setOfficeNumber,
   setQuietWindow,
   setScheduling,
-  setStaging,
   setTemplateCap,
-  setWarmBand,
   setupMockSendMessage,
   stateOf,
   truncateAll,
@@ -41,10 +39,7 @@ beforeEach(async () => {
   // These tests are about dispatch timing, not the quiet window. Disabling it
   // keeps the suite deterministic no matter what time of day it runs.
   await setQuietWindow(0, 0);
-  // Deterministic staged-dispatch defaults for every test.
-  await setStaging({ size: 10, intervalMinutes: 6, expandBelow: 3 });
   await setTemplateCap(5);
-  await setWarmBand(1);
 });
 afterAll(async () => {
   await setScheduling(false);
@@ -167,50 +162,21 @@ describe('scheduler', () => {
     expect(findButtonId('quote_', DRIVER_A_PHONE)).toBeTruthy();
   }, 60000);
 
-  it('widens to the next stage only while the trip still needs quotes', async () => {
+  it('offers the pickup to every covering driver in one batch', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
     await seedDriver(DRIVER_B_PHONE, { lat: PICKUP.lat + 0.002, lng: PICKUP.lng, radiusKm: 5 });
     await seedDriver(DRIVER_C_PHONE, { lat: PICKUP.lat + 0.004, lng: PICKUP.lng, radiusKm: 5 });
-    // One driver per stage; one quote is enough to stop widening.
-    await setStaging({ size: 1, expandBelow: 1 });
 
     const tripId = await postTrip();
-    const offers = async (): Promise<number> =>
-      (
-        await supabaseAdmin.from('lead_dispatches').select('driver_id').eq('trip_id', tripId)
-      ).data?.length ?? 0;
-    expect(await offers()).toBe(1);
-
-    // Next stage due -> exactly one more driver offered.
-    await supabaseAdmin
-      .from('trips')
-      .update({ next_lead_batch_at: new Date(Date.now() - 1000).toISOString() })
-      .eq('id', tripId);
-    await runSchedulerTick();
-    expect(await offers()).toBe(2);
-
-    // Quote from whichever driver was offered, then it stops widening.
-    const { data: offerRows } = await supabaseAdmin
+    const { data: offers } = await supabaseAdmin
       .from('lead_dispatches')
       .select('driver_id')
-      .eq('trip_id', tripId)
-      .limit(1);
-    const { data: drv } = await supabaseAdmin
-      .from('drivers')
-      .select('phone')
-      .eq('id', (offerRows ?? [])[0].driver_id as string)
-      .single();
-    await driverStep((drv as { phone: string }).phone, { text: '70' });
+      .eq('trip_id', tripId);
 
-    await supabaseAdmin
-      .from('trips')
-      .update({ next_lead_batch_at: new Date(Date.now() - 1000).toISOString() })
-      .eq('id', tripId);
-    await runSchedulerTick();
-
+    // No staging: all three are offered at once, and nothing is scheduled.
+    expect(offers?.length ?? 0).toBe(3);
     expect((await getTrip(tripId))?.next_lead_batch_at).toBeFalsy();
-    expect(await offers()).toBe(2);
   }, 60000);
 
   it('does not template a dormant driver beyond the daily cap', async () => {
@@ -262,55 +228,6 @@ describe('scheduler', () => {
       .select('driver_id')
       .eq('trip_id', trip2);
     expect(d2?.length ?? 0).toBe(0);
-  }, 60000);
-
-  it('prefers a warm driver inside the band over a nearer cold one', async () => {
-    await seedRider();
-    // Cold driver right at the pickup; warm driver ~0.9 km away, inside the band.
-    await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5, lastReplyAt: null });
-    await seedDriver(DRIVER_B_PHONE, { lat: PICKUP.lat + 0.008, lng: PICKUP.lng, radiusKm: 5 });
-    await setStaging({ size: 1 });
-    await setWarmBand(1);
-
-    const tripId = await postTrip();
-    const { data: warm } = await supabaseAdmin
-      .from('drivers')
-      .select('id')
-      .eq('phone', DRIVER_B_PHONE)
-      .single();
-    const { data: offers } = await supabaseAdmin
-      .from('lead_dispatches')
-      .select('driver_id')
-      .eq('trip_id', tripId);
-
-    expect((offers ?? []).map((r) => (r as { driver_id: string }).driver_id)).toEqual([
-      (warm as { id: string }).id,
-    ]);
-  }, 60000);
-
-  it('does not push a warm driver outside the band ahead of nearer cold ones', async () => {
-    await seedRider();
-    await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5, lastReplyAt: null });
-    await seedDriver(DRIVER_C_PHONE, { lat: PICKUP.lat + 0.004, lng: PICKUP.lng, radiusKm: 5, lastReplyAt: null });
-    // Warm, but ~2.2 km away - outside the 1 km band.
-    await seedDriver(DRIVER_B_PHONE, { lat: PICKUP.lat + 0.02, lng: PICKUP.lng, radiusKm: 5 });
-    await setStaging({ size: 1 });
-    await setWarmBand(1);
-
-    const tripId = await postTrip();
-    const { data: warm } = await supabaseAdmin
-      .from('drivers')
-      .select('id')
-      .eq('phone', DRIVER_B_PHONE)
-      .single();
-    const { data: offers } = await supabaseAdmin
-      .from('lead_dispatches')
-      .select('driver_id')
-      .eq('trip_id', tripId);
-    const offered = (offers ?? []).map((r) => (r as { driver_id: string }).driver_id);
-
-    expect(offered.length).toBe(1);
-    expect(offered).not.toContain((warm as { id: string }).id);
   }, 60000);
 
   it('expires a trip the rider never picked, after the pick deadline', async () => {
