@@ -1,7 +1,8 @@
 # AGENTS.md — V3 Auto Board
 
-> **Read this first.** It is the single source of truth for conventions and hard
-> rules. Product design lives in `docs/`.
+> **Read this first.** The single source of truth for conventions and hard
+> rules at the top level. Each subtree with its own `AGENTS.md` (listed below)
+> carries the detail for that area; product design lives in `docs/`.
 
 ## What this is
 
@@ -24,38 +25,19 @@ The flow docs are not documentation of last resort; they are the contract. A
 change to the bot's behaviour is **not complete** until the docs match. This is
 the single most common way this codebase has gone wrong.
 
-### If you change a state, a transition, or an action
+Where the change lands:
 
-1. Edit **`docs/flows/transitions.json`** — the source of truth for diagrams
-2. Run **`node scripts/gen-diagrams.mjs`** — regenerates both Mermaid diagrams
-3. Update the **states table** in the affected `docs/flows/*.md`
-4. Update the **message priority tables** — a new command changes priority order
-5. Add or update the **edge case** describing it
-6. Update the **button ID table** if you added a button
+- **A state, transition or action** → follow the checklist in
+  `server/src/state/flows/AGENTS.md`
+- **The schema, product rules or lifecycle** → `docs/overview.md` (data model,
+  hard rules, lifecycle diagram, analytics)
+- **Anything a user sees** → `docs/admin.md` (dashboard), `docs/local-setup.md`
+  (WhatsApp setup) or `docs/testing.md` (harness)
 
-### If you change the schema, product rules, or lifecycle
-
-Update `docs/overview.md` (data model, hard rules, lifecycle diagram, analytics).
-
-### If you change anything a user sees
-
-Update `docs/admin.md` (dashboard), `docs/local-setup.md` (WhatsApp setup), or
-`docs/testing.md` (harness) as appropriate.
-
-### The build checks this for you
-
-`npm test` includes a **docs drift guard** (`server/tests/docs.test.ts`). It fails
-when:
-
-- a state is in `transitions.json` but not the states table (or vice versa)
-- flow code references a state that is not in `transitions.json`
-- a button the code can send is missing from the flow docs
-- an admin route is missing from `docs/admin.md`
-- an analytics event is missing from `docs/overview.md`
-- any doc refers to the previous project
-
-Run it alone with **`npm run check:docs`**. Do not weaken a check to make it pass -
-fix the doc, or the code.
+`npm test` includes a **docs drift guard** (`server/tests/docs.test.ts`); run it
+alone with `npm run check:docs`. A pre-commit hook runs that check on every
+commit, and CI runs both typechecks and `npm test` on every push. Do not weaken
+a check to make it pass - fix the doc, or the code.
 
 ### Always
 
@@ -64,64 +46,69 @@ fix the doc, or the code.
 - **Run `npm test`** before claiming done. Quote the output. "Should work" is
   not a success claim.
 
-Docs in this repo:
+---
 
-| File | Contents |
-|---|---|
-| `docs/overview.md` | Product, hard rules, routing, schema, lifecycle, analytics, implementation order |
-| `docs/flows/rider.md` | Rider state machine, priority tables, edge cases |
-| `docs/flows/driver.md` | Driver state machine, priority tables, edge cases |
-| `docs/flows/transitions.json` | Source of truth for both diagrams |
-| `docs/admin.md` | Admin dashboard pages, API, settings |
-| `docs/testing.md` | Simulator CLI and vitest suites |
-| `docs/local-setup.md` | ngrok tunnel, Meta webhook config, debugging |
-| `docs/deploy.md` | Fly.io / Docker deployment, secrets, backups, Meta callback |
-| `TODO.md` | Scheduled-trip gaps that must be fixed before `scheduling_enabled` goes on |
+## Work test-first
+
+The state machines are the product and fail silently, so a behaviour change
+starts with a failing test:
+
+1. Write it first - a flow test for anything touching a state, message or trip,
+   a unit test for a helper.
+2. Run it and confirm it fails for the expected reason, not a typo.
+3. Implement, re-run until green, and keep the test as the next change's guard.
+
+Exempt: copy/i18n text, docs, and dashboard layout. The admin UI has no test
+suite by design - put its logic on the server and test the API there.
 
 ---
 
-## Repository layout
+## Memory - read the trackers, write the trackers
 
-```
-/
-├── AGENTS.md                  <- you are here
-├── TODO.md                    scheduled-trip gaps before enabling scheduling
-├── .env                       (gitignored)  .env.example is the template
-├── Dockerfile                 multi-stage app image (admin + server)
-├── fly.toml                   Fly.io config - never scale to zero
-├── docker-compose.yml         VPS fallback (app + Caddy)
-├── deploy/
-│   ├── Caddyfile
-│   ├── backup.sh              nightly pg_dump
-│   └── heartbeat.sh           Supabase keep-alive
-├── docs/
-│   ├── overview.md
-│   ├── flows/{rider,driver}.md
-│   ├── flows/transitions.json
-│   ├── admin.md  testing.md  local-setup.md  deploy.md
-├── scripts/
-│   ├── tunnel.sh              ngrok + Meta callback URL
-│   ├── build-and-start.sh     build admin + server, serve one origin
-│   ├── deploy.sh              preflight + fly deploy + verify
-│   └── gen-diagrams.mjs       renders diagrams from transitions.json
-├── server/
-│   ├── src/
-│   │   ├── config.ts          env access - add new vars here
-│   │   ├── index.ts           express app, mounts routes, starts scheduler
-│   │   ├── scheduler.ts       60s: scheduled leads, quote-window expiry
-│   │   ├── routes/            webhook.ts (inbound), admin.ts (dashboard API)
-│   │   ├── state/
-│   │   │   ├── store.ts       session get/upsert/reset
-│   │   │   ├── queries.ts     typed DB access
-│   │   │   ├── onboarding.ts  pre-role: language then rider/driver
-│   │   │   └── flows/         rider.ts, driver.ts
-│   │   ├── lib/               matching, send, events, money, geo, phone,
-│   │   │                      delete-user, notify-driver, help
-│   │   └── whatsapp/          spec, api (adapter), i18n, templates
-│   ├── supabase/schema.sql    the one schema file, drop-and-recreate
-│   └── tests/                 harness.ts (no vitest), engine.ts (vitest wiring)
-└── admin/                     React dashboard (vite)
-```
+These files are how context survives between sessions. There is no other
+memory: read them before you start, update them before you finish.
+
+- **At the start**: `docs/status.md` (current state), `docs/decisions.md`
+  (choices already made - do not relitigate them), `TODO.md` (known gaps), and
+  any file in `docs/plans/` for work already in flight.
+- **Append to `docs/decisions.md`** whenever you choose between viable options,
+  deliberately leave something out, defer it, or reverse an earlier choice - in
+  the same change. Never rewrite an old entry; supersede it.
+- **Multi-step work in progress** gets a file in `docs/plans/`, listed in its
+  index. When it ends: record the decisions, move leftovers to `TODO.md`, and
+  delete the plan.
+- **`docs/status.md` is current state, not history**: update a row when a gap
+  opens or closes.
+- **`docs/reviews/`** holds one-off analyses. Action their items into decisions
+  or `TODO.md`; do not treat them as current guidance.
+
+The format is machine-checked by `server/tests/docs.test.ts`; the content is on
+you.
+
+---
+
+## Where to look
+
+| Path | Read when |
+|---|---|
+| `server/AGENTS.md` | Backend layout, config, schema, RLS, deploy |
+| `server/src/state/AGENTS.md` | Sessions, DB access, flow entry points |
+| `server/src/state/flows/AGENTS.md` | Changing a state, transition or action |
+| `server/src/whatsapp/AGENTS.md` | Messages, templates, i18n, label caps |
+| `server/tests/AGENTS.md` | Running tests, the destructive DB guard, the drift guard |
+| `admin/src/AGENTS.md` | Dashboard pages and the API client |
+| `docs/overview.md` | Product, routing, data model, lifecycle, analytics |
+| `docs/flows/rider.md`, `docs/flows/driver.md` | State machine, priority tables, edge cases |
+| `docs/flows/transitions.json` | Source of truth for both diagrams |
+| `docs/admin.md` | Dashboard pages, API, settings |
+| `docs/testing.md` | Simulator CLI and every suite |
+| `docs/local-setup.md` | ngrok tunnel, Meta webhook config, debugging |
+| `docs/deploy.md` | Fly.io / Docker deployment, secrets, backups, Meta callback |
+| `docs/status.md` | Current state: known gaps and open decisions |
+| `docs/decisions.md` | Why a choice was made - read before changing a rule |
+| `docs/plans/` | In-flight multi-step work (index and template) |
+| `docs/reviews/` | One-off analyses, archived |
+| `TODO.md` | Scheduled-trip gaps that must be fixed before `scheduling_enabled` goes on |
 
 ---
 
@@ -164,37 +151,14 @@ npm run sim -- --fresh   # wipe first (needs TEST_SUPABASE_* - see Testing rules
 npm run check:whatsapp   # validate the access token
 npm run tunnel           # ngrok + print Meta callback URL
 
+git config core.hooksPath .githooks   # enable the pre-commit docs check (npm install does it)
+
 cd ../admin && npm run dev    # dashboard on :5173, proxies /api to :3000
                               # (dev alternative to build:all — not both at once)
 
 node scripts/gen-diagrams.mjs  # regenerate flow diagrams
 npm run check:docs             # docs-vs-code drift guard (also runs in npm test)
 ```
-
-## Testing rules
-
-1. **Sequential, never parallel** — `fileParallelism: false`. Suites share one DB. `npm test` runs only the fast, DB-free suites (top-level `*.test.ts`); `npm run test:all` runs the DB flows too. New flow tests go in `tests/flows/`.
-2. **Never point the suites at live data.** `truncateAll()` wipes tables in
-   `beforeEach`/`afterAll`. Tests use `TEST_SUPABASE_URL` +
-   `TEST_SUPABASE_SERVICE_ROLE_KEY`, which must be the **local Supabase stack**
-   (`http://127.0.0.1:54321`, started with `cd server && supabase start`) or
-   another throwaway project. The live project URL is refused by
-   `destructiveGuardError`. Load `server/supabase/schema.sql` and
-   `scripts/enable-rls.sql` into the local database before the first run, and set
-   `ALLOW_DESTRUCTIVE_TESTS=true`. See `docs/testing.md`. The suites **refuse to
-   wipe** when they are unset — `ALLOW_DESTRUCTIVE_TESTS=true` alone is not
-   enough. Running `npm test` against the live project deletes real
-   riders/drivers mid-conversation, which is what this guard prevents.
-   **Every table with an FK to a wiped table must itself be wiped first** —
-   `driver_daily` references `drivers`, so if it is left out the `drivers`
-   delete is rejected and every suite fails with `driver_daily_driver_id_fkey`.
-   Add new tables to `truncateAll()`.
-3. **Assert on state, DB and messages** — messages can look right while the
-   state is wrong. Use `stateOf(phone)`.
-4. `sendMessage` is never called for real: `setupMockSendMessage()` installs a
-   capture transport via `setTransport()`. Do not monkey-patch module exports —
-   ESM makes them non-writable.
-5. 30s timeout for full-lifecycle tests; they hit the real database.
 
 ## Conventions
 
@@ -212,50 +176,5 @@ npm run check:docs             # docs-vs-code drift guard (also runs in npm test
   truth — drop-and-recreate, applied to the live project directly. There are no
   separate migration scripts. If you change the schema, update `schema.sql` and
   apply the delta to the live database; the file and the live schema must match
-  column for column.
+  column for column. RLS rules: `server/AGENTS.md`.
 - **Never commit secrets.** `.env` is gitignored.
-
-## Session resets are a known hazard
-
-`resetSession()` clears `data` to `{}`; `upsertSession()` merges. Use a full
-reset when a trip closes — but **pass `data: { pending_trip_id }` explicitly if
-later states need it**. Losing that key has silently broken cancel and status
-twice. Also note merging `{}` over existing keys does nothing.
-
-## Row Level Security
-
-All application tables have RLS enabled with **no policies**. The backend uses
-the service role key, which has `BYPASSRLS`, so it is unaffected — anon and
-authenticated keys get zero rows.
-
-Two consequences to remember:
-
-- **A leaked service role key is still catastrophic** — it bypasses RLS. Never
-  expose it; keep `.env` out of the repo and out of the client bundle.
-- **Any new code using the anon/publishable key will silently return zero rows.**
-  That is intentional, but it looks like "the query is broken". All data access
-  must go through the backend with the service role key.
-
-**A new table needs RLS enabled explicitly.** `scripts/enable-rls.sql` is the
-source of truth and lists every table; add the new table there and run it, or
-its rows are world-readable to anyone holding the publishable key. Applied to
-the live project on 2026-09-30 — all 16 application tables, `help_requests`
-included. `spatial_ref_sys` and `storage.objects` are deliberately excluded.
-
-## Known gaps / next
-
-| Item | Status |
-|---|---|
-| **RLS** | Enabled on **all 16 application tables** (no policies). Applied live 2026-09-30. Add new tables to `scripts/enable-rls.sql` | Done |
-| Webhook signature | `X-Hub-Signature-256` verified on every POST; forged requests get 401. Needs `WHATSAPP_APP_SECRET` | Done |
-| Per-staffer admin logins | Still one `ADMIN_PHONE` + password, one 12h JWT. No audit trail of *which* staffer acted | Open — before real data |
-| **`office_alert` template** | Office alerts are free-form, so they are dropped outside the 24h window. Register the template before relying on alerts | Open — add before real data |
-| Admin credentials are still the `.env.example` placeholders | Change before any deployment | Open |
-| Kannada copy needs review by a native speaker | Open — includes the newer `office_cancelled`, `office_expired`, `office_completed`, `office_closed_driver`, `flow_error` and `quote_list_body_more` strings |
-| Utility **template** messages | Built — `lead_template` and `kyc_approved_template` are configured in Admin → Settings. Both must be registered and approved in Meta | Done (needs Meta registration) |
-| **Trial / subscription enforcement** | Deliberately **not enforced**: approved drivers get leads whatever `subscription_until` says. `trial_days`/`trial_min_rides` are stored but never read; approval and seeding write a fixed 30-day reminder expiry | By decision — tracking only |
-| **Scheduled trips** | Four known gaps (OTP expiry, scheduler ignoring the switch, past-pickup dispatch, 24h session cleanup) block turning `scheduling_enabled` on. Tracked in `TODO.md` | Open — before enabling scheduling |
-| **Office reopen vs a new booking** | Reopening a trip can still reset a rider who is part-way through a new booking (the DB prevents a clash with another live trip, so the window is narrow) | Open — low impact |
-| Tap-to-call button (`tel:` / `voice_call`) | Deferred; number reveal used instead |
-| `home_lat/home_lng` on riders | Written nowhere now; kept for a possible "book from home" |
-| Analytics nightly rollups | Built; `POST /admin/analytics/rollup` to backfill |

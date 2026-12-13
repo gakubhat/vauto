@@ -1,0 +1,47 @@
+name: CI
+
+# The pre-commit hook can be bypassed (git commit --no-verify) and does not run
+# on a machine without it enabled. This is the real backstop: typecheck both
+# packages and run the fast suites on every push and pull request.
+on: [push, pull_request]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      # config.ts throws on a missing required var at import time. These values
+      # are inert: the fast suites never call Meta or the database.
+      JWT_SECRET: ci
+      ADMIN_PHONE: '+919999000000'
+      ADMIN_PASSWORD: ci
+      SUPABASE_URL: http://127.0.0.1:54321
+      SUPABASE_SERVICE_ROLE_KEY: ci
+      WHATSAPP_WEBHOOK_VERIFY_TOKEN: ci
+      WHATSAPP_ACCESS_TOKEN: ci
+      WHATSAPP_APP_SECRET: ci
+      WHATSAPP_PHONE_NUMBER_ID: ci
+      WHATSAPP_BUSINESS_PHONE: '+919999000000'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+
+      - run: npm ci
+        working-directory: server
+      - run: npm ci
+        working-directory: admin
+
+      - name: Typecheck server
+        run: npm run build
+        working-directory: server
+      - name: Typecheck admin
+        run: npx tsc --noEmit
+        working-directory: admin
+
+      # Includes the docs drift guard and the AGENTS.md index checks.
+      - name: Fast test suites
+        run: npm test
+        working-directory: server

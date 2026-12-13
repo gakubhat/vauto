@@ -19,7 +19,8 @@
     "check:whatsapp": "tsx src/dev/check-token.ts",
     "check:kyc": "tsx src/dev/check-kyc.ts",
     "db-reset": "echo 'use MCP apply_migration or Supabase SQL editor with supabase/schema.sql'",
-    "check:docs": "vitest run tests/docs.test.ts"
+    "check:docs": "vitest run tests/docs.test.ts",
+    "prepare": "cd .. && git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.47.12",

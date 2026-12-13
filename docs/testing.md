@@ -130,6 +130,11 @@ Paths are relative to `server/tests/`. **Flow suites need the dedicated test dat
 
 The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_TESTS=1` (set by `test:flow`, `test:flows`, `test:flows:watch` and `test:all`). That keeps a routine `npm test` instant. On the local stack the full flow suite takes about a minute; a remote test project is much slower. `RUN_DB_TESTS` is separate from the destructive-test guard — a full run still needs `TEST_SUPABASE_*` (see Rules).
 
+### Hooks and CI
+
+- The pre-commit hook (`.githooks/pre-commit`) runs `npm run check:docs` on every commit. `npm install` in `server/` enables it via the `prepare` script; otherwise run `git config core.hooksPath .githooks` once.
+- CI (`.github/workflows/ci.yml`) typechecks both packages and runs `npm test` on every push and pull request. It is the backstop for `git commit --no-verify` and for machines without the hook.
+
 ### Pure — no database
 
 | File | Covers |

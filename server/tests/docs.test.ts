@@ -149,4 +149,73 @@ describe('docs stay in sync with the code', () => {
     });
     expect(offenders).toEqual([]);
   });
+
+  // AGENTS.md files are progressive disclosure: the root indexes the first
+  // level, each directory doc indexes its own children. A doc nobody links is
+  // dead weight, and a link to a deleted doc sends an agent nowhere.
+  const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'public', 'backups', 'supabase']);
+  const boundaries: string[] = [];
+  (function walk(rel: string): void {
+    for (const e of fs.readdirSync(path.join(ROOT, rel), { withFileTypes: true })) {
+      if (!e.isDirectory() || SKIP_DIRS.has(e.name)) continue;
+      const child = rel ? `${rel}/${e.name}` : e.name;
+      if (fs.existsSync(path.join(ROOT, child, 'AGENTS.md'))) boundaries.push(child);
+      walk(child);
+    }
+  })('');
+
+  function parentAgentsDoc(dir: string): string {
+    const parts = dir.split('/');
+    for (let i = parts.length - 1; i > 0; i--) {
+      const candidate = parts.slice(0, i).join('/');
+      if (fs.existsSync(path.join(ROOT, candidate, 'AGENTS.md'))) return `${candidate}/AGENTS.md`;
+    }
+    return 'AGENTS.md';
+  }
+
+  it('every AGENTS.md is linked from its nearest parent AGENTS.md', () => {
+    const unlinked = boundaries.filter(
+      (dir) => !read(parentAgentsDoc(dir)).includes(`${dir}/AGENTS.md`),
+    );
+    expect(unlinked).toEqual([]);
+  });
+
+  it('every AGENTS.md path mentioned in a doc exists', () => {
+    const docs = ['AGENTS.md', ...boundaries.map((dir) => `${dir}/AGENTS.md`)];
+    const mentioned = new Set<string>();
+    for (const doc of docs) {
+      for (const m of read(doc).matchAll(/((?:[A-Za-z0-9_.-]+\/)+AGENTS\.md)/g)) mentioned.add(m[1]);
+    }
+    expect([...mentioned].filter((p) => !fs.existsSync(path.join(ROOT, p)))).toEqual([]);
+  });
+
+  it('every decision entry is well formed and numbered in order', () => {
+    const doc = read('docs/decisions.md');
+    // The template is indented, so only real entries match at column 0.
+    const ids = [...doc.matchAll(/^## (D-\d{3}) - .+$/gm)].map((m) => m[1]);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(ids).toEqual(ids.map((_, i) => `D-${String(i + 1).padStart(3, '0')}`));
+
+    const malformed = doc
+      .split(/^## D-\d{3} - /m)
+      .slice(1)
+      .map((block, i) => ({ id: ids[i], block }))
+      .filter(
+        ({ block }) =>
+          !/- Status: (accepted|proposed|superseded|rejected)/.test(block) ||
+          !/- Date: \S/.test(block) ||
+          !/\*\*Context\*\*/.test(block) ||
+          !/\*\*Decision\*\*/.test(block) ||
+          !/\*\*Consequences\*\*/.test(block),
+      )
+      .map(({ id }) => id);
+    expect(malformed).toEqual([]);
+  });
+
+  it('every plan file is listed in docs/plans/README.md', () => {
+    const dir = path.join(ROOT, 'docs/plans');
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md');
+    const index = read('docs/plans/README.md');
+    expect(files.filter((f) => !index.includes(f))).toEqual([]);
+  });
 });
