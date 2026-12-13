@@ -24,6 +24,7 @@ import { langOf } from '../whatsapp/i18n';
 import { getSettings } from '../state/queries';
 import { normalisePhone } from '../lib/help';
 import { firstTime } from '../lib/dedupe';
+import { flowErrorReply } from '../lib/flow-error';
 
 /**
  * Download a WhatsApp media message and store it in a private bucket.
@@ -330,13 +331,15 @@ async function handleInboundMessage(message: Record<string, unknown>): Promise<v
   }
 
   if (role === 'driver') {
-    await handleDriverMessage(phone, { text, location }).catch((e) =>
-      console.error('[DRIVER FLOW ERROR]', e),
-    );
+    await handleDriverMessage(phone, { text, location }).catch(async (e) => {
+      console.error('[DRIVER FLOW ERROR]', e);
+      await flowErrorReply(phone, 'driver');
+    });
   } else if (role === 'rider') {
-    await handleRiderMessage(phone, { text, location }).catch((e) =>
-      console.error('[RIDER FLOW ERROR]', e),
-    );
+    await handleRiderMessage(phone, { text, location }).catch(async (e) => {
+      console.error('[RIDER FLOW ERROR]', e);
+      await flowErrorReply(phone, 'rider');
+    });
   }
 }
 

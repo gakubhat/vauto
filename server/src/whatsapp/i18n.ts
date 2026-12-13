@@ -225,6 +225,10 @@ const T: Record<string, Entry> = {
   trip_status_in_progress: { en: 'in progress', kn: 'ನಡೆಯುತ್ತಿದೆ' },
   trip_status_disputed: { en: 'disputed', kn: 'ವಿವಾದಿತ' },
   no_active_trip: { en: 'You have no active trip.', kn: 'ಯಾವುದೇ ಪ್ರಯಾಣ ಚಾಲ್ತಿಯಲ್ಲಿ ಇಲ್ಲ.' },
+  flow_error: {
+    en: 'Sorry, something went wrong. Send any message to see the menu again.',
+    kn: 'ಕ್ಷಮಿಸಿ, ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮೆನು ಮತ್ತೆ ನೋಡಲು ಯಾವುದೇ ಸಂದೇಶ ಕಳುಹಿಸಿ.',
+  },
   help_reply: {
     en: 'Need help? Call us: {phone}. We are happy to help.',
     kn: 'ಸಹಾಯ ಬೇಕೇ? ನಮಗೆ ಕರೆ ಮಾಡಿ: {phone}. ನಾವು ಸಹಾಯ ಮಾಡುತ್ತೇವೆ.',
