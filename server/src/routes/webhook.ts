@@ -320,7 +320,8 @@ async function handleInboundMessage(message: Record<string, unknown>): Promise<v
       // sent nothing. Without this they retry forever and never get approved.
       console.error('[KYC UPLOAD FAILED]', phone, error);
       const session = await getSession(phone);
-      const lang = langOf(session?.data?.language as string | undefined);
+      const driver = await getDriverByPhone(phone);
+      const lang = langOf(driver?.preferred_language);
       await send(phone, 'driver', tpl.kycUploadFailed(lang), {
         sessionState: session?.state ?? null,
       });

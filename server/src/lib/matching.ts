@@ -1,4 +1,5 @@
 import { v4 as uuid } from 'uuid';
+import { config } from '../config';
 import { supabaseAdmin } from '../supabase/client';
 import { recordEvent } from '../lib/events';
 import { send } from '../lib/send';
@@ -484,7 +485,7 @@ export async function acceptQuote(quoteId: string): Promise<AssignResult> {
   await supabaseAdmin.from('trip_otps').upsert({
     trip_id: trip.id,
     code,
-    expires_at: new Date(Date.now() + 3600_000).toISOString(),
+    expires_at: new Date(Date.now() + config.otpTtlSeconds * 1000).toISOString(),
   });
   await updateTrip(trip.id, { code_4digit: code });
 
