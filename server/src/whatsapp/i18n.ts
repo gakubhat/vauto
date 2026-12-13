@@ -126,6 +126,10 @@ const T: Record<string, Entry> = {
     en: '{count} autos quoted. Open the list and pick one.',
     kn: '{count} ಆಟೋದವರು ಬೆಲೆ ತಿಳಿಸಿದ್ದಾರೆ. ಪಟ್ಟಿಯಿಂದ ಒಂದನ್ನು ಆರಿಸಿ.',
   },
+  quote_list_body_more: {
+    en: '{count} autos quoted. Showing the cheapest {shown}. Open the list and pick one.',
+    kn: '{count} ಆಟೋದವರು ಬೆಲೆ ತಿಳಿಸಿದ್ದಾರೆ. ಅತ್ಯಂತ ಕಡಿಮೆ ಬೆಲೆಯ {shown} ತೋರಿಸಲಾಗಿದೆ. ಪಟ್ಟಿಯಿಂದ ಒಂದನ್ನು ಆರಿಸಿ.',
+  },
   quote_list_body_one: {
     en: '1 auto quoted. Open the list and pick one.',
     kn: '1 ಆಟೋ ಬೆಲೆ ಹೇಳಿದೆ. ಪಟ್ಟಿ ತೆರೆದು ಒಂದನ್ನು ಆರಿಸಿ.',

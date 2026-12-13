@@ -271,13 +271,16 @@ export function quoteList(
   windowClosed: boolean,
 ): OutMessage {
   const shown = quotes.slice(0, 9);
+  const key = windowClosed
+    ? 'quote_list_closed'
+    : quotes.length === 1
+      ? 'quote_list_body_one'
+      : shown.length < quotes.length
+        ? 'quote_list_body_more'
+        : 'quote_list_body';
   return {
     kind: 'list',
-    body: t(
-      windowClosed ? 'quote_list_closed' : quotes.length === 1 ? 'quote_list_body_one' : 'quote_list_body',
-      lang,
-      { count: quotes.length },
-    ),
+    body: t(key, lang, { count: quotes.length, shown: shown.length }),
     button: t('pick_auto', lang),
     sections: [
       {

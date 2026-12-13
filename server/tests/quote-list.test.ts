@@ -1,0 +1,34 @@
+import { describe, it, expect } from 'vitest';
+import { quoteList, type QuoteListItem } from '../src/whatsapp/templates';
+import type { OutMessage } from '../src/whatsapp/spec';
+
+function quotes(n: number): QuoteListItem[] {
+  return Array.from({ length: n }, (_, i) => ({
+    id: `q${i}`,
+    name: `Driver ${i}`,
+    vehicle: 'KA-05-0000',
+    amountPaise: 5000 + i * 100,
+    rating: 4,
+  }));
+}
+
+function listOf(msg: OutMessage): { body: string; rows: Array<{ id: string }> } {
+  if (msg.kind !== 'list') throw new Error('expected a list');
+  return { body: msg.body, rows: msg.sections.flatMap((s) => s.rows) };
+}
+
+describe('the quote list says how many it shows', () => {
+  it('counts only the quotes that are actually in the list when there are more than fit', () => {
+    const { body, rows } = listOf(quoteList('english', 'trip-1', quotes(12), false));
+
+    const quoteRows = rows.filter((r) => r.id.startsWith('accept_quote_'));
+    expect(quoteRows).toHaveLength(9);
+    expect(body).toMatch(/^12 autos quoted\. Showing the cheapest 9/);
+  });
+
+  it('still reports the true count when everything fits', () => {
+    const { body, rows } = listOf(quoteList('english', 'trip-1', quotes(3), false));
+    expect(rows.filter((r) => r.id.startsWith('accept_quote_'))).toHaveLength(3);
+    expect(body).toMatch(/^3 autos/);
+  });
+});
