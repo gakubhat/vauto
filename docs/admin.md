@@ -207,13 +207,13 @@ override* returns the phone to automatic resolution.
 | GET | `/town-interest` | Towns riders asked for that we do not serve, with counts |
 | GET | `/analytics/funnel` | Stage-by-stage conversion |
 | GET | `/analytics/drivers` | Response-rate leaderboard (each row carries base location, radius and town for the supply map) |
-| GET | `/analytics/areas` | Demand by pickup area, unclaimed hotspots |
+| GET | `/analytics/areas` | Demand cells for the map (`{ cells, hotspot_count, pin_count, landmarks }`). Each cell carries its trips and their raw points; `landmarks` is per-hotspot starts vs unclaimed |
 | GET | `/analytics/rollups` | Nightly aggregates (`?days=7`) |
 | POST | `/analytics/rollup` | Backfill/re-run a day's rollup (`{ day }`, defaults to today) |
 
-**Maps** use Leaflet with OpenStreetMap tiles - no API key, nothing to sign up for. They are a convenience over the exact number fields, not the source of truth: a town's centre and radius are still just two numbers, and the map writes the same values the fields show. Besides the editable town map and the landmarks page, maps appear read-only on **Driver Detail** (a driver's base and covered radius), **Trip Detail** (pickup, drop and dispute pins) and **Analytics** (drivers with their coverage circles against trip pickups, red where a trip got no quote).
+**Maps** use Leaflet with OpenStreetMap tiles - no API key, nothing to sign up for. They are a convenience over the exact number fields, not the source of truth: a town's centre and radius are still just two numbers, and the map writes the same values the fields show. Besides the editable town map and the landmarks page, maps appear read-only on **Driver Detail** (a driver's base and covered radius), **Trip Detail** (pickup, drop and dispute pins) and **Analytics**: drivers with their coverage circles against trip pickups, demand cells as shaded boxes (darker red = a larger share got no quote), hotspot labels with their trip counts, and the selected town's boundary.
 
-**Town scope.** Drivers, Riders, Trips and Analytics share one filter, kept in the URL as `?area=<town id>` (or `?area=unassigned`), so it survives reload and can be pasted to another staffer. "All towns" clears it. The lists with no town column (Sessions, Help) do not have the filter yet.
+**Town scope.** Drivers, Riders, Trips and Analytics share one filter, kept in the URL as `?area=<town id>` (or `?area=unassigned`), so it survives reload and can be pasted to another staffer. The sidebar links carry the current `?area=` too, so the scope follows you from page to page instead of having to be re-picked. "All towns" clears it. The lists with no town column (Sessions, Help) do not have the filter yet.
 
 ## Settings (editable, no deploy)
 

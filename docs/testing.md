@@ -218,6 +218,19 @@ docker exec -i supabase_db_server psql -U postgres -d postgres -v ON_ERROR_STOP=
 
 Then in `.env`: `TEST_SUPABASE_URL=http://127.0.0.1:54321`, `TEST_SUPABASE_SERVICE_ROLE_KEY=<secret key>`, `ALLOW_DESTRUCTIVE_TESTS=true`. Keep `SUPABASE_URL` on live. Run `supabase stop` when finished.
 
+### Seed data for the dashboard
+
+`npm run seed` (`server/src/dev/seed.ts`) wipes the database and fills it with
+a demo town: 2 towns (Hosapete, Kottur), 6 landmarks, 6 drivers, 6 riders,
+12 trips covering every status, plus sessions, help requests, disputes and town
+interest. Some trips start from a landmark and some from a shared pin, so the
+Analytics hotspot view has both kinds. Point the dashboard at the same
+database to browse it.
+
+It uses the **same destructive guard as the tests** (`assertDestructiveAllowed`),
+so it refuses to run unless `TEST_SUPABASE_URL` points at a throwaway database
+and `ALLOW_DESTRUCTIVE_TESTS=true` is set. Never run it against live.
+
 ### Example
 
 ```ts
