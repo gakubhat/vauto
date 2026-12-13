@@ -283,6 +283,29 @@ export async function updateTrip(tripId: string, patch: Record<string, unknown>)
   return true;
 }
 
+/**
+ * Write only if the trip is still in one of `statuses`. Returns false when the
+ * trip moved on (or the write failed), so a caller working from a stale copy
+ * cannot undo a rider's or the office's change.
+ */
+export async function updateTripWhile(
+  tripId: string,
+  patch: Record<string, unknown>,
+  statuses: string[],
+): Promise<boolean> {
+  const { data, error } = await supabaseAdmin
+    .from('trips')
+    .update(patch)
+    .eq('id', tripId)
+    .in('status', statuses)
+    .select('id');
+  if (error) {
+    console.error('[TRIP UPDATE ERROR]', tripId, error.message);
+    return false;
+  }
+  return (data ?? []).length > 0;
+}
+
 export async function getRiderById(id: string): Promise<Rider | null> {
   const { data } = await supabaseAdmin.from('riders').select('*').eq('id', id).maybeSingle();
   return (data as Rider | null) ?? null;

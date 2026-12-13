@@ -10,6 +10,7 @@ import {
   getSettings,
   getTrip,
   updateTrip,
+  updateTripWhile,
   type Trip,
 } from '../state/queries';
 import { getSession, resetSession, upsertSession } from '../state/store';
@@ -433,6 +434,11 @@ export async function acceptQuote(quoteId: string): Promise<AssignResult> {
   const trip = await getTrip(quote.trip_id as string);
   if (!trip) return { ok: false, reason: 'taken' };
   if (trip.status !== 'open') return { ok: false, reason: 'expired' };
+  // The rider was told to pick by the deadline. A tap after it loses to the
+  // expiry the scheduler is about to apply, so refuse it rather than race.
+  if (trip.pick_deadline_at && new Date(trip.pick_deadline_at).getTime() <= Date.now()) {
+    return { ok: false, reason: 'expired' };
+  }
 
   const { data: updated, error } = await supabaseAdmin
     .from('trips')
@@ -574,11 +580,16 @@ export async function closeQuoteWindow(trip: Trip): Promise<void> {
     if (session?.data?.choice_prompted) return;
     // The pick deadline starts now, when the rider is actually shown the list -
     // not from window close, so an outage cannot prompt and expire in one tick.
-    await updateTrip(trip.id, {
-      pick_deadline_at: new Date(
-        Date.now() + settings.pick_deadline_minutes * 60_000,
-      ).toISOString(),
-    });
+    // Guarded: the scheduler may be working from a copy taken before the rider
+    // accepted a driver.
+    const stamped = await updateTripWhile(
+      trip.id,
+      {
+        pick_deadline_at: new Date(Date.now() + settings.pick_deadline_minutes * 60_000).toISOString(),
+      },
+      ['open'],
+    );
+    if (!stamped) return;
     await sendRiderQuoteList(trip, { windowClosed: true });
     await upsertSession(rider.phone, {
       state: 'collecting_quotes',
@@ -596,7 +607,7 @@ export async function closeQuoteWindow(trip: Trip): Promise<void> {
     return;
   }
 
-  await updateTrip(trip.id, { status: 'expired' });
+  if (!(await updateTripWhile(trip.id, { status: 'expired' }, ['open']))) return;
   const rider = await getRiderById(trip.rider_id);
   if (rider) {
     const lang = langOf(rider.preferred_language);
@@ -716,8 +727,7 @@ export async function reopenTrip(trip: Trip): Promise<boolean> {
 export async function noCoverExpire(trip: Trip): Promise<void> {
   // Guarded by status: the scheduler can retry, and a trip already expired
   // must not send a second "no autos cover this area" to the rider.
-  if (trip.status !== 'open') return;
-  await updateTrip(trip.id, { status: 'expired' });
+  if (!(await updateTripWhile(trip.id, { status: 'expired' }, ['open']))) return;
   const rider = await getRiderById(trip.rider_id);
   if (rider) {
     const lang = langOf(rider.preferred_language);
@@ -741,8 +751,7 @@ export async function noCoverExpire(trip: Trip): Promise<void> {
  * at the pickup time, when they are already leaving for the bus or train.
  */
 export async function atRiskExpire(trip: Trip): Promise<void> {
-  if (trip.status !== 'open') return;
-  await updateTrip(trip.id, { status: 'expired' });
+  if (!(await updateTripWhile(trip.id, { status: 'expired' }, ['open']))) return;
 
   const rider = await getRiderById(trip.rider_id);
   if (rider) {
@@ -776,13 +785,14 @@ export async function atRiskExpire(trip: Trip): Promise<void> {
  * quotes, and tell them.
  */
 export async function pickDeadlineExpire(trip: Trip): Promise<void> {
-  if (trip.status !== 'open') return;
+  // The guard comes first: lapsing quotes on a trip the rider has since picked
+  // would strand the driver who was just assigned.
+  if (!(await updateTripWhile(trip.id, { status: 'expired' }, ['open']))) return;
   await supabaseAdmin
     .from('quotes')
     .update({ status: 'lapsed' })
     .eq('trip_id', trip.id)
     .eq('status', 'pending');
-  await updateTrip(trip.id, { status: 'expired' });
 
   const rider = await getRiderById(trip.rider_id);
   if (rider) {
