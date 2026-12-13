@@ -273,7 +273,7 @@
       {
         "from": "awaiting_completion_confirm",
         "to": "idle",
-        "action": "taps Yes after the 24h silence already disputed it - office owns it"
+        "action": "taps Yes or No after the trip was closed elsewhere (24h silence, office) - shows where it stands, never reverses it"
       },
       {
         "from": "awaiting_drop_proof",

@@ -17,6 +17,7 @@ import {
   getSettings,
   getTrip,
   updateTrip,
+  updateTripWhile,
   type Trip,
 } from '../queries';
 import { resetSession, upsertSession, type Session } from '../store';
@@ -440,22 +441,16 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
     const trip = await getTrip(tripId);
     // A typed destination leaves no coordinates - offer to fill them in.
     const dropMissing = trip ? trip.drop_lat == null || trip.drop_lng == null : false;
+    // Only an in-progress trip is the rider's to answer. Anything else was
+    // closed by the office or by the 24h silence, and a late Yes or No must not
+    // reverse that ruling.
+    if (trip && trip.status !== 'in_progress') return answerClosedTrip(phone, lang, tripId);
     if (text === 'confirm_yes') {
-      if (trip?.status === 'disputed') {
-        // The 24h silence turned this into a dispute the office is handling.
-        // A late Yes must not quietly reverse that.
-        const help = (await getSettings()).helpline ?? '-';
-        await resetSession(phone, { state: 'idle', role: 'rider' });
-        return sendR(phone, tpl.disputed(lang, help), 'idle');
-      }
       // The rider's confirmation closes the trip. The driver was already freed
       // when he sent DONE; the trip stayed `in_progress` so the rider could not
       // start a second booking or slip past the 24h dispute.
-      if (!(await updateTrip(tripId, { status: 'completed', completed_at: new Date().toISOString() }))) {
-        // Could not close it - re-ask rather than continue on a trip that is
-        // still in_progress.
-        const driver = trip?.driver_id ? await getDriverById(trip.driver_id) : null;
-        return sendR(phone, tpl.completionConfirm(lang, driver?.name ?? 'Driver'), 'awaiting_completion_confirm', tripId);
+      if (!(await updateTripWhile(tripId, { status: 'completed', completed_at: new Date().toISOString() }, ['in_progress']))) {
+        return answerClosedTrip(phone, lang, tripId);
       }
       recordEvent('completed', { actorRole: 'rider', actorId: rider.id, tripId });
       if (dropMissing) {
@@ -468,7 +463,9 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
       return afterCompletion(phone, tripId, lang);
     }
     if (text === 'confirm_no') {
-      await updateTrip(tripId, { status: 'disputed' });
+      if (!(await updateTripWhile(tripId, { status: 'disputed' }, ['in_progress']))) {
+        return answerClosedTrip(phone, lang, tripId);
+      }
       recordEvent('disputed', { actorRole: 'rider', actorId: rider.id, tripId });
       // A dispute is a person needing a human - put it in front of the office.
       await openHelpRequest({ phone, role: 'rider', source: 'dispute', tripId, name: rider.name });
@@ -728,6 +725,23 @@ function confirmDistance(d: Record<string, unknown>): number | null {
     return estimateRoadKm({ lat: a as number, lng: b as number }, { lat: c as number, lng: e as number });
   }
   return null;
+}
+
+/**
+ * A Yes/No on a trip that is no longer the rider's to answer. Tell them where
+ * it stands and drop the prompt, so the same buttons cannot be tapped again.
+ */
+async function answerClosedTrip(phone: string, lang: Lang, tripId: string): Promise<void> {
+  const trip = await getTrip(tripId);
+  await resetSession(phone, { state: 'idle', role: 'rider' });
+  if (trip?.status === 'disputed') {
+    return sendR(phone, tpl.disputed(lang, (await getSettings()).helpline ?? '-'), 'idle', tripId);
+  }
+  if (trip?.status === 'completed') return sendR(phone, tpl.riderPostComplete(lang), 'idle', tripId);
+  if (trip?.status === 'cancelled' || trip?.status === 'expired') {
+    return sendR(phone, tpl.officeClosed(lang, trip.status), 'idle', tripId);
+  }
+  return sendR(phone, tpl.riderMenu(lang), 'idle');
 }
 
 /** Drop prompt plus type-it/cancel options, since a location request carries no buttons. */
