@@ -135,7 +135,7 @@ Docs in this repo:
    (reciprocal), and only then.
 6. **No online payments.** Subscription recorded by office after offline cash/QR.
 7. **No driver online/offline toggle.** Drivers are always in the matching pool;
-   presence is inferred from delivery/read receipts, never asked for.
+   presence is inferred from the driver's own replies (`last_reply_at`), never asked for.
 8. **Pickup and a driver's base are attached, not typed.** Both come from
    `location_request_message`'s native Send Location button; matching runs on
    coordinates, so a typed name is rejected and re-prompted. The **destination**

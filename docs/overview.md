@@ -47,7 +47,7 @@ Consequences that drive the whole design:
 5. **One active trip per rider and per driver**, enforced by partial unique indexes in Postgres — not by application logic.
 6. **No chat relay.** Phone numbers are revealed to both parties only after assignment.
 7. **No online payments.** Subscription is recorded by office staff after offline cash/QR.
-8. **No driver-side online/offline toggle.** Drivers are always in the matching pool; if they are not active they simply do not reply. Presence is inferred passively from delivery/read receipts and reply history.
+8. **No driver-side online/offline toggle.** Drivers are always in the matching pool; if they are not active they simply do not reply. Presence is inferred passively from the driver's own replies (`last_reply_at`, which sets whether a lead can go out free-form). Delivery/read receipts are only recorded for template leads (see the `statuses` row below), so they are not a general presence signal.
 9. **Pickup and driver base are attached, not typed.** Both come from the native Send Location button because matching runs on coordinates; a typed name is rejected and re-prompted. The **destination** may be typed, and the missing pin is optionally collected after the ride.
 
 ## Routing

@@ -52,7 +52,7 @@ KYC images go to the restricted **`kyc`** storage bucket (never the public `phot
 | `awaiting_cancel_reason_text` | Type the reason | any text → `idle` (trip reopened) |
 | `awaiting_language` | Language picker | `lang_kannada` / `lang_english` → previous state |
 
-There is **no online/offline state.** Drivers are always in the matching pool. If they are not working they simply do not reply; presence is inferred from `statuses` webhook receipts and `last_reply_at`, never from a toggle.
+There is **no online/offline state.** Drivers are always in the matching pool. If they are not working they simply do not reply; presence is inferred from the driver's own replies (`last_reply_at`), never from a toggle. Delivery/read receipts are only recorded for template leads, so they do not show presence for drivers reached by free-form messages.
 
 ## Diagram
 
