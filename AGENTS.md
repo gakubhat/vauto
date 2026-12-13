@@ -70,13 +70,24 @@ memory: read them before you start, update them before you finish.
 
 - **At the start**: `docs/status.md` (current state), `docs/decisions.md`
   (choices already made - do not relitigate them), `TODO.md` (known gaps), and
-  any file in `docs/plans/` for work already in flight.
+  the plan for your topic in `docs/plans/<topic>/` if one is in flight. Load one
+  topic at a time; do not read the other topic folders.
 - **Append to `docs/decisions.md`** whenever you choose between viable options,
   deliberately leave something out, defer it, or reverse an earlier choice - in
   the same change. Never rewrite an old entry; supersede it.
-- **Multi-step work in progress** gets a file in `docs/plans/`, listed in its
-  index. When it ends: record the decisions, move leftovers to `TODO.md`, and
-  delete the plan.
+- **Plans are per topic.** Multi-step work gets one file in
+  `docs/plans/<topic>/<slug>.md` (for example `docs/plans/cities/`), linked to
+  the other plans it depends on and listed in `docs/plans/README.md`. Each plan
+  holds its goal, what is out of scope, steps as checkboxes, open questions and
+  a log. Use the template in `docs/plans/README.md`.
+- **TODO holds gaps that have no plan yet.** When a plan is created for a TODO
+  item, link the item to the plan. When the plan is implemented, delete the
+  matching TODO items in the same change.
+- **A plan ends when it is implemented.** Before deleting it, update every
+  relevant doc (flow docs, `docs/overview.md`, `docs/admin.md`,
+  `docs/testing.md`, `docs/status.md`), record the decisions in
+  `docs/decisions.md`, move anything left over to `TODO.md`, then delete the plan
+  file and its index row. Do not leave finished plans in the tree.
 - **`docs/status.md` is current state, not history**: update a row when a gap
   opens or closes.
 - **`docs/reviews/`** holds one-off analyses. Action their items into decisions
@@ -106,9 +117,9 @@ you.
 | `docs/deploy.md` | Fly.io / Docker deployment, secrets, backups, Meta callback |
 | `docs/status.md` | Current state: known gaps and open decisions |
 | `docs/decisions.md` | Why a choice was made - read before changing a rule |
-| `docs/plans/` | In-flight multi-step work (index and template) |
+| `docs/plans/` | In-flight multi-step work, one folder per topic (index, rules and template) |
 | `docs/reviews/` | One-off analyses, archived |
-| `TODO.md` | Scheduled-trip gaps that must be fixed before `scheduling_enabled` goes on |
+| `TODO.md` | Known gaps not yet in a plan: before-launch items and the scheduled-trip items that must be fixed before `scheduling_enabled` goes on |
 
 ---
 

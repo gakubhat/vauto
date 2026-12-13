@@ -1,30 +1,38 @@
 # Plans
 
-In-flight, multi-step work. One file per plan: `docs/plans/<slug>.md`.
+In-flight, multi-step work, grouped by topic. One folder per topic, one file per plan: `docs/plans/<topic>/<slug>.md`.
 
-This is not the decision log (`docs/decisions.md`) and not the backlog
-(`TODO.md`). A plan is for work that spans several changes and needs steps,
-context and open questions in one place.
+This is not the decision log (`docs/decisions.md`) and not the backlog (`TODO.md`). A plan is for work that spans several changes and needs steps, context and open questions in one place.
 
-- List every plan in the index below. `server/tests/docs.test.ts` fails if a
-  plan file is missing from it.
-- When a plan ends: record its decisions in `docs/decisions.md`, move leftovers
-  to `TODO.md`, then delete the file and its index row. History lives in the
-  decisions log and git - not in finished plans.
+## Working on one topic
+
+Load only one topic folder at a time. Start from its plan, follow its **Related** links only as far as needed, and leave the other topics alone. Each topic plan names the flow docs, decision entries and files it touches.
 
 ## Index
 
-| Plan | Status |
-|---|---|
-| (none) | |
+| Topic | Plan | Status | Depends on |
+|---|---|---|---|
+| launch | [launch-simplification](launch/launch-simplification.md) (umbrella) | active | - |
+| launch | [launch-readiness](launch/launch-readiness.md) | proposed | - |
+| rider | [rider-flow-cuts](rider/rider-flow-cuts.md) | proposed | config-and-matching (R6) |
+| driver | [driver-flow-cuts](driver/driver-flow-cuts.md) | proposed | - |
+| system | [config-and-matching](system/config-and-matching.md) | proposed | - |
+| cities | [cities-and-landmarks](cities/cities-and-landmarks.md) | proposed | - |
+
+## Rules
+
+- List every plan in the index above. `server/tests/docs.test.ts` fails if a plan file under `docs/plans/` is missing from it.
+- A new topic gets its own folder and its own plan. Link it from the umbrella plan's topic table.
+- A TODO item that has a plan links to it. When the plan is implemented, delete the matching TODO items in the same change.
+- A plan ends when it is implemented. Update every relevant doc (flow docs, `docs/overview.md`, `docs/admin.md`, `docs/testing.md`, `docs/status.md`), record the decisions in `docs/decisions.md`, move anything left over to `TODO.md`, then delete the plan file and its index row. History lives in the decisions log and git, not in finished plans.
 
 ## Template
 
     # <Plan title>
 
-    - Status: active | paused
+    - Status: active | paused | proposed
     - Created: YYYY-MM-DD
-    - Related: D-###, TODO item
+    - Related: [other plan](../topic/other.md), D-###, TODO item
 
     **Goal**: one sentence.
     **Not in scope**: what this plan deliberately leaves out.

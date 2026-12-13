@@ -1,10 +1,69 @@
-# TODO — scheduled trips
+# TODO
+
+Known gaps. Split by when they must be fixed.
+
+## Before public launch
+
+- [ ] **Cities and service areas.** Add a `service_areas` table (name, Kannada
+  name, centre and radius or bounds, active flag). Drivers get one `area_id`,
+  set by the office at in-person onboarding. Trips get their area from the
+  pickup. Riders must choose a city on signup and can change it later. Matching
+  filters by area first, then by radius. Needs a `schema.sql` delta, RLS in
+  `scripts/enable-rls.sql`, and a `docs/decisions.md` entry.
+
+- [ ] **Landmarks per city.** Add a `landmarks` table (English and Kannada name,
+  coordinates, `area_id`). Office manages them from the dashboard, ideally by
+  dropping a pin on a map. The rider's pickup list is the city's landmarks, with
+  a **More places** row for paging (WhatsApp list messages hold about 10 rows)
+  and **Share my location** as the alternative. A landmark's coordinates satisfy
+  rule 8, so matching is unchanged.
+
+- [ ] **Check shared pins against city bounds.** A pin outside the rider's city
+  gets "Your location is outside [city]. Choose again", not a pickup no driver
+  can reach.
+
+- [ ] **Rider city selection and "Not listed".** The city list ends with
+  **Not listed**. Tapping it records interest with no typing required, then
+  offers an optional typed town name. Interest goes in a `town_interest` table,
+  one row per rider per town, with RLS enabled. Typed text is never used for
+  routing. Show "towns asked for, with counts" on the dashboard. The reply must
+  not promise a launch date.
+
+- [ ] **Admin: cities and landmarks screens.** Create and edit cities (bounds,
+  active flag) and landmarks (names, coordinates). Backed by the admin API, with
+  the logic on the server so it can be tested there.
+
+- [ ] **Quote and pickup confirmation copy.** Show distance with its unit, never
+  raw coordinates ("Pickup pin shared" instead), and remove "Somewhere nearby".
+  Source: `docs/reviews/product-simplicity-review.md`.
+
+- [ ] **Cancel and ride-end rules.** Cancellation is final on confirm, with the
+  reason optional afterwards. A rider who doesn't answer "has your trip
+  finished?" becomes `unconfirmed` and stops blocking; only **Report a problem**
+  opens a dispute. Source: `docs/reviews/product-simplicity-review.md`, items 4
+  and 5.
+
+- [ ] **Pickup code valid through pickup.** The one-hour expiry should not end
+  an immediate booking while the driver is still on the way. Repeat the code on
+  arrival and on status requests. Source: the simplicity review.
+
+- [ ] **Help reaches a person.** Help alerts sent outside WhatsApp's 24-hour
+  window are dropped by Meta (`server/src/lib/help.ts`). Fix this and test Help
+  outside the window before launch. Never show "call: -" when the helpline is
+  unset.
+
+- [ ] **Office-assisted driver onboarding.** Launch with in-person setup and
+  one short welcome message that says what to expect, roughly how many leads to
+  expect, and how to quote.
+
+- [ ] **Native Kannada review.** Have native speakers review the real messages
+  with local riders and drivers, including truncation on real devices.
+
+## Future: scheduled trips
 
 Scheduling is off at launch (`scheduling_enabled = false`). These items must be
 fixed **before the setting is turned on**. Found in the flow audit, reproduced
 against the local stack where noted.
-
-## Must fix before enabling `scheduling_enabled`
 
 - [ ] **OTP expires before a scheduled ride starts.** `acceptQuote()` creates
   `trip_otps` with `expires_at = now + 1h` (`server/src/lib/matching.ts`), and
@@ -36,7 +95,7 @@ against the local stack where noted.
   sessions whose `current_trip_id` points to a live scheduled trip, or show the
   rider that trip's status on their next message.
 
-## Notes
+### Notes on scheduling
 
 - Scheduled leads never go out during the quiet window (22:00–07:00 IST). This is
   deliberate and already covered by `tests/`. Keep it in mind when testing the

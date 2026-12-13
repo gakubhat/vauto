@@ -212,9 +212,17 @@ describe('docs stay in sync with the code', () => {
     expect(malformed).toEqual([]);
   });
 
-  it('every plan file is listed in docs/plans/README.md', () => {
+  it('every plan file, in any topic folder, is listed in docs/plans/README.md', () => {
     const dir = path.join(ROOT, 'docs/plans');
-    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md');
+    const files: string[] = [];
+    (function walk(rel: string): void {
+      for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+        const child = path.join(rel, e.name);
+        if (e.isDirectory()) walk(child);
+        else if (e.name.endsWith('.md') && e.name !== 'README.md') files.push(e.name);
+      }
+    })('');
+    expect(files.length).toBeGreaterThan(0);
     const index = read('docs/plans/README.md');
     expect(files.filter((f) => !index.includes(f))).toEqual([]);
   });

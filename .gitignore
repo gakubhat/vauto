@@ -15,3 +15,4 @@ server/public/
 
 # Nightly pg_dump output from deploy/backup.sh.
 backups/
+.temp
