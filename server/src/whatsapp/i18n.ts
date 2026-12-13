@@ -391,10 +391,6 @@ const T: Record<string, Entry> = {
     en: 'The auto cancelled. Tap below to look again.',
     kn: 'ಆಟೋ ರದ್ದಾಯಿತು. ಮತ್ತೆ ಹುಡುಕಲು ಕೆಳಗೆ ಒತ್ತಿರಿ.',
   },
-  sub_lapsed: {
-    en: 'Your subscription has ended, so trips have paused. Pay {price} to start receiving them again - contact {contact}. Your autos and your prices stay exactly as you set them.',
-    kn: 'ನಿಮ್ಮ ಚಂದಾದಾರಿಕೆ ಮುಗಿದಿದೆ, ಹಾಗಾಗಿ ಪ್ರಯಾಣಗಳು ನಿಂತಿವೆ. ಮತ್ತೆ ಪಡೆಯಲು {price} ಪಾವತಿಸಿ - {contact} ಸಂಪರ್ಕಿಸಿ. ನಿಮ್ಮ ಆಟೋ ಮತ್ತು ನಿಮ್ಮ ಬೆಲೆಗಳು ಹಾಗೆಯೇ ಉಳಿಯುತ್ತವೆ.',
-  },
   update_base: { en: 'Update where you wait to this location?', kn: 'ನೀವು ಕಾಯುವ ಸ್ಥಳವನ್ನು ಇಲ್ಲಿಗೆ ಬದಲಿಸುವುದೇ?' },
   base_updated: { en: 'Location updated.', kn: 'ಲೊಕೇಶನ್ ಬದಲಾಗಿದೆ.' },
   driver_help: {

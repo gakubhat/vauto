@@ -156,7 +156,7 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | `flows/no-cover.test.ts` | No autos cover the pickup: told immediately; Try again / Change details; "We told N autos" when covered |
 | `flows/stale-quote.test.ts` | Quoting a trip that expired or was taken: correct wording, refuses a late amount |
 | `flows/lead-template.test.ts` | 24h window: template vs interactive, Kannada locale, body parameters, channel/wamid recorded |
-| `flows/gating.test.ts` | Dispatch gating (unapproved / lapsed / out-of-radius / already on a trip); idle priority; post-assignment cancel |
+| `flows/gating.test.ts` | Dispatch gating (unapproved / out-of-radius / already on a trip), subscription not gating; idle priority; post-assignment cancel |
 | `flows/number-reveal.test.ts` | Reciprocal number reveal on assignment; friendly status word; nothing revealed while collecting |
 | `flows/cancel-button.test.ts` | Cancel button on "finding an auto", and it cancels |
 | `flows/cancel-reasons.test.ts` | Rider and driver reasons (incl. typed "Other"); re-dispatch when a driver drops out |

@@ -154,20 +154,13 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
     return sendD(phone, tpl.pendingApproval(lang), 'idle');
   }
 
-  // ── Gate: approval and subscription ─────────────────────────────────
-  const lapsed = driver.subscription_until ? new Date(driver.subscription_until) < new Date() : false;
-  const gated = driver.approval_status !== 'approved' || lapsed;
+  // ── Gate: approval only ─────────────────────────────────────────────
+  // Subscription is recorded for the office's renewal tracking, but it does
+  // not gate leads at launch: every approved driver can quote and be assigned.
+  const gated = driver.approval_status !== 'approved';
 
   if (gated && !['awaiting_language', 'awaiting_base_confirm'].includes(state)) {
-    if (driver.approval_status !== 'approved') {
-      return sendD(phone, tpl.pendingApproval(lang), 'idle');
-    }
-    const settings = await getSettings();
-    return sendD(
-      phone,
-      tpl.subscriptionLapsed(lang, settings.subscription_price_paise, settings.renewal_contact ?? '-'),
-      'idle',
-    );
+    return sendD(phone, tpl.pendingApproval(lang), 'idle');
   }
 
   // ── Stale active-trip state ─────────────────────────────────────────

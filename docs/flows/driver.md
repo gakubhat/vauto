@@ -1,6 +1,6 @@
 # Driver Flow
 
-State machine for the driver side of the single WhatsApp number. Read `docs/overview.md` first for routing, data model, matching and subscription rules.
+State machine for the driver side of the single WhatsApp number. Read `docs/overview.md` first for routing, data model and matching rules. Subscription is tracking only and does not gate the bot.
 
 ## Two ways in
 
@@ -120,7 +120,6 @@ stateDiagram-v2
     awaiting_base_confirm --> idle : taps Yes - location updated, or No
     idle --> awaiting_language : types language
     idle --> idle : not approved - told to wait
-    idle --> idle : subscription lapsed - told how to renew
     idle --> idle : radius_ n - coverage changed, stays idle
     idle --> idle : anything else, incl. greetings - menu See trips, Help, Language
     awaiting_cancel_reason --> awaiting_cancel_reason_text : taps Other
@@ -244,8 +243,8 @@ and `trips.cancel_reason` holds the typed text.
 1. **Pending driver sends anything** — *"Your details are with us. We'll message you once verified."* No leads are dispatched to `pending` or `suspended` drivers.
 1. **Image arrives outside a KYC state** — ignored. Only `awaiting_kyc_*` states accept uploads; anything else gets no reply rather than a confusing one.
 1. **Non-image in a KYC state** — re-sends the same prompt with the Skip button. Never advances on text.
-1. **Text where the base location is expected** — **rejected**. Matching runs on coordinates, so a typed area name used to leave the driver silently out of every lead while paying a subscription. The bot re-prompts for a real location. A later location update (`awaiting_base_confirm`) is the way to move base during the day.
-2. **Subscription lapsed** — no leads. Any inbound message gets *"Your subscription ended on {date}. Pay ₹{amount} to keep receiving trips — contact {number}."* The driver is not silently dropped.
+1. **Text where the base location is expected** — **rejected**. Matching runs on coordinates, so a typed area name used to leave the driver silently out of every lead. The bot re-prompts for a real location. A later location update (`awaiting_base_confirm`) is the way to move base during the day.
+2. **Subscription date has passed** — nothing happens. The driver keeps receiving leads and quoting; the expiry is only a renewal reminder for the office (`docs/overview.md` → Subscription).
 3. **Location sent while idle** → `awaiting_base_confirm`: *"Update where you wait to this location?"* Yes/No. Autos move during the day, so this must be easy.
 4. **Driver already has an active trip** — excluded from all matching until the trip closes (`one_active_trip_per_driver`, which also ignores any trip he has already finished). The index releases the driver the moment he sends `DONE` (`done_at` set) and ignores **disputed** trips too: the ride is over and the dispute is between the rider and the office, so holding the driver out of the pool would punish him for a fare the office has not even ruled on. The rider, by contrast, is still blocked by the unconfirmed `in_progress` trip and by `disputed` until the office closes it.
 4b. **Driver sent DONE but the rider has not answered yet** — the driver is already released and rating the rider; waiting for the rider's Yes/No would keep a paying driver idle on a tap he cannot control. The trip stays `in_progress` so the rider cannot start a second booking and the 24h silence still turns it into `disputed`. The rider's Yes then closes it as `completed`; No moves it to `disputed`.

@@ -751,13 +751,6 @@ export function driverCancelled(lang: Lang): OutMessage {
   return { kind: 'text', body: t('driver_cancelled', lang) };
 }
 
-export function subscriptionLapsed(lang: Lang, pricePaise: Paise, contact: string): OutMessage {
-  return {
-    kind: 'text',
-    body: t('sub_lapsed', lang, { price: formatRupees(pricePaise), contact }),
-  };
-}
-
 export function updateBase(lang: Lang): OutMessage {
   return {
     kind: 'buttons',

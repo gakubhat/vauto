@@ -34,7 +34,9 @@ afterAll(async () => {
 });
 
 describe('dispatch gating', () => {
-  it('does not send leads to a driver whose subscription lapsed', async () => {
+  // Subscription is recorded for the office's renewal tracking, but it does not
+  // gate leads at launch - every approved driver is in the pool.
+  it('still sends leads to a driver whose subscription date has passed', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, {
       lat: PICKUP.lat,
@@ -44,7 +46,7 @@ describe('dispatch gating', () => {
     });
 
     await postTrip();
-    expect(findButtonId('quote_', DRIVER_A_PHONE)).toBeUndefined();
+    expect(findButtonId('quote_', DRIVER_A_PHONE)).toBeTruthy();
   }, 60000);
 
   it('does not send leads to a driver who is not approved', async () => {
@@ -69,7 +71,7 @@ describe('dispatch gating', () => {
     expect(findButtonId('quote_', DRIVER_A_PHONE)).toBeUndefined();
   }, 60000);
 
-  it('tells a lapsed driver how to renew instead of silently dropping them', async () => {
+  it('lets a driver whose subscription date has passed quote and win a trip', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, {
       lat: PICKUP.lat,
@@ -78,13 +80,14 @@ describe('dispatch gating', () => {
       subscriptionUntil: PAST,
     });
 
-    const before = messageLog.length;
+    await postTrip();
     await driverStep(DRIVER_A_PHONE, { text: '70' });
-    const sent = messageLog.slice(before).filter((m) => m.to === DRIVER_A_PHONE);
+    await riderStep({ text: findButtonId('accept_quote_', RIDER_PHONE) as string });
 
-    expect(sent.length).toBeGreaterThan(0);
-    // Kannada copy for a lapsed subscription mentions the renewal contact.
-    expect(sent.some((m) => m.msg.kind === 'text' && m.msg.body.includes('ಚಂದಾದಾರಿಕೆ'))).toBe(true);
+    expect((await stateOf(RIDER_PHONE))?.state).toBe('trip_assigned');
+
+    const { data: quotes } = await supabaseAdmin.from('quotes').select('status');
+    expect((quotes ?? [])[0]?.status).toBe('accepted');
   }, 60000);
 
   it('does not send leads to a driver already on an active trip', async () => {

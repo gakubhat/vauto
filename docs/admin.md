@@ -211,9 +211,9 @@ override* returns the phone to automatic resolution.
 | `auto_pick_cheapest` | false | Off: rider must pick when the window closes. On: assign cheapest |
 | `fare_check_enabled` | false | Quoted-vs-paid prompt after drop |
 | `scheduling_enabled` | false | Off at launch. On: the confirm card offers **Schedule** (future pickups). Keep off until supply can serve them |
-| `trial_days` | 30 | Stored, **not enforced**. Approving or seeding a driver writes a fixed 30-day `subscription_until` |
-| `trial_min_rides` | 10 | Stored, **not enforced**. The intended trial rule is calendar **and** completed rides; see the note below |
-| `subscription_price_paise` | — | Shown to drivers on lapse |
+| `trial_days` | 30 | Stored, **not read**. Approving or seeding a driver writes a fixed 30-day `subscription_until` as a reminder |
+| `trial_min_rides` | 10 | Stored, **not read**. The intended trial rule is calendar **and** completed rides; see the note below |
+| `subscription_price_paise` | — | Office reference only; no driver message uses it |
 | `renewal_contact` | — | Phone shown to drivers on lapse |
 | `helpline` | — | Number a person answers, given out on **help** and everywhere the bot says contact the office. Must not be the WhatsApp number — an API number cannot take calls |
 | `office_number` | — | WhatsApp number that receives an alert for every new help request and dispute. Replies from it are logged, not answered. May be the same as `helpline` |
@@ -233,13 +233,14 @@ override* returns the phone to automatic resolution.
 
 ### Two things worth knowing
 
-**Trial and subscription are not enforced yet.** Approving a self-signup driver,
-or seeding one from *Create driver*, writes `subscription_until = now + 30 days`
-regardless of `trial_days`/`trial_min_rides`. Those two settings are stored and
-editable but never read. Matching treats a **missing** `subscription_until` as
-active, so a driver created without an expiry stays in the pool indefinitely.
-Until the rule is implemented: set an expiry on every driver, and read the two
-trial settings as intent rather than behaviour. See `AGENTS.md` → Known gaps.
+**Subscription is tracking only, never a gate.** Every approved driver receives
+leads and can quote, whatever `subscription_until` says. Approving a self-signup
+driver, or seeding one from *Create driver*, writes
+`subscription_until = now + 30 days` as a renewal reminder.
+`trial_days`/`trial_min_rides` are stored and editable but never read, and a
+missing expiry is harmless. Use the Subscription column and the
+*Offline payment* action to track who is due; do not expect the bot to pause
+anyone. See `AGENTS.md` → Known gaps.
 
 **KYC images are served as signed URLs** (1 hour), because the `kyc` bucket is
 private — a public URL always returns `400`. The upload stores the object
@@ -255,7 +256,7 @@ Skip"* instead of a silent re-prompt. The reason is logged as
 approved, and never see a lead.
 
 **Approve/Reject is hidden once a driver is approved** — re-approving silently
-resets the 30-day subscription window, so only *Suspend* is offered. Deletion appears only when
+resets the 30-day subscription reminder, so only *Suspend* is offered. Deletion appears only when
 `ALLOW_ADMIN_DELETE=true`, and the server rejects the request regardless of the UI.
 
 **Deleting a driver removes what he owns, not the riders' history.** Trips he

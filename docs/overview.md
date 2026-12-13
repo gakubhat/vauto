@@ -186,7 +186,6 @@ Note the driver index excludes `open`: a driver may hold quotes on many open tri
 ```sql
 SELECT ... FROM drivers
 WHERE approval_status = 'approved'
-  AND (subscription_until IS NULL OR subscription_until > NOW())
   AND ST_DWithin(base_point::geography, pickup_point::geography, radius_km * 1000)
 ORDER BY distance ASC LIMIT max_drivers_per_lead;
 ```
@@ -323,9 +322,21 @@ just did by sending "help".
 
 ## Subscription
 
-The intended rule is a trial of `trial_days` (default 30) **and** at least `trial_min_rides` completed rides — never charge a driver on a calendar alone if rider demand was thin. **This is not enforced today.** Approving a self-signup driver, or seeding one from the admin, writes a fixed 30-day `subscription_until`; the two trial settings are stored and editable but never read. Matching also treats a missing `subscription_until` as active, so a driver created without an expiry stays in the pool indefinitely. Until the rule is implemented, set an expiry on every driver and treat the trial settings as intent, not behaviour (`AGENTS.md` → Known gaps).
+**Not enforced.** A subscription is a business arrangement between the office and
+the driver, not a runtime gate. Every approved driver is in the matching pool and
+can quote and be assigned regardless of `subscription_until`; an expired date
+never hides leads and never blocks the bot.
 
-When lapsed (`subscription_until` in the past): **no leads**. The bot tells the driver plainly and gives the renewal contact. Office records payment offline into `subscriptions` and extends `subscription_until`.
+`subscription_until`, `subscriptions` and the Offline Payment action exist so the
+office can see who is due and record cash/QR renewals. Approving a self-signup
+driver, or seeding one from the admin, writes a fixed 30-day
+`subscription_until` as a reminder. `trial_days` and `trial_min_rides` are stored
+and editable but never read (`AGENTS.md` → Known gaps). Missing an expiry is
+normal and has no effect on matching.
+
+If enforcement is ever wanted, it must be added deliberately: filter the matching
+query, gate the driver flow, and restore the renewal message. None of that is in
+the code today.
 
 ## Location
 

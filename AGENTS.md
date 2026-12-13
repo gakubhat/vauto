@@ -253,7 +253,7 @@ included. `spatial_ref_sys` and `storage.objects` are deliberately excluded.
 | Admin credentials are still the `.env.example` placeholders | Change before any deployment | Open |
 | Kannada copy needs review by a native speaker | Open — includes the newer `office_cancelled`, `office_expired`, `office_completed`, `office_closed_driver`, `flow_error` and `quote_list_body_more` strings |
 | Utility **template** messages | Built — `lead_template` and `kyc_approved_template` are configured in Admin → Settings. Both must be registered and approved in Meta | Done (needs Meta registration) |
-| **Trial / subscription enforcement** | `trial_days` and `trial_min_rides` are stored but never read. Approval and seeding write a fixed 30-day `subscription_until`; matching treats a missing expiry as active | Open — decide the rule before real data |
+| **Trial / subscription enforcement** | Deliberately **not enforced**: approved drivers get leads whatever `subscription_until` says. `trial_days`/`trial_min_rides` are stored but never read; approval and seeding write a fixed 30-day reminder expiry | By decision — tracking only |
 | **Scheduled trips** | Four known gaps (OTP expiry, scheduler ignoring the switch, past-pickup dispatch, 24h session cleanup) block turning `scheduling_enabled` on. Tracked in `TODO.md` | Open — before enabling scheduling |
 | **Office reopen vs a new booking** | Reopening a trip can still reset a rider who is part-way through a new booking (the DB prevents a clash with another live trip, so the window is narrow) | Open — low impact |
 | Tap-to-call button (`tel:` / `voice_call`) | Deferred; number reveal used instead |

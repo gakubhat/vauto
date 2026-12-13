@@ -364,7 +364,6 @@ AS $$
   WHERE d.approval_status = 'approved'
     AND d.base_lat IS NOT NULL
     AND d.base_lng IS NOT NULL
-    AND (d.subscription_until IS NULL OR d.subscription_until > NOW())
     AND ST_DWithin(
       ST_SetSRID(ST_MakePoint(d.base_lng, d.base_lat), 4326)::geography,
       ST_SetSRID(ST_MakePoint(p_lng, p_lat), 4326)::geography,

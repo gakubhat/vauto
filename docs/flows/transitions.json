@@ -591,11 +591,6 @@
       {
         "from": "idle",
         "to": "idle",
-        "action": "subscription lapsed - told how to renew"
-      },
-      {
-        "from": "idle",
-        "to": "idle",
         "action": "radius_{n} - coverage changed, stays idle"
       },
       {
