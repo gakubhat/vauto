@@ -28,7 +28,7 @@ sendMessage() is mocked and every payload is captured in messageLog[].
 
 | Export | Purpose |
 |---|---|
-| `messageLog` | Every outbound payload, in order, with `to`, `payload`, `idx` |
+| `messageLog` | Every outbound message, in order, with `to`, `msg` (the `OutMessage` spec) and `idx` |
 | `setupMockSendMessage()` | Installs the `sendMessage` mock |
 | `riderStep(input)` | Feed an input to the rider handler |
 | `driverStep(phone, input)` | Feed an input to a specific driver |
@@ -46,7 +46,6 @@ sendMessage() is mocked and every payload is captured in messageLog[].
 | `findButtonIdSince(prefix, phone, idx)` | Like `findButtonId`, but only after a message index |
 | `bodyOf(msg)` | Text body of a captured message |
 | `TEST_ADDRESS` | The fixed address the stubbed geocoder returns |
-| `seedRider(...)` | Insert a rider |
 
 ### Input shapes
 
@@ -138,7 +137,10 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | `whatsapp.test.ts` | Message labels: every button key exists, no label exceeds the WhatsApp caps, list row totals, readable address labels, money formatting, the product name |
 | `schedule.test.ts` | IST scheduling maths: 12-hour labels, rolling slots across days, quiet-window dispatch times, unserviceable slots hidden |
 | `webhook-signature.test.ts` | `X-Hub-Signature-256` accepted when valid; rejected when missing, tampered, wrong-secret, truncated or empty |
-| `docs.test.ts` | Docs drift guard: states, buttons, admin routes and analytics events all match the code |
+| `dedupe.test.ts` | Inbound message ids are accepted once, forgotten after the redelivery window, and never dropped when the id is missing |
+| `quote-list.test.ts` | The quote list reports the true count and says *showing the cheapest 9* when it cannot show them all |
+| `destructive-guard.test.ts` | The test database guard refuses a missing or live URL and needs the explicit opt-in |
+| `docs.test.ts` | Docs drift guard: states, buttons, admin routes, analytics events and the test-file list all match the code |
 
 ### Flows — real database
 
@@ -168,6 +170,19 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | `flows/office-notifications.test.ts` | Driver told on verify/approve/reject; rider told what to do next after a completed ride |
 | `flows/delete-user.test.ts` | Deleting a rider/driver removes attached data; driver's trips anonymised |
 | `flows/admin-capabilities.test.ts` | Office role override both ways, settings validation, dispute resolution |
+| `flows/kyc-admin.test.ts` | KYC image validation, office upload of a skipped document, asking the driver to re-send |
+| `flows/office-close.test.ts` | Office close messages both parties, resets both sessions, is idempotent; deleting a driver releases a live trip |
+| `flows/status-guards.test.ts` | Scheduler expiry is conditional on `open`; a pick after the deadline is refused |
+| `flows/book-race.test.ts` | A second booking while one is live answers with the live trip instead of silence |
+| `flows/cancel-decline.test.ts` | Declining a cancel returns an assigned rider to the driver card, an open trip to the quote list |
+| `flows/late-confirm.test.ts` | A late Yes/No cannot reverse a trip the office already closed |
+| `flows/requote.test.ts` | A driver can price a reopened trip again; a live quote still blocks a second one |
+| `flows/reset-stale-fields.test.ts` | Reopening clears the previous ride's deadline and evidence; the old deadline cannot expire the reopened trip |
+| `flows/retry-guard.test.ts` | Try again only reopens the rider's own expired trip, never a completed or someone else's trip |
+| `flows/otp-lockout.test.ts` | Ten wrong codes lock the driver until the office resets the session |
+| `flows/drop-proof-silence.test.ts` | Skipping or ignoring the drop-location ask on a disputed trip still replies with the dispute message |
+| `flows/ratings.test.ts` | A trip's rating counts once per side, and a changed rating replaces the earlier one |
+| `flows/flow-error.test.ts` | A flow that throws sends the localized fallback instead of silence |
 
 ### Rules
 

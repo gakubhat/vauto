@@ -76,6 +76,7 @@ Docs in this repo:
 | `docs/testing.md` | Simulator CLI and vitest suites |
 | `docs/local-setup.md` | ngrok tunnel, Meta webhook config, debugging |
 | `docs/deploy.md` | Fly.io / Docker deployment, secrets, backups, Meta callback |
+| `TODO.md` | Scheduled-trip gaps that must be fixed before `scheduling_enabled` goes on |
 
 ---
 
@@ -84,6 +85,7 @@ Docs in this repo:
 ```
 /
 ├── AGENTS.md                  <- you are here
+├── TODO.md                    scheduled-trip gaps before enabling scheduling
 ├── .env                       (gitignored)  .env.example is the template
 ├── Dockerfile                 multi-stage app image (admin + server)
 ├── fly.toml                   Fly.io config - never scale to zero
@@ -249,8 +251,11 @@ included. `spatial_ref_sys` and `storage.objects` are deliberately excluded.
 | Per-staffer admin logins | Still one `ADMIN_PHONE` + password, one 12h JWT. No audit trail of *which* staffer acted | Open — before real data |
 | **`office_alert` template** | Office alerts are free-form, so they are dropped outside the 24h window. Register the template before relying on alerts | Open — add before real data |
 | Admin credentials are still the `.env.example` placeholders | Change before any deployment | Open |
-| Kannada copy needs review by a native speaker | Open |
+| Kannada copy needs review by a native speaker | Open — includes the newer `office_cancelled`, `office_expired`, `office_completed`, `office_closed_driver`, `flow_error` and `quote_list_body_more` strings |
 | Utility **template** messages | Built — `lead_template` and `kyc_approved_template` are configured in Admin → Settings. Both must be registered and approved in Meta | Done (needs Meta registration) |
+| **Trial / subscription enforcement** | `trial_days` and `trial_min_rides` are stored but never read. Approval and seeding write a fixed 30-day `subscription_until`; matching treats a missing expiry as active | Open — decide the rule before real data |
+| **Scheduled trips** | Four known gaps (OTP expiry, scheduler ignoring the switch, past-pickup dispatch, 24h session cleanup) block turning `scheduling_enabled` on. Tracked in `TODO.md` | Open — before enabling scheduling |
+| **Office reopen vs a new booking** | Reopening a trip can still reset a rider who is part-way through a new booking (the DB prevents a clash with another live trip, so the window is narrow) | Open — low impact |
 | Tap-to-call button (`tel:` / `voice_call`) | Deferred; number reveal used instead |
 | `home_lat/home_lng` on riders | Written nowhere now; kept for a possible "book from home" |
 | Analytics nightly rollups | Built; `POST /admin/analytics/rollup` to backfill |

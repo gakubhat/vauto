@@ -118,8 +118,9 @@ Meta for Developers → your app → **WhatsApp → Configuration → Webhook �
 1. Paste the Callback URL and Verify token, click **Verify and save**
 2. Subscribe to webhook fields:
    - **`messages`** — required. Inbound rider and driver messages
-   - **`statuses`** — optional but recommended. Delivery and read receipts, which
-     is how presence is inferred without asking drivers anything
+   - **`statuses`** — optional but recommended. Delivery and read receipts for
+     template leads, used for delivery analytics. Presence for matching comes
+     from the driver's own replies (`last_reply_at`), not from receipts
 3. **Copy the App secret** (Meta for Developers → your app → Settings → Basic →
    App secret) into `WHATSAPP_APP_SECRET` in `.env`, then restart the server.
 
@@ -212,9 +213,10 @@ Most development needs no Meta connection:
 
 ```bash
 cd server
-npm test                                            # vitest suites against real DB
+npm test                                            # fast, DB-free suites
 npm run sim -- --phone +919999000001 --as rider      # interactive REPL
 npm run sim -- --script scripts/rider-demo.txt       # scripted replay
+npm run test:flows                                  # DB-backed flows (needs the local stack)
 ```
 
 See `docs/testing.md`.

@@ -9,7 +9,7 @@ A number that exists in neither `riders` nor `drivers` gets role-selection butto
 | Step | State | Prompt | Stored |
 |---|---|---|---|
 | 1 | `awaiting_name` | "What's your name?" | `riders.name` |
-| 2 | 3 | `idle` | Menu: Book an auto / My trip / Language | — |
+| 2 | `idle` | Menu: Book an auto / Help / Language | — |
 
 Step 2 is skippable. Home location later enables a one-tap booking (*"auto to home"* / *"auto from home"*).
 
@@ -100,7 +100,7 @@ stateDiagram-v2
     collecting_quotes --> awaiting_retry_choice : window closes with no quotes, or the pick deadline passes
     collecting_quotes --> collecting_quotes : taps a driver another rider just won - explanation + refreshed list
     collecting_quotes --> collecting_quotes : anything else - re-sends the quote list
-    awaiting_retry_choice --> collecting_quotes : taps Try again - same pickup and drop
+    awaiting_retry_choice --> collecting_quotes : taps Try again - own expired trip only, same pickup and drop
     awaiting_retry_choice --> awaiting_pickup_location : taps Change details
     awaiting_retry_choice --> idle : anything else, or a Try again for a trip that is not this rider's expired one - drops the prompt and shows the menu
     trip_assigned --> ride_in_progress : driver enters the 4-digit code
@@ -146,19 +146,15 @@ Checked top to bottom; first match wins.
 | # | Condition | Action |
 |---|---|---|
 | 1 | Rider has an active trip (`open`/`assigned`/`arrived`/`in_progress`/`disputed`) | **Show trip status.** Never start a new booking. A `disputed` trip shows the dispute message (with the helpline) instead |
-| 2 | `accept_quote_{id}` | Accept that quote |
-| 3 | `rate_{n}` and a rating is pending | Record rating |
-| 4 | `retry_{tripId}` / `change_trip_{tripId}` | Retry or change an expired trip |
-| 5 | `confirm_yes` / `confirm_no` and completion pending | Confirm or dispute |
-| 6 | `fare_yes` / `fare_more` / `fare_less` and fare check pending | Record |
-| 7 | Location attachment | Use as pickup, start booking |
-| 8 | "auto" / "book" / "ಆಟೋ" / "ಬುಕ್" | Start booking → `awaiting_pickup_location` |
-| 9 | "my trip" / "status" / "ಸ್ಥಿತಿ" | Show active trip, else "no active trip" |
-| 10 | "cancel" | → `awaiting_cancel_confirm` |
-| 11 | "home" | Save/change home location |
-| 12 | "language" / "ಭಾಷೆ" / "kannada" / "english" | Language picker or direct switch |
+| 2 | `accept_quote_{id}` | Accept that quote. A quote that died while the list was on screen is refused with an explanation |
+| 3 | Location attachment | Use as pickup, start booking → `awaiting_drop_location` |
+| 4 | "auto" / "book" / "ಆಟೋ" / "ಬುಕ್" / `book_auto` | Start booking → `awaiting_pickup_location` |
+| 5 | "my trip" / "status" / "ಸ್ಥಿತಿ" | "No active trip" (a live trip is already caught by #1) |
+| 6 | "language" / "ಭಾಷೆ" / "kannada" / "english" | Language picker or direct switch |
 | — | "help" / "helpline" / "ಸಹಾಯ" | **Checked before every state branch.** Queues a help request and replies with the helpline. Works mid-trip, after a dispute, and while booking |
-| 13 | Anything else, incl. "hi" | **Menu with buttons**: Book an auto / Help / Language. No keyword to learn |
+| 7 | Anything else, incl. "hi" | **Menu with buttons**: Book an auto / Help / Language. No keyword to learn |
+
+Rating, Try again / Change details, completion Yes/No, the fare check and Cancel are handled only in the state that asked for them, not here. A stale button from one of those prompts is ignored by the idle branches above; it cannot act on a trip the rider is no longer in that state for.
 
 ## Message priority in `collecting_quotes`
 
@@ -172,18 +168,13 @@ Checked top to bottom; first match wins.
 
 | Key | Set in | Cleared |
 |---|---|---|
-| `rider_id` | after signup | never (re-resolved from phone) |
-| `name` | `awaiting_name` | after signup |
-| `pickup_lat` / `pickup_lng` / `pickup_text` | `awaiting_pickup_location` | trip created or cancelled |
-| `drop_lat` / `drop_lng` / `drop_text` | `awaiting_drop_location` | trip created or cancelled |
-| `pending_trip_id` | trip created | trip closed |
-| `choice_prompted` | quote window closed with quotes still pending | trip closed |
+| `preferred_language` | onboarding | cleared by the signup reset; the `riders` row is authoritative afterwards |
+| `pickup_lat` / `pickup_lng` / `pickup_text` | `awaiting_pickup_location` | a full session reset, not when the trip is created — Try again reuses them |
+| `drop_lat` / `drop_lng` / `drop_text` | `awaiting_drop_location` | a full session reset, not when the trip is created — Try again reuses them |
+| `pending_trip_id` | trip created, assignment, or a reopened trip | trip closed (a full reset) |
+| `choice_prompted` | quote window closed with quotes still pending | trip closed or reopened |
 | `proof_next` | completion answered with no drop location | location shared or skipped |
-| `pending_rate_trip_id` | completion confirmed | rating submitted |
-| `pending_fare_trip_id` | fare check sent | recorded or skipped |
-| `schedule_ymd` / `schedule_slot_start` | `awaiting_schedule_slot` | trip created |
-| `schedule_hour` / `pickup_at` | `awaiting_schedule_time` | trip created |
-| `prev_state` | entering `awaiting_language` | language chosen |
+| `schedule_ymd` / `schedule_slot_start` / `schedule_hour` | scheduling steps | overwritten on the next schedule; harmless after the trip exists (only read while scheduling) |
 
 ## Button IDs
 
@@ -223,7 +214,7 @@ and `trips.cancel_reason` holds the typed text.
 3. **Free text where the pickup is expected** — **rejected**. Matching runs on coordinates, so a typed pickup would leave the rider invisible to every nearby driver (and used to produce a false *"No autos cover this area"*). The bot re-prompts for a real location. Same rule for a driver's base location.
 3b. **Free text for the destination** — accepted and stored as `drop_text`; the driver reads it and quotes from local knowledge. Typed drop is a first-class path (e.g. "bus stand", "railway station"). The trip carries no `drop_lat/lng` or `distance_km`, so after completion the rider is offered the chance to share the drop point (edge case 12).
 4. **Quote arrives after the rider already accepted** — the quote is marked `lapsed` and never shown.
-5. **Window closes with quotes but no tap** — the rider is asked to pick from the list, with no time limit. New quotes stop. (`auto_pick_cheapest` is off by default; if the office turns it on, the cheapest quote is assigned instead.)
+5. **Window closes with quotes but no tap** — the rider is asked to pick from the list and gets `pick_deadline_minutes` (default 30) from the moment the list is shown (see edge case 21). New quotes stop. (`auto_pick_cheapest` is off by default; if the office turns it on, the cheapest quote is assigned instead.)
 6. **Window closes with zero quotes** — trip → `expired`, rider gets *"No autos responded"* with **Try again** (same pickup/drop, no re-asking for location) and **Change details** (optional).
 6a. **Try again is only for this rider's own expired trip** — a Try again button for a completed trip, or for someone else's, does not reopen anything. The rider is shown the menu instead.
 6b. **No driver's coverage reaches the pickup at dispatch** — nobody is notified at all, so the trip is expired **immediately** and the rider gets *"No autos cover this area right now"* with the same **Try again** / **Change details** buttons. Never leave a rider waiting out a window that cannot produce a single quote. Distinct from "no autos responded": here nobody was ever told.

@@ -203,7 +203,7 @@
       {
         "from": "awaiting_retry_choice",
         "to": "collecting_quotes",
-        "action": "taps Try again - same pickup and drop"
+        "action": "taps Try again - own expired trip only, same pickup and drop"
       },
       {
         "from": "awaiting_retry_choice",
@@ -436,7 +436,7 @@
       {
         "from": "awaiting_base_location",
         "to": "awaiting_radius",
-        "action": "sends location or types area"
+        "action": "sends a location - a typed area is rejected"
       },
       {
         "from": "awaiting_radius",
@@ -509,10 +509,14 @@
         "action": "trip taken or expired"
       },
       {
-        "from": "idle",
+        "from": "trip_assigned",
         "to": "en_route",
-        "action": "taps I am on the way - rider told",
-        "from_": "idle"
+        "action": "taps I am on the way - rider told"
+      },
+      {
+        "from": "trip_assigned",
+        "to": "awaiting_ride_otp",
+        "action": "taps I have arrived - skipping the on-the-way step"
       },
       {
         "from": "awaiting_ride_otp",
@@ -592,6 +596,11 @@
       {
         "from": "idle",
         "to": "idle",
+        "action": "radius_{n} - coverage changed, stays idle"
+      },
+      {
+        "from": "idle",
+        "to": "idle",
         "action": "anything else, incl. greetings - menu: See trips, Help, Language"
       },
       {
@@ -650,9 +659,9 @@
         "action": "anything else - re-prompt"
       },
       {
-        "from": "idle",
-        "to": "en_route",
-        "action": "taps I am on the way"
+        "from": "trip_assigned",
+        "to": "trip_assigned",
+        "action": "anything else - shows the trip card"
       }
     ]
   }

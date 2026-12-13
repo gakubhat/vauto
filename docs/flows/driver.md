@@ -89,7 +89,7 @@ stateDiagram-v2
     awaiting_role --> awaiting_role : anything else - re-prompt
     awaiting_driver_name --> awaiting_vehicle_number : types a name
     awaiting_vehicle_number --> awaiting_base_location : types the auto number
-    awaiting_base_location --> awaiting_radius : sends location or types area
+    awaiting_base_location --> awaiting_radius : sends a location - a typed area is rejected
     awaiting_radius --> awaiting_kyc_aadhaar_front : taps a radius
     awaiting_radius --> awaiting_radius : anything else - re-prompt
     awaiting_kyc_aadhaar_front --> awaiting_kyc_aadhaar_back : sends photo or taps Skip
@@ -104,7 +104,8 @@ stateDiagram-v2
     awaiting_quote_amount --> idle : types a valid amount - quote sent
     awaiting_quote_amount --> awaiting_quote_amount : invalid amount - re-prompt
     awaiting_quote_amount --> idle : trip taken or expired
-    idle --> en_route : taps I am on the way - rider told
+    trip_assigned --> en_route : taps I am on the way - rider told
+    trip_assigned --> awaiting_ride_otp : taps I have arrived - skipping the on-the-way step
     awaiting_ride_otp --> ride_in_progress : enters the correct 4-digit code
     awaiting_ride_otp --> awaiting_ride_otp : wrong code - re-prompt
     awaiting_ride_otp --> awaiting_ride_otp : ten wrong attempts - locked every message is refused until the office resets the session
@@ -120,6 +121,7 @@ stateDiagram-v2
     idle --> awaiting_language : types language
     idle --> idle : not approved - told to wait
     idle --> idle : subscription lapsed - told how to renew
+    idle --> idle : radius_ n - coverage changed, stays idle
     idle --> idle : anything else, incl. greetings - menu See trips, Help, Language
     awaiting_cancel_reason --> awaiting_cancel_reason_text : taps Other
     awaiting_cancel_reason --> awaiting_cancel_reason : anything else - re-prompt
@@ -132,14 +134,14 @@ stateDiagram-v2
     en_route --> awaiting_ride_otp : taps I have arrived
     en_route --> awaiting_cancel_confirm : taps Cancel
     en_route --> en_route : anything else - re-prompt
-    idle --> en_route : taps I am on the way
+    trip_assigned --> trip_assigned : anything else - shows the trip card
 ```
 
 <!-- DIAGRAM:END -->
 
 ## The lead
 
-Sent to every approved, subscribed driver whose `radius_km` covers the pickup, capped at `max_drivers_per_lead` (default 25), ordered by distance:
+Sent in **stages** to approved, subscribed drivers whose `radius_km` covers the pickup, capped at `max_drivers_per_lead` (default 25). The nearest `lead_stage_size` drivers (default 10) are offered first; if the trip still has fewer than `lead_stage_expand_below` pending quotes after `lead_stage_interval_minutes`, the next nearest batch is offered. Within `lead_warm_band_km` of the pickup, warm drivers are offered before cold ones; beyond it, nearest-first wins. A driver is never offered the same trip twice.
 
 > 🚕 New trip
 > From: Gandhi Circle (400 m away)
@@ -162,39 +164,37 @@ Two ways to answer, both valid:
 
 | # | Condition | Action |
 |---|---|---|
-| 1 | Driver has an active trip (`assigned`/`arrived`/`in_progress`) | Route by ride state — see below |
+| 1 | Driver has an active trip (`assigned`/`arrived`/`in_progress`, or the session is `en_route`) | Route by ride state — see below |
 | 2 | `quote_{tripId}` | → `awaiting_quote_amount` |
-| 3 | `arrived_{tripId}` | Mark arrived → `awaiting_ride_otp` |
-| 4 | `pick_trip_{tripId}` | → `awaiting_quote_amount` for that trip |
-| 5 | `rate_{n}` and a rating is pending | Record rating |
-| 6 | `see_trips` | Prompt for a price (one open trip) or show the trip-pick list (several); with none, re-show the menu |
-| 7 | Bare number | Quote (one open trip) or → `awaiting_trip_pick` |
-| 8 | 4-digit code / `CODE nnnn` | Treated as OTP if awaiting one, else ignored |
-| 9 | `DONE` / "done" / "ಆಯಿತು" | Only valid in `ride_in_progress` |
-| 10 | "cancel" | → `awaiting_cancel_confirm` (active trip only) |
-| 11 | `base_yes` / `base_no` | Only valid in `awaiting_base_confirm` |
-| 12 | `radius_{n}` | → set radius |
-| 13 | "radius" / "ವ್ಯಾಪ್ತಿ" | → `awaiting_radius_change` |
-| 14 | "language" / "ಭಾಷೆ" (case-insensitive) | → `awaiting_language` (menu) |
+| 3 | `pick_trip_{tripId}` | → `awaiting_quote_amount` for that trip |
+| 4 | Location attachment | → `awaiting_base_confirm` |
+| 5 | Bare number | Quote when exactly one trip is open; → `awaiting_trip_pick` when several; with none, the menu (there is nothing to price) |
+| 6 | `radius_{n}` | Set `radius_km`, reply with the update, stay `idle` |
+| 7 | "language" / "ಭಾಷೆ" (case-insensitive) | → `awaiting_language` (menu) |
+| 8 | `see_trips` | Prompt for a price (one open trip) or show the trip-pick list (several); with none, re-show the menu |
 | — | "help" / "ಸಹಾಯ" | **Checked before every state branch**, including the approval gate. Queues a help request and replies with the helpline |
-| 15 | Greetings ("hi"…) **and anything unrecognised** | **Menu**: *See trips* (only when work is open) / *Help* / *Language* |
+| 9 | Greetings ("hi"…) **and anything unrecognised** | **Menu**: *See trips* (only when work is open) / *Help* / *Language* |
 
-**Why #15 is now a menu.** The old greeting and catch-all were text-only: a driver
-with no trips was told to "reply with a number to quote" (unactionable), and an
-unknown word produced *"Sorry, I did not understand."* with a list of keywords.
-Both now show the same three tappable actions, so a driver never has to learn a
-keyword. `See trips` is only offered when a trip is actually open to him.
+`arrived_{tripId}`, `DONE`, `rate_{n}` and `base_yes`/`base_no` are handled only in the state that asked for them (active trip, `ride_in_progress`, `awaiting_rider_rating`, `awaiting_base_confirm`), not in `idle`.
 
-**Why "language" is compared case-insensitively (#14).** The rider flow
-lowercases its input; the driver flow did not, so "Language" or "LANGUAGE" from
-a driver fell straight through to the catch-all. Both now match the same way.
-Greetings now report the driver's real situation instead.
+**Why the catch-all is now a menu.** The old greeting and catch-all were
+text-only: a driver with no trips was told to "reply with a number to quote"
+(unactionable), and an unknown word produced *"Sorry, I did not understand."*
+with a list of keywords. Both now show the same three tappable actions, so a
+driver never has to learn a keyword. `See trips` is only offered when a trip is
+actually open to him.
+
+**Why "language" is compared case-insensitively.** The rider flow lowercases
+its input; the driver flow did not, so "Language" or "LANGUAGE" from a driver
+fell straight through to the catch-all. Both now match the same way. Greetings
+now report the driver's real situation instead.
 
 ## Message priority while a trip is active
 
 | State | Accepted input | Anything else |
 |---|---|---|
-| `trip_assigned` | `arrived_{tripId}`, "arrived", "cancel" | *"You have a trip to Gandhi Circle. Tap I've arrived when you get there."* |
+| `trip_assigned` | `start_trip`, `arrived_{tripId}`, "arrived", "cancel" | *"You have a trip to Gandhi Circle. Tap I've arrived when you get there."* |
+| `en_route` | `arrived_{tripId}`, "arrived", "cancel" | Re-sends *"Tap I have arrived when you get there."* |
 | `awaiting_ride_otp` | 4-digit code | *"Ask the rider for the 4-digit code and send it."* |
 | `ride_in_progress` | `DONE` | *"Send DONE when you drop the rider."* |
 
@@ -202,17 +202,13 @@ Greetings now report the driver's real situation instead.
 
 | Key | Set in | Cleared |
 |---|---|---|
-| `driver_id` | after signup / first message | never |
-| `name` / `vehicle_no` | signup | after signup |
-| `base_lat` / `base_lng` / `base_text` | `awaiting_base_location` | after signup / after update |
-| `radius_km` | `awaiting_radius` | after signup / after change |
-| `pending_trip_id` | `awaiting_quote_amount` | quote submitted |
-| `kyc_aadhaar_front_url` | `awaiting_kyc_aadhaar_front` | written to `drivers` on selfie step |
-| `kyc_aadhaar_back_url` | `awaiting_kyc_aadhaar_back` | written to `drivers` on selfie step |
+| `preferred_language` | onboarding | cleared by the signup reset; the `drivers` row is authoritative afterwards |
+| `name` / `vehicle_no` | signup | scratch only — never read again; the `drivers` row is authoritative |
+| `pending_trip_id` | `awaiting_quote_amount` / `awaiting_trip_pick` | quote submitted, or the trip is unavailable |
+| `kyc_aadhaar_front_url` / `kyc_aadhaar_back_url` | KYC steps | written to `drivers` on the selfie step |
 | `pending_base_lat` / `pending_base_lng` / `pending_base_text` | location sent while idle | confirmed or declined |
-| `otp_attempts` | first wrong OTP | successful OTP |
-| `pending_rate_trip_id` | driver sends DONE | rating submitted |
-| `prev_state` | entering `awaiting_language` | language chosen |
+| `otp_attempts` | first wrong OTP | reset on a correct code; **not** reset by the driver's own messages, so a lockout lasts until the office resets the session |
+| `pending_rate_trip_id` | driver sends DONE | rating submitted; a skipped rating leaves the key but it is not read outside `awaiting_rider_rating` |
 
 ## Button IDs
 
@@ -253,7 +249,7 @@ and `trips.cancel_reason` holds the typed text.
 3. **Location sent while idle** → `awaiting_base_confirm`: *"Update where you wait to this location?"* Yes/No. Autos move during the day, so this must be easy.
 4. **Driver already has an active trip** — excluded from all matching until the trip closes (`one_active_trip_per_driver`, which also ignores any trip he has already finished). The index releases the driver the moment he sends `DONE` (`done_at` set) and ignores **disputed** trips too: the ride is over and the dispute is between the rider and the office, so holding the driver out of the pool would punish him for a fare the office has not even ruled on. The rider, by contrast, is still blocked by the unconfirmed `in_progress` trip and by `disputed` until the office closes it.
 4b. **Driver sent DONE but the rider has not answered yet** — the driver is already released and rating the rider; waiting for the rider's Yes/No would keep a paying driver idle on a tap he cannot control. The trip stays `in_progress` so the rider cannot start a second booking and the 24h silence still turns it into `disputed`. The rider's Yes then closes it as `completed`; No moves it to `disputed`.
-5. **Wrong OTP** — re-prompt, `otp_attempts` incremented. After 10 wrong codes the driver is told to contact the office and stays **locked**: every later message, including a correct code or a fresh "arrived", is refused until the office resets his session from Recover. The lock is not reset by the driver's own messages. The code row is deleted by the cleanup job an hour after the trip is assigned, so a scheduled ride cannot yet be started (see `TODO.md`).
+5. **Wrong OTP** — re-prompt, `otp_attempts` incremented. After 10 wrong codes the driver is told to contact the office and stays **locked**: every later message, including a correct code or a fresh "arrived", is refused until the office resets his session from Recover. The lock is not reset by the driver's own messages. The code row is deleted by the cleanup job `TRIP_OTP_TTL_SECONDS` (default one hour) after the trip is assigned, so a scheduled ride cannot yet be started (see `TODO.md`).
 6. **Driver cancels after accepting** — allowed, recorded in `events` as `cancelled` with `cancelled_by = 'driver'`, counts against reliability. Trip returns to `open`; the rider keeps their other quotes and the window is reset. Every ride-run field is cleared (pick deadline, arrival, start, dispute evidence), exactly as for Try again, so the reopened trip cannot expire on a stale deadline.
 7. **Quote arrives after the rider accepted someone else** — the quote is never created; the driver's reply gets *"That trip was taken."*
 7b. **A driver wins one ride while holding quotes on others** — his other pending quotes are set to `withdrawn` and he is told *"your other quotes were withdrawn - you can only be on one ride at a time"*, so the vanished rides are not a mystery.
@@ -261,7 +257,7 @@ and `trips.cancel_reason` holds the typed text.
 7d. **Staying responsive pays** — a driver who replied in the last 22h is "warm": within `lead_warm_band_km` (default 1 km) of a pickup, warm drivers are offered the trip before dormant ones, and warm leads are free to send. It nudges drivers to stay reachable, but it is bounded by distance — a warm driver across town never beats a cold one nearby — so the rider's pickup is never sacrificed for cost.
 7e. **The office can recover skipped documents** — a driver may skip any of the three KYC photos. From the driver page the office can **upload** the missing Aadhaar front/back or selfie, or **ask the driver** to send them again. The request re-enters the same `awaiting_kyc_aadhaar_front → back → selfie` steps and only reaches the driver inside the 24h window; outside it the office uploads instead. Re-sending only writes the steps that produced an image, so it never wipes a document that is already on file.
 8. **Driver quotes their own trip twice** — rejected with the existing amount (see above) while that quote is still live. A quote that was **lapsed** (Try again reopened the trip) or **withdrawn** (he won another ride) is void, so he can price the trip again and the new amount replaces the old one.
-9. **Lead undelivered** — recorded from the `statuses` webhook. Never re-sent automatically in v1; used only for presence analytics.
+9. **Lead undelivered** — recorded from the `statuses` webhook. Never re-sent automatically in v1; used only for delivery analytics (presence comes from replies).
 10. **Session expired (>24h)** — row deleted by cron; role re-resolved from `drivers`, so the driver never re-picks a role and never re-signs up.
 11. **Office changes a role** — only staff can move a phone between `riders` and `drivers`. The session is deleted by staff action so the new role takes effect on the next message.
 12. **Newly approved driver says "Hi"** — he is told he is all set and will be messaged when a trip comes up, **not** told to quote. The fall-through used to send *"reply with a number to quote"*, which instructs a driver to act on a trip that was never dispatched to him. A driver with open trips and says "Hi" gets the count and the nudge to price instead.

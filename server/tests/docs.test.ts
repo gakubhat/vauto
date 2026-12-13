@@ -43,7 +43,9 @@ describe('docs stay in sync with the code', () => {
 
     it(`${role}: every state referenced in the flow code is in transitions.json`, () => {
       const flow = read(`server/src/state/flows/${role}.ts`);
-      const used = new Set([...flow.matchAll(/state === '([a-z_]+)'/g)].map((m) => m[1]));
+      const used = new Set(
+        [...flow.matchAll(/state\s*(?:===|!==)\s*'([a-z_]+)'/g)].map((m) => m[1]),
+      );
       expect([...used].filter((s) => !inJson.has(s))).toEqual([]);
     });
 
@@ -54,6 +56,19 @@ describe('docs stay in sync with the code', () => {
       expect([...new Set(unknown)]).toEqual([]);
     });
   }
+
+  it('every state the flows assign exists in one of the two machines', () => {
+    const known = new Set([
+      ...Object.keys(transitions.rider.states),
+      ...Object.keys(transitions.driver.states),
+    ]);
+    const assigned = ['rider', 'driver'].flatMap((role) =>
+      [...read(`server/src/state/flows/${role}.ts`).matchAll(/state:\s*'([a-z_]+)'/g)].map(
+        (m) => m[1],
+      ),
+    );
+    expect([...new Set(assigned)].filter((s) => !known.has(s))).toEqual([]);
+  });
 
   it('every button the code can send is documented', () => {
     const sources = [
@@ -80,18 +95,41 @@ describe('docs stay in sync with the code', () => {
     expect(routes.filter((r) => !doc.includes(r))).toEqual([]);
   });
 
-  it('every analytics event is listed in overview.md', () => {
-    const files = [
-      'server/src/lib/matching.ts',
-      'server/src/state/flows/rider.ts',
-      'server/src/state/flows/driver.ts',
-      'server/src/routes/admin.ts',
-      'server/src/lib/delete-user.ts',
-    ];
-    const src = files.map(read).join('\n');
-    const types = [...src.matchAll(/recordEvent\('([a-z_]+)'/g)].map((m) => m[1]);
+  it('every analytics event is listed in overview.md, and the list is real', () => {
+    const walk = (dir: string): string[] =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+        const full = path.join(dir, e.name);
+        return e.isDirectory() ? walk(full) : e.name.endsWith('.ts') ? [full] : [];
+      });
+    const src = walk(path.join(ROOT, 'server/src'))
+      .map((f) => fs.readFileSync(f, 'utf8'))
+      .join('\n');
+    const emitted = new Set([...src.matchAll(/recordEvent\('([a-z_]+)'/g)].map((m) => m[1]));
+
     const overview = read('docs/overview.md');
-    expect([...new Set(types)].filter((t) => !overview.includes(t))).toEqual([]);
+    const line = overview.split('\n').find((l) => l.startsWith('Event types:'));
+    const documented = new Set(
+      (line ?? '')
+        .replace('Event types:', '')
+        .split('·')
+        .map((t) => t.replace(/[`\s]/g, ''))
+        .filter(Boolean),
+    );
+
+    expect([...emitted].filter((t) => !overview.includes(t))).toEqual([]);
+    expect([...documented].filter((t) => !emitted.has(t))).toEqual([]);
+  });
+
+  it('every test file is listed in testing.md', () => {
+    const dir = path.join(ROOT, 'server/tests');
+    const lists = (sub: string): string[] =>
+      fs
+        .readdirSync(path.join(dir, sub))
+        .filter((f) => f.endsWith('.test.ts'))
+        .map((f) => (sub ? `${sub}/${f}` : f));
+    const files = [...lists(''), ...lists('flows')];
+    const doc = read('docs/testing.md');
+    expect(files.filter((f) => !doc.includes(f))).toEqual([]);
   });
 
   it('no doc carries a reference to the previous project', () => {

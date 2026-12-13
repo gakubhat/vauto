@@ -12,6 +12,8 @@
 | `admin.md` | Admin dashboard pages, API, editable settings |
 | `testing.md` | WhatsApp simulator (CLI) and vitest suites |
 | `local-setup.md` | ngrok tunnel, Meta webhook config, debugging |
+| `deploy.md` | Fly.io / Docker deployment, secrets, backups |
+| `../TODO.md` | Scheduled-trip gaps to fix before `scheduling_enabled` goes on |
 
 ## What this is
 
@@ -56,14 +58,17 @@ Every inbound message hits one webhook. Role is resolved in this order:
 
 | Priority | Condition | Action |
 |---|---|---|
-| 1 | Session exists | Use `session.role` → rider or driver handler |
-| 2 | No session, phone found in `drivers` | Recreate session with `role = 'driver'` |
-| 3 | No session, phone found in `riders` | Recreate session with `role = 'rider'` |
-| 4 | Not in either table | New user → `role_selection` buttons (Rider / Driver) → `awaiting_role` |
+| 1 | `role_overrides` has this phone | That role wins over the session **and** the tables. An existing session with the same role keeps its state; a new or changed role starts at `idle` |
+| 2 | Session exists | Use `session.role` → rider or driver handler |
+| 3 | No session, phone found in `drivers` | Recreate session with `role = 'driver'` |
+| 4 | No session, phone found in `riders` | Recreate session with `role = 'rider'` |
+| 5 | Not in either table | New user → `role_selection` buttons (Rider / Driver) → `awaiting_role` |
 
 `conversation_sessions.role` is required because `idle` is shared by both flows — `state` alone cannot disambiguate rider-idle from driver-idle.
 
-Office-seeded drivers fall into case 2 on their first message without any signup conversation.
+Office-seeded drivers fall into case 3 on their first message without any signup conversation.
+
+Messages from the configured `office_number` are logged and dropped before routing, so the office can answer alerts without the bot treating staff as a rider. `ALLOW_OFFICE_AS_USER=true` disables that guard for demos; leave it off in production (`docs/local-setup.md`).
 
 ## Architecture
 
@@ -118,8 +123,9 @@ trips(id, trip_number, rider_id, driver_id, status,
       distance_km,
       pickup_at,                               -- NULL = "now"; set for scheduled
       quote_window_closes_at,
+      leads_dispatched,                        -- first stage of leads has gone out
       code_4digit,
-      quoted_amount_paise, reported_fare_paise,
+      quoted_amount_paise, reported_fare_paise, fare_check_sent,
       created_at, first_quote_at, assigned_at, arrived_at,
       started_at, done_at, completed_at, pick_deadline_at, next_lead_batch_at,
       cancelled_at,
@@ -130,7 +136,7 @@ quotes(id, trip_id, driver_id, amount_paise, status, created_at)
 
 lead_dispatches(id, trip_id, driver_id, distance_km,
                 channel, template_name, wamid,     -- interactive | template
-                sent_at, delivered_at, read_at)   -- presence + analytics
+                sent_at, delivered_at, read_at)   -- delivery analytics (not presence)
 
 subscriptions(id, driver_id, paid_at, paid_amount_paise, paid_via,
               valid_until, recorded_by)
@@ -147,7 +153,7 @@ bot_messages(id, phone, direction, role, message_type, body,
 help_requests(id, phone, role, source, reason, trip_id,
               opened_at, closed_at, closed_by)   -- source: help | dispute
 
-role_overrides(phone PK, role, set_at, set_by)
+role_overrides(phone PK, role, previous_role, set_at, set_by)
   -- office role correction; consulted before riders/drivers so it survives cleanup
 
 settings(singleton: quote_window_minutes, max_drivers_per_lead,
@@ -158,7 +164,8 @@ settings(singleton: quote_window_minutes, max_drivers_per_lead,
          evening_dispatch_hour, scheduled_confirm_minutes, pick_deadline_minutes,
          lead_stage_size, lead_stage_interval_minutes, lead_stage_expand_below,
          template_leads_per_driver_per_day, lead_warm_band_km,
-         subscription_price_paise, renewal_contact, helpline)
+         subscription_price_paise, renewal_contact, helpline,
+         office_number, lead_template, kyc_approved_template)
 ```
 
 **Constraints that carry the correctness load:**
@@ -193,13 +200,18 @@ stateDiagram-v2
     open --> cancelled: Rider cancels
     open --> expired: 30 min, no quotes
     open --> expired: No autos cover the pickup - nobody notified
-    expired --> open: Rider taps Try again
+    expired --> open: Rider taps Try again (own trip only)
+    assigned --> open: Driver drops out, or the office reopens
+    arrived --> open: Driver drops out, or the office reopens
     assigned --> cancelled: Rider cancels (pre-OTP)
     assigned --> arrived: Driver taps "I've arrived"
     arrived --> in_progress: Driver enters correct 4-digit code
     in_progress --> completed: Driver sent DONE, rider says Yes
     in_progress --> disputed: Rider says No, or 24h silence
-    completed --> [*]: Both rated
+    in_progress --> cancelled: Office cancels, or the assigned driver is deleted
+    disputed --> completed: Office resolves the dispute
+    disputed --> cancelled: Office resolves the dispute
+    completed --> [*]: Ride closed; rating is optional
 ```
 
 The driver is released the moment he sends `DONE` (the trip no longer blocks his `one_active_trip_per_driver` slot), but the trip stays `in_progress` until the rider confirms, disputes, or 24h elapse. That keeps the rider blocked from a second booking and preserves the silence-dispute path.
@@ -311,7 +323,9 @@ just did by sending "help".
 
 ## Subscription
 
-Trial = `trial_days` (default 30) **and** at least `trial_min_rides` completed — never charge a driver on a calendar alone if rider demand was thin. When lapsed: **no leads**. The bot tells the driver plainly and gives the renewal contact. Office records payment offline into `subscriptions` and extends `subscription_until`.
+The intended rule is a trial of `trial_days` (default 30) **and** at least `trial_min_rides` completed rides — never charge a driver on a calendar alone if rider demand was thin. **This is not enforced today.** Approving a self-signup driver, or seeding one from the admin, writes a fixed 30-day `subscription_until`; the two trial settings are stored and editable but never read. Matching also treats a missing `subscription_until` as active, so a driver created without an expiry stays in the pool indefinitely. Until the rule is implemented, set an expiry on every driver and treat the trial settings as intent, not behaviour (`AGENTS.md` → Known gaps).
+
+When lapsed (`subscription_until` in the past): **no leads**. The bot tells the driver plainly and gives the renewal contact. Office records payment offline into `subscriptions` and extends `subscription_until`.
 
 ## Location
 
@@ -369,9 +383,9 @@ The point of v1 is to learn, so instrumentation is part of the MVP, not a follow
 
 **One append-only `events` table.** Never `UPDATE`, never `DELETE`. `properties JSONB` means new fields need no migration. Inserts are fire-and-forget and never block the message path.
 
-Event types: `trip_created · lead_sent · lead_stage_sent · lead_delivered · lead_read · lead_dispatch_failed · quote_received · quote_accepted · quote_withdrawn · trip_assigned · pickup_started · driver_arrived · otp_verified · done_marked · completed · drop_location_captured · help_requested · cancelled · expired · disputed · dispute_resolved · rated · fare_reported · kyc_uploaded · kyc_requested · user_deleted`
+Event types: `trip_created · lead_sent · lead_stage_sent · lead_dispatch_failed · quote_received · quote_withdrawn · trip_assigned · pickup_started · driver_arrived · otp_verified · done_marked · completed · drop_location_captured · help_requested · cancelled · expired · disputed · dispute_resolved · rated · fare_reported · kyc_uploaded · kyc_requested · user_deleted`
 
-Timestamps are denormalised onto `trips` so the funnel is a single row scan: `created_at → first_quote_at → assigned_at → arrived_at → started_at → done_at → completed_at`.
+Timestamps are denormalised onto `trips` so the funnel is a single row scan: `created_at → first_quote_at → assigned_at → arrived_at → started_at → done_at → completed_at`. Delivery/read receipts update `lead_dispatches.delivered_at`/`read_at` instead of writing events.
 
 Nightly pg_cron rollups: `driver_daily`, `route_daily` (pickup/drop geohash clusters), `daily_summary`.
 
@@ -393,9 +407,9 @@ Also log every inbound/outbound message to `bot_messages` for debugging and cost
 
 | Item | Status |
 |---|---|
-| **Utility template messages** | **Built.** A lead to a driver outside the 24h window goes out as the approved `lead_template` (configured in Admin → Settings, not hardcoded). A template has no Quote button, so its body copy must tell the driver to reply with a price. |
-| **`statuses` webhook** | **Built.** `delivered` / `read` receipts join back to `lead_dispatches` on **`wamid`** — the id Meta returns on send, *not* the trip id. Only template sends record a wamid. This is how presence is inferred without asking the driver anything. |
-| **KYC approval outside the window** | **Built.** Approving a driver who has not messaged in 24h uses `kyc_approved_template`; inside the window it stays free-form. KYC **rejection** is always free-form — it carries the helpline and expects a call. |
+| **Utility template messages** | **Built.** A lead to a driver outside the 24h window goes out as the approved `lead_template` (configured in Admin → Settings, not hardcoded). The code uses a **22h** cutoff, leaving a two-hour buffer so a lead is never caught mid-expiry. A template has no Quote button, so its body copy must tell the driver to reply with a price. |
+| **`statuses` webhook** | **Built.** `delivered` / `read` receipts join back to `lead_dispatches` on **`wamid`** — the id Meta returns on send, *not* the trip id. Only template sends record a wamid, so receipts cover template leads only. They are analytics, **not** a presence signal: presence comes from the driver's own replies (`last_reply_at`). |
+| **KYC approval outside the window** | **Built.** Approving a driver who has not messaged in 22h (the code's buffer) uses `kyc_approved_template`; inside the window it stays free-form. KYC **rejection** is always free-form — it carries the helpline and expects a call. |
 | **Schema drift** | `schema.sql` must carry every column the code reads. `drivers.last_reply_at` decides interactive-vs-template; if it is missing from a rebuilt database every lead silently becomes a template. Verified against the live project on 2026-09-30: all 9 template/help/dispute columns present. |
 | **Label length caps** | Reply button **20**, list row **24**, list section title **24**, list open button **20**. `api.ts` slices defensively, but keep the copy short: Meta rejects the *whole* message with `131009` when a section title is too long, so the user gets nothing at all. |
 | **Helpline number** | Set `helpline` in Admin → Settings. The chat number is on the Cloud API and **cannot receive voice calls**, so this must be a separate phone a person answers. Unset, "help" still replies rather than staying silent. |
