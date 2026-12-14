@@ -13,6 +13,7 @@ import {
   sendRiderQuoteList,
 } from '../../lib/matching';
 import { handleHelpRequest, isHelpRequest } from '../../lib/help-command';
+import { openHelpRequest } from '../../lib/help';
 import { langOf, t, type Lang } from '../../whatsapp/i18n';
 import type { OutMessage } from '../../whatsapp/spec';
 import * as tpl from '../../whatsapp/templates';
@@ -23,6 +24,7 @@ import {
   getSettings,
   getTrip,
   updateTrip,
+  type Driver,
   type Trip,
 } from '../queries';
 import { resetSession, upsertSession, type Session } from '../store';
@@ -35,6 +37,31 @@ export interface DriverInput {
 
 const OTP_RE = /^(?:CODE\s+)?(\d{4})$/i;
 const OTP_MAX_ATTEMPTS = 10;
+
+/**
+ * A locked driver is stuck at the pickup, and so is the rider. Tell the rider
+ * and put a request in front of the office, so the rider is not left waiting on
+ * a driver who cannot start the ride.
+ */
+async function onOtpLockout(trip: Trip, driver: Driver): Promise<void> {
+  const rider = await getRiderById(trip.rider_id);
+  if (rider) {
+    await send(
+      rider.phone,
+      'rider',
+      tpl.text(t('rider_driver_locked', langOf(rider.preferred_language))),
+      { tripId: trip.id },
+    );
+  }
+  await openHelpRequest({
+    phone: driver.phone,
+    role: 'driver',
+    source: 'help',
+    tripId: trip.id,
+    reason: 'otp_lockout',
+    name: driver.name,
+  });
+}
 
 async function sendD(
   phone: string,
@@ -206,7 +233,7 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
     // sends "arrived" again.
     const priorAttempts = (data.otp_attempts as number) ?? 0;
     if (priorAttempts >= OTP_MAX_ATTEMPTS) {
-      return sendD(phone, tpl.otpBlocked(lang, (await getSettings()).helpline ?? '-'), state, trip.id);
+      return sendD(phone, tpl.otpBlocked(lang, (await getSettings()).helpline), state, trip.id);
     }
     const m = OTP_RE.exec(text);
     if (!m) return sendD(phone, tpl.askOtp(lang), state, trip.id);
@@ -215,11 +242,15 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
       .select('code')
       .eq('trip_id', trip.id)
       .maybeSingle();
+    // Fall back to the code kept on the trip so a missing/cron-deleted row can
+    // never make the driver's correct code look wrong.
+    const expected = (otp as { code: string } | null)?.code ?? trip.code_4digit;
     const attempts = priorAttempts + 1;
-    if ((otp as { code: string } | null)?.code !== m[1]) {
+    if (expected !== m[1]) {
       await upsertSession(phone, { data: { otp_attempts: attempts } });
       if (attempts >= OTP_MAX_ATTEMPTS) {
-        return sendD(phone, tpl.otpBlocked(lang, (await getSettings()).helpline ?? '-'), state, trip.id);
+        await onOtpLockout(trip, driver);
+        return sendD(phone, tpl.otpBlocked(lang, (await getSettings()).helpline), state, trip.id);
       }
       return sendD(phone, tpl.otpWrong(lang), state, trip.id);
     }
@@ -271,7 +302,7 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
       // rating path (Yes) and the dispute path (No).
       if (rider) {
         const rLang = langOf(rider.preferred_language);
-        await send(rider.phone, 'rider', tpl.completionConfirm(rLang, driver.name ?? 'Driver'), {
+        await send(rider.phone, 'rider', tpl.completionConfirm(rLang, driver.name ?? 'Driver', trip.quoted_amount_paise), {
           sessionState: 'awaiting_completion_confirm',
           tripId: trip.id,
         });
@@ -336,6 +367,8 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
           actorId: driver.id,
           tripId: activeTrip.id,
         });
+        // Stops the no-show nudge: the rider can see the auto is moving.
+        await updateTrip(activeTrip.id, { driver_on_way_at: new Date().toISOString() });
         const rider = await getRiderById(activeTrip.rider_id);
         if (rider) {
           await send(
@@ -353,8 +386,23 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
 
     if (text.startsWith('arrived_') || text === 'arrived') {
       // No separate arrived step: entering the rider's code is the arrival.
-      // This just asks for it.
+      // This just asks for it - and repeats the code to the rider, who may have
+      // lost the assignment message.
       await upsertSession(phone, { state: 'awaiting_ride_otp' });
+      const rider = await getRiderById(activeTrip.rider_id);
+      if (rider && activeTrip.code_4digit) {
+        await send(
+          rider.phone,
+          'rider',
+          tpl.text(
+            t('driver_arrived_code', langOf(rider.preferred_language), {
+              name: driver.name ?? 'Driver',
+              code: activeTrip.code_4digit,
+            }),
+          ),
+          { tripId: activeTrip.id },
+        );
+      }
       return sendD(phone, tpl.askOtp(lang), 'awaiting_ride_otp', activeTrip.id);
     }
     if (text === 'cancel' || text.startsWith('cancel_trip_')) {

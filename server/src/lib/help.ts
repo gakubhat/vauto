@@ -24,20 +24,22 @@ export function normalisePhone(p: string | null | undefined): string {
  * Free-form today. Outside WhatsApp's 24h window this will be dropped by Meta;
  * see the office_alert template TODO in docs/overview.md.
  */
-async function notifyOffice(opts: {
+export async function notifyOffice(opts: {
   source: HelpSource;
   role: 'rider' | 'driver';
   phone: string;
   name: string | null;
   tripId: string | null;
   reason?: string | null;
-}): Promise<void> {
+  requestId?: string | null;
+  attemptsAfter?: number;
+}): Promise<boolean> {
   const settings = await getSettings();
   const office = settings.office_number;
-  if (!office) return;
+  if (!office) return false;
 
   // Never alert the office about the office.
-  if (normalisePhone(office) === normalisePhone(opts.phone)) return;
+  if (normalisePhone(office) === normalisePhone(opts.phone)) return false;
 
   const urgent = opts.source === 'dispute';
   const who = opts.name ? `${opts.name} (${opts.role})` : opts.role;
@@ -49,15 +51,40 @@ async function notifyOffice(opts: {
     'Open the admin → Help',
   ].filter(Boolean);
 
+  let accepted = false;
   try {
     // Office is neither rider nor driver; 'rider' is the log label only.
-    await send(office, 'rider', { kind: 'text', body: lines.join('\n') }, {
+    accepted = await send(office, 'rider', { kind: 'text', body: lines.join('\n') }, {
       tripId: opts.tripId,
     });
   } catch (e) {
     // A failed alert must not break the user's flow - they still get their reply.
     console.error('[OFFICE ALERT FAILED]', office, (e as Error).message);
   }
+
+  // Record the attempt either way: an unaccepted alert leaves alerted_at null
+  // so the scheduler retries and the dashboard shows it as not-alerted.
+  if (opts.requestId) {
+    const now = new Date().toISOString();
+    const patch: Record<string, unknown> = {
+      alert_attempts: opts.attemptsAfter,
+      last_alert_at: now,
+    };
+    if (accepted) patch.alerted_at = now;
+    await supabaseAdmin.from('help_requests').update(patch).eq('id', opts.requestId);
+  }
+  if (!accepted) console.error('[OFFICE ALERT NOT DELIVERED]', office);
+  return accepted;
+}
+
+/** Best-effort next attempt counter for a request row; never throws. */
+async function nextAlertAttempt(requestId: string): Promise<number> {
+  const { data } = await supabaseAdmin
+    .from('help_requests')
+    .select('alert_attempts')
+    .eq('id', requestId)
+    .maybeSingle();
+  return ((data as { alert_attempts: number } | null)?.alert_attempts ?? 0) + 1;
 }
 
 /**
@@ -107,6 +134,8 @@ export async function openHelpRequest(opts: {
         name: name ?? null,
         tripId: tripId ?? row.trip_id ?? null,
         reason,
+        requestId: row.id,
+        attemptsAfter: await nextAlertAttempt(row.id),
       });
     }
     return row.id;
@@ -133,7 +162,16 @@ export async function openHelpRequest(opts: {
   });
 
   // After the row is committed, so the office can always find what it was told.
-  await notifyOffice({ source, role, phone, name: name ?? null, tripId: tripId ?? null, reason });
+  await notifyOffice({
+    source,
+    role,
+    phone,
+    name: name ?? null,
+    tripId: tripId ?? null,
+    reason,
+    requestId: id,
+    attemptsAfter: 1,
+  });
 
   return id;
 }

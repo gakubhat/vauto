@@ -1,9 +1,10 @@
 # Testing & WhatsApp Simulator
 
-Two tools, same engine:
+Three ways in, one engine:
 
-1. **A CLI simulator** — drive the bot by hand, see exactly what a rider or driver would see. For exploring a flow and eyeballing state correctness.
-2. **vitest suites** — the same engine driven by assertions. For locking behaviour in so it cannot regress.
+1. **A CLI simulator** - drive the bot by hand, see exactly what a rider or driver would see. For exploring a flow and eyeballing state correctness.
+2. **A web emulator** - the same conversation in a browser chat view, one tab per person, for playing several riders and drivers at once.
+3. **vitest suites** - the same engine driven by assertions. For locking behaviour in so it cannot regress.
 
 Both run against the **local Supabase test stack** configured by `TEST_SUPABASE_*`, with the outbound transport replaced so no message ever reaches Meta. They never use the live project.
 
@@ -18,10 +19,14 @@ Inbound payload (text / location / image / button tap)
         │
         ├──► CLI simulator ──► renders bot replies as a transcript
         │
+        ├──► web emulator ───► handleInboundMessage() ──► flows ──► SSE chat UI
+        │
         └──► vitest ────────► assertions on messageLog + real DB state
 
-Both call handleRiderMessage() / handleDriverMessage() directly.
-sendMessage() is mocked and every payload is captured in messageLog[].
+The CLI simulator and vitest call handleRiderMessage() / handleDriverMessage()
+directly. The web emulator goes through the same inbound handler as the real
+webhook. sendMessage() is replaced and every payload is captured in messageLog[]
+(or in the emulator hub).
 ```
 
 ## Engine — `server/tests/engine.ts`
@@ -114,7 +119,70 @@ Flags:
 
 `--script` is the bridge between the two tools: a scenario you debugged by hand becomes a test fixture.
 
-## Suites — `server/tests/`
+## Web emulator - `npm run emu`
+
+A browser WhatsApp look-alike for role-playing several people at once, with no
+phone and no Meta account. It starts the normal API server with
+`WHATSAPP_EMULATOR=true`:
+
+- **Outbound** messages are captured in memory and shown in the UI instead of
+  being sent to Meta (the same `setTransport()` / `setTemplateTransport()`
+  seams the tests use).
+- **Inbound** messages - typed text, button and list taps, locations, KYC
+  images - go through the real `handleInboundMessage` path, so onboarding, role
+  routing and every flow behave exactly as in production.
+- **One page, many people**: open `http://localhost:3000/emu`, enter a phone, and
+  each pane is one instance. Add more users from the bar at the top; every pane
+  is a separate phone with its own chat and session. Panes are phone-sized
+  (`~390x780`) and wrap into two rows; the board scrolls when they do not fit.
+  The URL keeps the set (`/emu?phone=+91...&phone=+91...`), so a reload restores
+  the board.
+
+The UI renders every `OutMessage` kind (text, buttons, list, location request,
+location, CTA link) and template sends, and a session panel shows the live
+`{ state, role, data }`. Location requests get an inline OpenStreetMap picker
+(click the map or type coordinates), and the composer's attach panel offers the
+same picker plus KYC image upload. Nothing is blocked by Meta's 24-hour window,
+because both free-form and template sends are displayed.
+
+Practical notes:
+
+- Stop `npm run dev` first - both listen on `PORT` (3000). The scheduler is off
+  in emulator mode.
+- History lives in the server process: restarting clears the transcript (not
+  the database).
+- It refuses to run against the live database. `npm run emu` sets
+  `NODE_ENV=test`, so `TEST_SUPABASE_*` from `.env` is used, exactly like the
+  suites.
+- KYC image uploads need the `kyc` bucket in the local stack; without it the
+  driver sees the real "upload failed" message.
+- The inline map reuses the admin's Leaflet install. Without `admin/node_modules`
+  the map is omitted and the coordinate inputs still work.
+
+### Driving the emulator from an agent
+
+The emulator exposes a small JSON API for agents, and the repo ships an OpenCode
+plugin that wraps it (`.opencode/plugins/whatsapp-emulator/`):
+
+| Endpoint | Does |
+|---|---|
+| `POST /emu/api/turn` | Send one action as a user (`phone` plus `kind`: `text`, `button`, `list`, `location`, `image`) and return `{ role, state, session, replies }` - the bot messages produced by that turn. `/api/inbound` is the same handler. |
+| `GET /emu/api/messages?phone=&after=&limit=` | Transcript for one phone, oldest first. Without `after`, the newest events; with it, everything newer than that `seq`. |
+| `GET /emu/api/state?phone=` | Session (role, state, data) plus the rider/driver record. |
+| `GET /emu/api/users` | Seeded riders and drivers - phone numbers to use. |
+
+```bash
+curl -s -X POST localhost:3000/emu/api/turn -H 'content-type: application/json' \
+  -d '{"phone":"+919980000001","kind":"text","text":"hi"}'
+```
+
+The plugin registers an `emu` tool namespace: `emu_send`, `emu_read`,
+`emu_state`, `emu_users` and `emu_open` (the board URL, to watch the
+conversation in the browser while an agent drives it). The emulator must be
+running - `npm run local` starts it - and the tools are then available to any
+agent session in this repo.
+
+## Suites - `server/tests/`
 
 Paths are relative to `server/tests/`. **Flow suites need the dedicated test database** (see Rules) — they import the real backend, not mocks.
 
@@ -140,6 +208,7 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | File | Covers |
 |---|---|
 | `whatsapp.test.ts` | Message labels: every button key exists, no label exceeds the WhatsApp caps, list row totals, readable address labels, money formatting, the product name |
+| `emulator.test.ts` | The web emulator's in-memory hub: per-phone history, replay to a subscriber, the history cap, unsubscribe, and phone normalisation |
 | `schedule.test.ts` | IST scheduling maths: 12-hour labels, rolling slots across days, quiet-window dispatch times, unserviceable slots hidden |
 | `webhook-signature.test.ts` | `X-Hub-Signature-256` accepted when valid; rejected when missing, tampered, wrong-secret, truncated or empty |
 | `dedupe.test.ts` | Inbound message ids are accepted once, forgotten after the redelivery window, and never dropped when the id is missing |
@@ -187,7 +256,9 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | `flows/requote.test.ts` | A driver can price a reopened trip again; a live quote still blocks a second one |
 | `flows/reset-stale-fields.test.ts` | Reopening clears the previous ride's deadline and evidence; the old deadline cannot expire the reopened trip |
 | `flows/retry-guard.test.ts` | Try again only reopens the rider's own expired trip, never a completed or someone else's trip |
-| `flows/otp-lockout.test.ts` | Ten wrong codes lock the driver until the office resets the session |
+| `flows/otp-lockout.test.ts` | Ten wrong codes lock the driver until the office resets the session; the rider is told and a help request opens |
+| `flows/otp-valid-through-pickup.test.ts` | The code survives a long pickup and a missing otp row; arrival repeats it to the rider |
+| `flows/no-show.test.ts` | A driver who never starts is nudged once after 10 minutes; Find another auto reopens the trip |
 | `flows/drop-proof-silence.test.ts` | Skipping or ignoring the drop-location ask on a disputed trip still replies with the dispute message |
 | `flows/ratings.test.ts` | A trip's rating counts once per side, and a changed rating replaces the earlier one |
 | `flows/flow-error.test.ts` | A flow that throws sends the localized fallback instead of silence |

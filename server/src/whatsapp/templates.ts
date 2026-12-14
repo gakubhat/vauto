@@ -1,4 +1,5 @@
 import { formatRupees, type Paise } from '../lib/money';
+import { formatDistance } from '../lib/geo';
 import {
   dayDiff,
   hourLabel,
@@ -8,7 +9,7 @@ import {
   type ScheduleSlot,
   type Ymd,
 } from '../lib/schedule';
-import { t, type Lang } from './i18n';
+import { callSuffix, t, type Lang } from './i18n';
 import type { Button, OutMessage } from './spec';
 
 function btn(key: string, id: string, lang: Lang): Button {
@@ -239,14 +240,14 @@ export function tripConfirm(
     body: t('confirm_card', lang, {
       pickup,
       drop,
-      distance: distanceKm != null ? t('confirm_distance', lang, { distance: distanceKm }) : '',
+      // Always with a unit ("About 2.4 km" / "About 400 m"), never a bare number.
+      distance: distanceKm != null ? t('confirm_distance', lang, { distance: formatDistance(distanceKm) }) : '',
     }),
     // Scheduling is hidden while supply is thin - one clear action is better
     // than two, and an unfulfilled scheduled trip costs more trust than it buys.
     buttons: scheduling
       ? [btn('book_now', 'book_now', lang), btn('schedule', 'schedule', lang), btn('cancel_booking', 'cancel_booking', lang)]
       : [btn('book_now', 'book_now', lang), btn('cancel_booking', 'cancel_booking', lang)],
-    footer: t('unknown_place', lang),
   };
 }
 
@@ -280,8 +281,8 @@ export function overnightNote(lang: Lang): OutMessage {
 }
 
 /** Sent shortly before an overnight pickup that still has no driver. */
-export function scheduleAtRisk(lang: Lang, time: string, phone: string): OutMessage {
-  return { kind: 'text', body: t('schedule_at_risk', lang, { time, phone }) };
+export function scheduleAtRisk(lang: Lang, time: string, phone: string | null): OutMessage {
+  return { kind: 'text', body: t('schedule_at_risk', lang, { time }) + callSuffix(lang, phone) };
 }
 
 /**
@@ -351,7 +352,7 @@ export function quoteList(
         : 'quote_list_body';
   return {
     kind: 'list',
-    body: t(key, lang, { count: quotes.length, shown: shown.length }),
+    body: `${t(key, lang, { count: quotes.length, shown: shown.length })}\n\n_${t('quote_explain', lang)}_`,
     button: t('pick_auto', lang),
     sections: [
       {
@@ -359,7 +360,8 @@ export function quoteList(
         rows: [
           ...shown.map((q) => ({
             id: `accept_quote_${q.id}`,
-            title: `${q.name} · ${formatRupees(q.amountPaise)}`,
+            // Price first: a long driver name must never cut off the amount.
+            title: `${formatRupees(q.amountPaise)} · ${q.name}`,
             // A labelled rating, not a bare number - otherwise
             // "KA-05-1234 · 4.5" could read as anything.
             description: `${q.vehicle} · ${
@@ -403,6 +405,15 @@ export function driverTaken(lang: Lang): OutMessage {
   return { kind: 'text', body: t('driver_taken', lang) };
 }
 
+/** Our sends failed - distinct from "no autos here" and "nobody quoted". */
+export function couldNotSend(lang: Lang): OutMessage {
+  return {
+    kind: 'buttons',
+    body: t('could_not_send', lang),
+    buttons: [btn('menu_help', 'help', lang)],
+  };
+}
+
 /** Nobody was even notified - distinct from "notified but nobody quoted". */
 export function noCover(lang: Lang, tripId: string): OutMessage {
   return {
@@ -422,11 +433,19 @@ export function assignedRider(
   phone: string,
   code: string,
   tripId: string,
+  farePaise: number | null,
 ): OutMessage {
   return {
     kind: 'buttons',
-    body: t('assigned_rider', lang, { name, vehicle, phone, code }),
-    buttons: [btn('cancel', `cancel_trip_${tripId}`, lang)],
+    body: t('assigned_rider', lang, {
+      name,
+      vehicle,
+      phone,
+      code,
+      fare: farePaise != null ? formatRupees(farePaise as Paise) : '-',
+    }),
+    // Two reply buttons fit the limit: the rider can always leave or get help.
+    buttons: [btn('cancel', `cancel_trip_${tripId}`, lang), btn('menu_help', 'help', lang)],
   };
 }
 
@@ -438,18 +457,19 @@ export function tripStarted(lang: Lang): OutMessage {
   return { kind: 'text', body: t('trip_started', lang) };
 }
 
-export function completionConfirm(lang: Lang, name: string): OutMessage {
+export function completionConfirm(lang: Lang, name: string, farePaise?: number | null): OutMessage {
+  const fare = farePaise != null ? `\n\n${t('agreed_fare', lang, { fare: formatRupees(farePaise as Paise) })}` : '';
   return {
     kind: 'buttons',
-    body: t('done_confirm', lang, { name }),
-    // Positive action last: in a chat people tend to tap the bottom button,
-    // so Yes belongs under No rather than above it.
-    buttons: [btn('no', 'confirm_no', lang), btn('yes', 'confirm_yes', lang)],
+    body: t('done_confirm', lang, { name }) + fare,
+    // A plain "No" was too easy to tap and hid its consequence. "Report a
+    // problem" says what it does. Positive action last, as before.
+    buttons: [btn('report_problem', 'report_problem', lang), btn('yes', 'confirm_yes', lang)],
   };
 }
 
-export function disputed(lang: Lang, phone: string): OutMessage {
-  return { kind: 'text', body: t('disputed', lang, { phone }) };
+export function disputed(lang: Lang, phone: string | null): OutMessage {
+  return { kind: 'text', body: t('disputed', lang) + callSuffix(lang, phone) };
 }
 
 export function disputeResolved(lang: Lang): OutMessage {
@@ -481,7 +501,12 @@ export function thanksForRating(lang: Lang): OutMessage {
 }
 
 export function tripCancelled(lang: Lang): OutMessage {
-  return { kind: 'text', body: t('cancelled', lang) };
+  // Give the rider a way forward, not just a dead end: book again, or reach us.
+  return {
+    kind: 'buttons',
+    body: t('cancelled', lang),
+    buttons: [btn('book_again', 'book_auto', lang), btn('menu_help', 'help', lang)],
+  };
 }
 
 /** The office closed the trip from the dashboard. */
@@ -549,7 +574,9 @@ export function cancelConfirm(lang: Lang): OutMessage {
   return {
     kind: 'buttons',
     body: t('cancel_confirm', lang),
-    buttons: [btn('yes', 'cancel_yes', lang), btn('no', 'cancel_no', lang)],
+    // Explicit labels: the trip is cancelled the moment Yes is tapped, before
+    // any reason is asked, so the buttons must say exactly what happens.
+    buttons: [btn('yes_cancel_trip', 'cancel_yes', lang), btn('keep_auto', 'cancel_no', lang)],
   };
 }
 
@@ -608,8 +635,8 @@ export function kycVerified(lang: Lang): OutMessage {
   return { kind: 'text', body: t('kyc_verified', lang) };
 }
 
-export function kycRejected(lang: Lang, phone: string): OutMessage {
-  return { kind: 'text', body: t('kyc_rejected', lang, { phone }) };
+export function kycRejected(lang: Lang, phone: string | null): OutMessage {
+  return { kind: 'text', body: t('kyc_rejected', lang) + callSuffix(lang, phone) };
 }
 
 /**
@@ -742,6 +769,15 @@ export function riderEnRoute(lang: Lang, name: string, vehicle: string): OutMess
   return { kind: 'text', body: t('rider_en_route', lang, { name, vehicle }) };
 }
 
+/** The assigned auto has not started - remind the rider and offer a way out. */
+export function driverNoShow(lang: Lang): OutMessage {
+  return {
+    kind: 'buttons',
+    body: t('driver_no_show', lang),
+    buttons: [btn('find_another_auto', 'find_another_auto', lang), btn('menu_help', 'help', lang)],
+  };
+}
+
 export function askOtp(lang: Lang): OutMessage {
   return { kind: 'text', body: t('ask_otp', lang) };
 }
@@ -760,8 +796,8 @@ export function otpWrong(lang: Lang): OutMessage {
   return { kind: 'text', body: t('otp_wrong', lang) };
 }
 
-export function otpBlocked(lang: Lang, phone: string): OutMessage {
-  return { kind: 'text', body: t('otp_blocked', lang, { phone }) };
+export function otpBlocked(lang: Lang, phone: string | null): OutMessage {
+  return { kind: 'text', body: t('otp_blocked', lang) + callSuffix(lang, phone) };
 }
 
 export function askDone(lang: Lang): OutMessage {

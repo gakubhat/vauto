@@ -112,15 +112,18 @@ export async function sendRiderQuoteList(
   return true;
 }
 
+/**
+ * A human label for a place. Never raw coordinates - a rider cannot read
+ * "12.971, 77.594" and it looks like a bug. A pin with no address is "shared".
+ */
 export function placeLabel(
   lat: number | null,
   lng: number | null,
   text: string | null,
+  pinWord = 'Pickup pin shared',
 ): string {
   if (text) return text;
-  if (typeof lat === 'number' && typeof lng === 'number') {
-    return `${lat.toFixed(3)}, ${lng.toFixed(3)}`;
-  }
+  if (typeof lat === 'number' && typeof lng === 'number') return pinWord;
   return '?';
 }
 
@@ -328,6 +331,10 @@ export async function dispatchLeads(trip: Trip): Promise<DispatchResult> {
             ],
           },
         ]);
+        // A rejected template (non-ok Response, no wamid) did not reach the
+        // driver - count it as failed, not reached, so the rider is not told
+        // someone was contacted when nobody was.
+        if (res.ok === false) throw new Error(`template send failed: ${res.status}`);
         const wamid = await wamidOf(res);
         await supabaseAdmin
           .from('lead_dispatches')
@@ -482,7 +489,10 @@ export async function acceptQuote(quoteId: string): Promise<AssignResult> {
   await supabaseAdmin.from('trip_otps').upsert({
     trip_id: trip.id,
     code,
-    expires_at: new Date(Date.now() + config.otpTtlSeconds * 1000).toISOString(),
+    // Not a real expiry: the code lives as long as the trip (the cleanup deletes
+    // it only when the trip closes). Far future keeps the column NOT NULL
+    // without ever cutting off a long pickup.
+    expires_at: 'infinity',
   });
   await updateTrip(trip.id, { code_4digit: code });
 
@@ -501,6 +511,7 @@ export async function acceptQuote(quoteId: string): Promise<AssignResult> {
         driver?.phone ?? '-',
         code,
         trip.id,
+        quote.amount_paise as number,
       ),
       { sessionState: 'trip_assigned', tripId: trip.id },
     );
@@ -646,6 +657,8 @@ export async function dispatchScheduledLeads(trip: Trip): Promise<void> {
 export const RIDE_RUN_RESET = {
   driver_id: null,
   assigned_at: null,
+  driver_on_way_at: null,
+  no_show_reminded_at: null,
   quoted_amount_paise: null,
   done_at: null,
   completed_at: null,
@@ -770,7 +783,7 @@ export async function atRiskExpire(trip: Trip): Promise<void> {
           hour12: true,
         })
       : '';
-    await send(rider.phone, 'rider', tpl.scheduleAtRisk(lang, time, (await getSettings()).helpline ?? '-'), {
+    await send(rider.phone, 'rider', tpl.scheduleAtRisk(lang, time, (await getSettings()).helpline), {
       sessionState: 'idle',
       tripId: trip.id,
     });

@@ -8,7 +8,10 @@ import {
 } from './lib/matching';
 import { clearSettingsCache, getRiderById, getSettings, updateTrip, type Trip } from './state/queries';
 import { dispatchAt, inQuietWindow, istHour, type LeadPlan } from './lib/schedule';
-import { openHelpRequest } from './lib/help';
+import { notifyOffice, openHelpRequest } from './lib/help';
+import { send } from './lib/send';
+import { langOf } from './whatsapp/i18n';
+import * as tpl from './whatsapp/templates';
 
 /**
  * Everything that must send a WhatsApp message runs here, because pg_cron
@@ -17,6 +20,51 @@ import { openHelpRequest } from './lib/help';
 export function startScheduler(intervalMs = 60_000): NodeJS.Timeout {
   void runSchedulerTick();
   return setInterval(() => void runSchedulerTick(), intervalMs);
+}
+
+const ALERT_MAX_ATTEMPTS = 8;
+const ALERT_RETRY_MS = 15 * 60_000;
+// How long an assigned auto may sit without On the way before the rider is nudged.
+const NO_SHOW_REMIND_MS = 10 * 60_000;
+
+/**
+ * Re-send the office alert for open help requests that were never accepted.
+ * Backs off by attempt count so a permanently closed window is not hammered.
+ */
+async function retryUnalertedHelp(officeNumber: string | null): Promise<void> {
+  if (!officeNumber) return;
+  const { data } = await supabaseAdmin
+    .from('help_requests')
+    .select('*')
+    .is('closed_at', null)
+    .is('alerted_at', null)
+    .lt('alert_attempts', ALERT_MAX_ATTEMPTS);
+
+  for (const row of (data ?? []) as Array<{
+    id: string;
+    phone: string;
+    role: 'rider' | 'driver' | null;
+    source: 'help' | 'dispute';
+    reason: string | null;
+    trip_id: string | null;
+    alert_attempts: number;
+    last_alert_at: string | null;
+  }>) {
+    // Wait longer after each failed attempt.
+    const waitMs = ALERT_RETRY_MS * Math.max(1, row.alert_attempts);
+    if (row.last_alert_at && Date.now() - new Date(row.last_alert_at).getTime() < waitMs) continue;
+
+    await notifyOffice({
+      source: row.source,
+      role: row.role ?? 'rider',
+      phone: row.phone,
+      name: null,
+      tripId: row.trip_id,
+      reason: row.reason,
+      requestId: row.id,
+      attemptsAfter: row.alert_attempts + 1,
+    });
+  }
 }
 
 /** One pass of the scheduler. Exported so tests can drive it directly. */
@@ -128,10 +176,34 @@ export async function runSchedulerTick(): Promise<void> {
       await pickDeadlineExpire(trip);
     }
 
-    // 3. A completion the rider never answered is flipped to `disputed` by the
-    // pg_cron function, which cannot send a WhatsApp message. Nothing has told
-    // the office yet, so open the dispute for any disputed trip that has no
-    // help request (the explicit No already opened one; this covers silence).
+    // 2c. The assigned auto never started (no On the way, not arrived). A rider
+    // can be left waiting on a driver who is not moving, so after 10 minutes
+    // remind them once and offer Find another auto. The reminder is stamped so
+    // it is sent exactly once; On the way or the code clears the condition.
+    const noShowBefore = new Date(Date.now() - NO_SHOW_REMIND_MS).toISOString();
+    const { data: stalled } = await supabaseAdmin
+      .from('trips')
+      .select('*')
+      .eq('status', 'assigned')
+      .is('arrived_at', null)
+      .is('driver_on_way_at', null)
+      .is('no_show_reminded_at', null)
+      .lt('assigned_at', noShowBefore);
+
+    for (const trip of (stalled ?? []) as Trip[]) {
+      const rider = await getRiderById(trip.rider_id);
+      if (!rider) continue;
+      await send(rider.phone, 'rider', tpl.driverNoShow(langOf(rider.preferred_language)), {
+        sessionState: 'trip_assigned',
+        tripId: trip.id,
+      });
+      await updateTrip(trip.id, { no_show_reminded_at: new Date().toISOString() });
+    }
+
+    // 3. A real dispute (the rider tapped Report a problem) must reach the
+    // office. A silent completion is no longer a dispute - pg_cron marks it
+    // `unconfirmed`, which needs no office action - so only `disputed` trips
+    // are considered here.
     const { data: disputed } = await supabaseAdmin
       .from('trips')
       .select('*')
@@ -153,6 +225,12 @@ export async function runSchedulerTick(): Promise<void> {
         name: rider.name,
       });
     }
+
+    // 4. A help request whose office alert was not accepted (outside the 24h
+    // window Meta drops free-form messages). Retry with backoff while the
+    // request is open. A retry only lands once the office has messaged the bot
+    // again, so the attempt cap keeps it finite - the dashboard shows the rest.
+    await retryUnalertedHelp(settings.office_number);
   } catch (e) {
     console.error('[SCHEDULER ERROR]', e);
   }

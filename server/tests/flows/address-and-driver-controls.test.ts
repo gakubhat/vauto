@@ -115,14 +115,15 @@ describe('readable addresses', () => {
     expect(trip?.pickup_lat).toBe(PICKUP.lat);
   }, 60000);
 
-  it('falls back to coordinates in the lead when there is no address', async () => {
+  it('falls back to a readable label, never raw coordinates, when there is no address', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
     setGeocoder(async () => null);
     await postTrip();
 
     const lead = bodiesTo(DRIVER_A_PHONE)[0];
-    expect(lead).toContain('12.972');
+    expect(lead).toContain('Pickup pin shared');
+    expect(lead).not.toMatch(/\d{2}\.\d{3}/);
   }, 60000);
 });
 

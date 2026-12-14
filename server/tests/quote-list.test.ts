@@ -31,4 +31,17 @@ describe('the quote list says how many it shows', () => {
     expect(rows.filter((r) => r.id.startsWith('accept_quote_'))).toHaveLength(3);
     expect(body).toMatch(/^3 autos/);
   });
+
+  it('puts the price first in a row, so a long name cannot cut it off', () => {
+    const msg = quoteList('english', 'trip-1', quotes(1), false);
+    if (msg.kind !== 'list') throw new Error('expected a list');
+    const row = msg.sections[0].rows.find((r) => r.id.startsWith('accept_quote_'));
+    expect(row?.title.startsWith('₹')).toBe(true);
+  });
+
+  it('explains that drivers set the price and payment is direct', () => {
+    const { body } = listOf(quoteList('english', 'trip-1', quotes(1), false));
+    expect(body).toContain('Drivers quote their own prices');
+    expect(body).toContain('does not collect the fare');
+  });
 });

@@ -278,7 +278,7 @@ describe('scheduler', () => {
     expect(new Date(after).getTime()).toBeGreaterThan(Date.now() + 8 * 60_000);
   }, 60000);
 
-  it('opens a dispute for the office when a silent completion is disputed', async () => {
+  it('opens a dispute for the office only for a real dispute', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
     await setOfficeNumber(OFFICE_PHONE);

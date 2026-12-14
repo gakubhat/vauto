@@ -159,6 +159,8 @@ npm run test:flow -- tests/flows/x.test.ts  # one DB flow file
 npm run sim -- --phone +919999000001 --as rider        # interactive REPL
 npm run sim -- --script scripts/rider-demo.txt         # scripted replay
 npm run sim -- --fresh   # wipe first (needs TEST_SUPABASE_* - see Testing rules)
+npm run emu             # browser WhatsApp emulator at /emu (stop npm run dev first)
+npm run local           # everything local: Supabase + API/emulator + admin UI
 npm run check:whatsapp   # validate the access token
 npm run tunnel           # ngrok + print Meta callback URL
 

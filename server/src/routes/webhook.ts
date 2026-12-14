@@ -36,6 +36,11 @@ import { flowErrorReply } from '../lib/flow-error';
  * Failure is reported explicitly rather than swallowed - a driver whose upload
  * fails must not be told to "send a photo" as though they had sent nothing.
  */
+export type MediaFetcher = (
+  message: Record<string, unknown>,
+  bucket: string,
+) => Promise<{ path: string | null; error: string | null }>;
+
 async function downloadAndUpload(
   message: Record<string, unknown>,
   bucket: string,
@@ -90,6 +95,21 @@ async function downloadAndUpload(
   } catch (e) {
     return { path: null, error: `upload threw: ${(e as Error).message}` };
   }
+}
+
+/**
+ * Test/emulator seam for inbound media. The real fetcher downloads from Meta;
+ * the browser emulator has the bytes already and only needs to store them.
+ * Same idea as setTransport() for outbound sends.
+ */
+let mediaFetcher: MediaFetcher = downloadAndUpload;
+
+export function setMediaFetcher(fn: MediaFetcher): void {
+  mediaFetcher = fn;
+}
+
+export function resetMediaFetcher(): void {
+  mediaFetcher = downloadAndUpload;
 }
 
 function extractText(message: Record<string, unknown>): string | undefined {
@@ -253,7 +273,7 @@ webhookRouter.post('/', async (req: Request, res: Response) => {
   }
 });
 
-async function handleInboundMessage(message: Record<string, unknown>): Promise<void> {
+export async function handleInboundMessage(message: Record<string, unknown>): Promise<void> {
   const from = message.from as string | undefined;
   if (!from) return;
 
@@ -314,7 +334,7 @@ async function handleInboundMessage(message: Record<string, unknown>): Promise<v
   });
 
   if (type === 'image' && role === 'driver') {
-    const { path, error } = await downloadAndUpload(message, config.storageBucketKyc);
+    const { path, error } = await mediaFetcher(message, config.storageBucketKyc);
     if (!path) {
       // Tell the driver it did not work instead of re-prompting as if they had
       // sent nothing. Without this they retry forever and never get approved.

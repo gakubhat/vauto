@@ -14,7 +14,10 @@ DROP TYPE IF EXISTS session_role CASCADE;
 DROP TYPE IF EXISTS paid_via_type CASCADE;
 DROP TYPE IF EXISTS cancelled_by_type CASCADE;
 
-CREATE TYPE trip_status AS ENUM ('open', 'assigned', 'arrived', 'in_progress', 'completed', 'cancelled', 'expired', 'disputed');
+-- `unconfirmed`: the ride ended (driver sent DONE) but the rider never answered
+-- the completion prompt. It does NOT block the rider and is NOT a dispute - only
+-- a real "Report a problem" becomes `disputed`.
+CREATE TYPE trip_status AS ENUM ('open', 'assigned', 'arrived', 'in_progress', 'completed', 'cancelled', 'expired', 'disputed', 'unconfirmed');
 CREATE TYPE quote_status AS ENUM ('pending', 'accepted', 'withdrawn', 'lapsed');
 CREATE TYPE approval_status AS ENUM ('pending', 'approved', 'suspended');
 CREATE TYPE session_role AS ENUM ('rider', 'driver');
@@ -176,6 +179,8 @@ CREATE TABLE trips (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   first_quote_at TIMESTAMPTZ,
   assigned_at TIMESTAMPTZ,
+  driver_on_way_at TIMESTAMPTZ,    -- driver tapped On the way; stops the no-show nudge
+  no_show_reminded_at TIMESTAMPTZ, -- the rider was reminded once
   arrived_at TIMESTAMPTZ,
   started_at TIMESTAMPTZ,
   done_at TIMESTAMPTZ,
@@ -321,7 +326,13 @@ CREATE TABLE help_requests (
   trip_id UUID REFERENCES trips(id) ON DELETE SET NULL,
   opened_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   closed_at TIMESTAMPTZ,
-  closed_by VARCHAR(100)
+  closed_by VARCHAR(100),
+  -- The office alert is free-form, so outside WhatsApp's 24h window Meta drops
+  -- it. alerted_at is set only when the send was accepted; until then the
+  -- scheduler retries and the dashboard flags the request as not-alerted.
+  alerted_at TIMESTAMPTZ,
+  last_alert_at TIMESTAMPTZ,
+  alert_attempts INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX idx_help_open ON help_requests(opened_at) WHERE closed_at IS NULL;
@@ -474,12 +485,16 @@ $$;
 -- DB-side cleanup and dispute flagging. Anything that must send a WhatsApp
 -- message is handled by the Node scheduler instead, since pg_cron cannot.
 
+-- Silence after DONE is `unconfirmed`, not a dispute. The ride already ended
+-- (the driver was freed at DONE), so the rider must not stay blocked, and the
+-- office must not be pulled into a dispute the rider never raised. A real
+-- problem is only ever `disputed`, from the rider's Report a problem button.
 CREATE OR REPLACE FUNCTION v3_auto_dispute_stale() RETURNS void
 LANGUAGE plpgsql
 AS $$
 BEGIN
   UPDATE trips
-     SET status = 'disputed'
+     SET status = 'unconfirmed'
    WHERE status = 'in_progress'
      AND done_at IS NOT NULL
      AND done_at < NOW() - (
@@ -499,7 +514,13 @@ SELECT cron.schedule(
   'v3-cleanup',
   '*/5 * * * *',
   $$
-    DELETE FROM trip_otps WHERE expires_at < NOW();
+    -- The pickup code is valid while the trip is live, however long pickup
+    -- takes (a scheduled ride is assigned the evening before). It is deleted
+    -- only once the trip is closed, never by age.
+    DELETE FROM trip_otps WHERE trip_id IN (
+      SELECT id FROM trips
+       WHERE status NOT IN ('open', 'assigned', 'arrived', 'in_progress', 'disputed', 'unconfirmed')
+    );
     DELETE FROM conversation_sessions WHERE updated_at < NOW() - INTERVAL '24 hours';
     SELECT v3_auto_dispute_stale();
   $$

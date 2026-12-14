@@ -72,4 +72,22 @@ describe('ten wrong OTP attempts lock the driver out until the office intervenes
       .map((m) => (m.msg as { body?: string }).body ?? '');
     expect(bodies[bodies.length - 1]).toMatch(/office|call/i);
   }, 60000);
+
+  it('tells the rider and opens a help request when the lock is hit', async () => {
+    const { tripId, code } = await arrivedTrip();
+    messageLog.length = 0;
+    for (let i = 0; i < 10; i += 1) await driverStep(DRIVER_A_PHONE, { text: wrongOf(code) });
+
+    // The rider is not left waiting on a driver who cannot start the ride.
+    const toRider = messageLog
+      .filter((m) => m.to === RIDER_PHONE)
+      .map((m) => (m.msg as { body?: string }).body ?? '');
+    expect(toRider.some((b) => /office/i.test(b))).toBe(true);
+
+    const { data: help } = await supabaseAdmin
+      .from('help_requests')
+      .select('source, trip_id')
+      .eq('trip_id', tripId);
+    expect(help?.[0]?.source).toBe('help');
+  }, 60000);
 });

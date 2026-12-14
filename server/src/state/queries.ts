@@ -82,7 +82,7 @@ export interface Trip {
   rider_id: string;
   driver_id: string | null;
   area_id: string | null;
-  status: 'open' | 'assigned' | 'arrived' | 'in_progress' | 'completed' | 'cancelled' | 'expired' | 'disputed';
+  status: 'open' | 'assigned' | 'arrived' | 'in_progress' | 'completed' | 'cancelled' | 'expired' | 'disputed' | 'unconfirmed';
   pickup_landmark_id: string | null;
   pickup_lat: number | null;
   pickup_lng: number | null;
@@ -104,6 +104,8 @@ export interface Trip {
   created_at: string;
   first_quote_at: string | null;
   assigned_at: string | null;
+  driver_on_way_at: string | null;
+  no_show_reminded_at: string | null;
   arrived_at: string | null;
   started_at: string | null;
   done_at: string | null;

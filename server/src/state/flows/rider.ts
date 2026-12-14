@@ -51,6 +51,16 @@ function statusWord(status: string, lang: Lang): string {
   return t(`trip_status_${status}`, lang);
 }
 
+/**
+ * The pickup code, repeated while an auto is assigned but the ride has not
+ * started - so a rider who lost the assignment message still has it.
+ */
+function pickupCodeLine(trip: Trip, lang: Lang): string {
+  if (trip.status !== 'assigned' && trip.status !== 'arrived') return '';
+  if (!trip.code_4digit) return '';
+  return t('trip_status_code', lang, { code: trip.code_4digit });
+}
+
 /** After a completed ride: the optional rating, and nothing else. The drop
  *  location was already taken at booking, so it is never asked for again. */
 async function afterCompletion(phone: string, tripId: string, lang: Lang): Promise<void> {
@@ -440,6 +450,17 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
   }
 
   if (state === 'trip_assigned' || state === 'ride_in_progress') {
+    // The auto never started and the rider wants out: reopen and re-dispatch
+    // the same trip, rather than making them cancel and re-enter the details.
+    if (text === 'find_another_auto' && state === 'trip_assigned') {
+      const tripId = data.pending_trip_id as string | undefined;
+      const trip = tripId ? await getTrip(tripId) : null;
+      if (trip && (trip.status === 'assigned' || trip.status === 'arrived')) {
+        await reopenTrip(trip);
+        return;
+      }
+      return sendR(phone, tpl.riderMenu(lang), 'idle');
+    }
     if (text === 'cancel' || text.startsWith('cancel_trip_')) {
       if (state === 'ride_in_progress') {
         return sendR(phone, tpl.text(t('cannot_cancel', lang)), state, data.pending_trip_id as string);
@@ -459,6 +480,7 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
             name: driver?.name ?? '-',
             vehicle: driver?.vehicle_no ?? '-',
             phone: driver?.phone ?? '-',
+            code: pickupCodeLine(trip, lang),
           }),
         ),
         state,
@@ -474,29 +496,31 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
     // Only an in-progress trip is the rider's to answer. Anything else was
     // closed by the office or by the 24h silence, and a late Yes or No must not
     // reverse that ruling.
-    if (trip && trip.status !== 'in_progress') return answerClosedTrip(phone, lang, tripId);
+    if (trip && trip.status !== 'in_progress') return answerClosedTrip(phone, lang, tripId, input);
     if (text === 'confirm_yes') {
       // The rider's confirmation closes the trip. The driver was already freed
       // when he sent DONE; the trip stayed `in_progress` so the rider could not
       // start a second booking or slip past the 24h dispute.
       if (!(await updateTripWhile(tripId, { status: 'completed', completed_at: new Date().toISOString() }, ['in_progress']))) {
-        return answerClosedTrip(phone, lang, tripId);
+        return answerClosedTrip(phone, lang, tripId, input);
       }
       recordEvent('completed', { actorRole: 'rider', actorId: rider.id, tripId });
       return afterCompletion(phone, tripId, lang);
     }
-    if (text === 'confirm_no') {
+    // A problem is the only road to a dispute - the plain "No" is gone, because
+    // it was too easy to tap and never said what it would do.
+    if (text === 'report_problem' || text === 'confirm_no') {
       if (!(await updateTripWhile(tripId, { status: 'disputed' }, ['in_progress']))) {
-        return answerClosedTrip(phone, lang, tripId);
+        return answerClosedTrip(phone, lang, tripId, input);
       }
       recordEvent('disputed', { actorRole: 'rider', actorId: rider.id, tripId });
       // A dispute is a person needing a human - put it in front of the office.
       await openHelpRequest({ phone, role: 'rider', source: 'dispute', tripId, name: rider.name });
-      const help = (await getSettings()).helpline ?? '-';
+      const help = (await getSettings()).helpline;
       await resetSession(phone, { state: 'idle', role: 'rider' });
       return sendR(phone, tpl.disputed(lang, help), 'idle');
     }
-    return sendR(phone, tpl.completionConfirm(lang, 'Driver'), 'awaiting_completion_confirm', tripId);
+    return sendR(phone, tpl.completionConfirm(lang, 'Driver', trip?.quoted_amount_paise), 'awaiting_completion_confirm', tripId);
   }
 
   if (state === 'awaiting_rating') {
@@ -585,7 +609,9 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
         .update({ preferred_language: text === 'lang_kannada' ? 'kannada' : 'english' })
         .eq('id', rider.id);
       await resetSession(phone, { state: 'idle', role: 'rider' });
-      return sendR(phone, tpl.text(t('language_set', lang)), 'idle');
+      // Ack in the language just chosen, not the one in force before the change.
+      const chosen: Lang = text === 'lang_kannada' ? 'kannada' : 'english';
+      return sendR(phone, tpl.text(t('language_set', chosen)), 'idle');
     }
     return sendR(phone, tpl.languageMenu(lang), 'awaiting_language');
   }
@@ -839,16 +865,25 @@ function confirmDistance(d: Record<string, unknown>): number | null {
  * A Yes/No on a trip that is no longer the rider's to answer. Tell them where
  * it stands and drop the prompt, so the same buttons cannot be tapped again.
  */
-async function answerClosedTrip(phone: string, lang: Lang, tripId: string): Promise<void> {
+async function answerClosedTrip(
+  phone: string,
+  lang: Lang,
+  tripId: string,
+  retry?: RiderInput,
+): Promise<void> {
   const trip = await getTrip(tripId);
   await resetSession(phone, { state: 'idle', role: 'rider' });
   if (trip?.status === 'disputed') {
-    return sendR(phone, tpl.disputed(lang, (await getSettings()).helpline ?? '-'), 'idle', tripId);
+    return sendR(phone, tpl.disputed(lang, (await getSettings()).helpline), 'idle', tripId);
   }
   if (trip?.status === 'completed') return sendR(phone, tpl.riderPostComplete(lang), 'idle', tripId);
   if (trip?.status === 'cancelled' || trip?.status === 'expired') {
     return sendR(phone, tpl.officeClosed(lang, trip.status), 'idle', tripId);
   }
+  // Silence already closed this trip as `unconfirmed` (or it moved on some
+  // other way): it no longer owns the conversation. Run the message again as
+  // a fresh turn instead of swallowing it and showing a menu.
+  if (retry) return handleRiderMessage(phone, retry);
   return sendR(phone, tpl.riderMenu(lang), 'idle');
 }
 
@@ -870,7 +905,7 @@ async function sendConfirmCard(
     tpl.tripConfirm(
       lang,
       placeLabel((d.pickup_lat as number) ?? null, (d.pickup_lng as number) ?? null, (d.pickup_text as string) ?? null),
-      placeLabel((d.drop_lat as number) ?? null, (d.drop_lng as number) ?? null, (d.drop_text as string) ?? null),
+      placeLabel((d.drop_lat as number) ?? null, (d.drop_lng as number) ?? null, (d.drop_text as string) ?? null, 'Destination'),
       confirmDistance(d),
       scheduling,
     ),
@@ -910,9 +945,14 @@ async function createAndOpen(
   if (!pickupAt) {
     const { notified, failed } = await dispatchLeads(trip);
     if (notified === 0) {
-      // An outright send failure is ours, not "no autos here" - leave the trip
-      // open and let the window close it with an accurate message.
-      if (failed === 0) await noCoverExpire(trip);
+      // Nobody was actually reached. If no driver was even in range, expire as
+      // no-cover; if our sends failed, say so now (the trip stays open for the
+      // retry) instead of leaving the rider to wait out the window in silence.
+      if (failed === 0) {
+        await noCoverExpire(trip);
+      } else {
+        await sendR(phone, tpl.couldNotSend(lang), 'collecting_quotes', trip.id);
+      }
       return;
     }
     await sendR(phone, tpl.findingAuto(lang, trip.id, notified), 'collecting_quotes', trip.id);
@@ -950,7 +990,7 @@ async function showActiveTrip(
   // message (with the helpline) and drop to idle rather than nudging the rider
   // back into `trip_assigned`. The trip still blocks a new booking.
   if (trip.status === 'disputed') {
-    const help = (await getSettings()).helpline ?? '-';
+    const help = (await getSettings()).helpline;
     await resetSession(phone, { state: 'idle', role: 'rider' });
     return sendR(phone, tpl.disputed(lang, help), 'idle', trip.id);
   }
@@ -975,6 +1015,7 @@ async function showActiveTrip(
       name: driver?.name ?? '-',
       vehicle: driver?.vehicle_no ?? '-',
       phone: driver?.phone ?? '-',
+      code: pickupCodeLine(trip, lang),
     }),
   );
   await sendR(phone, body, stateFor, trip.id);

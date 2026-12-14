@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import path from 'node:path';
 import fs from 'node:fs';
 import { config } from './config';
+import { installEmulator } from './dev/emulator';
 import { AppError } from './lib/errors';
 import { adminRouter } from './routes/admin';
 import { healthRouter } from './routes/health';
@@ -18,6 +19,8 @@ app.use(cors());
 // body Meta sent, so re-serialising the parsed JSON would not match.
 app.use(
   express.json({
+    // The emulator accepts KYC images as base64; everything else stays small.
+    limit: config.whatsappEmulator ? '8mb' : '100kb',
     verify: (req, _res, buf) => {
       (req as Request & { rawBody?: Buffer }).rawBody = buf;
     },
@@ -27,6 +30,7 @@ app.use(
 app.use('/health', healthRouter);
 app.use('/webhook', webhookRouter);
 app.use('/api/admin', adminRouter);
+installEmulator(app);
 
 // ── Admin UI ───────────────────────────────────────────────────────────
 //

@@ -20,6 +20,10 @@ const T: Record<string, Entry> = {
   skip: { en: 'Skip', kn: 'ಬಿಡಿ' },
   yes: { en: 'Yes', kn: 'ಹೌದು' },
   no: { en: 'No', kn: 'ಇಲ್ಲ' },
+  report_problem: { en: 'Report a problem', kn: 'ಸಮಸ್ಯೆ ತಿಳಿಸಿ' },
+  yes_cancel_trip: { en: 'Yes, cancel trip', kn: 'ಹೌದು, ರದ್ದುಮಾಡಿ' },
+  keep_auto: { en: 'Keep my auto', kn: 'ನನ್ನ ಆಟೋ ಇರಲಿ' },
+  book_again: { en: 'Book again', kn: 'ಮತ್ತೆ ಬುಕ್ ಮಾಡಿ' },
   cancel: { en: 'Cancel', kn: 'ರದ್ದುಗೊಳಿಸಿ' },
   // Pickup and a driver's base must be a real location: matching runs on
   // coordinates. No "or type it" here - that is what left riders and drivers
@@ -124,6 +128,10 @@ const T: Record<string, Entry> = {
     kn: '*ಇಂದ*\n{pickup}\n\n*ಗೆ*\n{drop}{distance}',
   },
   confirm_distance: { en: '\n\n_About {distance}_', kn: '\n\n_ಸುಮಾರು {distance}_' },
+  quote_explain: {
+    en: 'Drivers quote their own prices. You choose. Pay the driver directly; VAuto does not collect the fare.',
+    kn: 'ಚಾಲಕರು ತಮ್ಮ ಬೆಲೆ ಹೇಳುತ್ತಾರೆ. ನೀವು ಆರಿಸಿ. ನೇರವಾಗಿ ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿ; VAuto ಹಣ ತೆಗೆದುಕೊಳ್ಳುವುದಿಲ್ಲ.',
+  },
   book_now: { en: 'Book now', kn: 'ಈಗಲೇ ಬುಕ್ ಮಾಡಿ' },
   cancel_booking: { en: 'Cancel booking', kn: 'ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಿ' },
   schedule: { en: 'Schedule', kn: 'ಮುಂಗಡವಾಗಿ ಬುಕ್ ಮಾಡಿ' },
@@ -139,10 +147,9 @@ const T: Record<string, Entry> = {
     kn: 'ಮುಂಜಾನೆ ಪ್ರಯಾಣ. ಇಂದು ರಾತ್ರಿಯೇ ಚಾಲಕರಿಗೆ ತಿಳಿಸುತ್ತೇವೆ — ಚಾಲಕ ಸಿಗುವುದು ಖಚಿತವಲ್ಲ, ದಯವಿಟ್ಟು ಪರ್ಯಾಯ ವ್ಯವಸ್ಥೆ ಇಟ್ಟುಕೊಳ್ಳಿ. ಯಾರೂ ತೆಗೆದುಕೊಳ್ಳದಿದ್ದರೆ ನಾವು ತಿಳಿಸುತ್ತೇವೆ.',
   },
   schedule_at_risk: {
-    en: 'No driver has taken your {time} pickup yet. Please arrange another way to get there, or call us: {phone}.',
-    kn: 'ನಿಮ್ಮ {time} ಪ್ರಯಾಣವನ್ನು ಇನ್ನೂ ಯಾವ ಚಾಲಕರೂ ತೆಗೆದುಕೊಂಡಿಲ್ಲ. ದಯವಿಟ್ಟು ಬೇರೆ ವ್ಯವಸ್ಥೆ ಮಾಡಿಕೊಳ್ಳಿ, ಅಥವಾ ನಮಗೆ ಕರೆ ಮಾಡಿ: {phone}.',
+    en: 'No driver has taken your {time} pickup yet. Please arrange another way to get there.',
+    kn: 'ನಿಮ್ಮ {time} ಪ್ರಯಾಣವನ್ನು ಇನ್ನೂ ಯಾವ ಚಾಲಕರೂ ತೆಗೆದುಕೊಂಡಿಲ್ಲ. ದಯವಿಟ್ಟು ಬೇರೆ ವ್ಯವಸ್ಥೆ ಮಾಡಿಕೊಳ್ಳಿ.',
   },
-  unknown_place: { en: 'Somewhere nearby', kn: 'ಹತ್ತಿರದಲ್ಲಿ ಎಲ್ಲೋ' },
 
   // Quotes
   finding_auto: {
@@ -150,12 +157,16 @@ const T: Record<string, Entry> = {
     kn: 'ಆಟೋ ಹುಡುಕಲಾಗುತ್ತಿದೆ. ಚಾಲಕರು ಬೆಲೆ ಹೇಳಿದಾಗ ನಿಮಗೆ ಸಂದೇಶ ಬರುತ್ತದೆ.',
   },
   finding_auto_told: {
-    en: 'We told {count} autos nearby. As they quote, you will see their prices here.',
-    kn: 'ಹತ್ತಿರದ {count} ಆಟೋಗಳಿಗೆ ಹೇಳಿದ್ದೇವೆ. ಬೆಲೆ ಹೇಳಿದಂತೆ ನಿಮಗೆ ಇಲ್ಲಿ ತಿಳಿಯುತ್ತದೆ.',
+    en: 'Request sent to {count} nearby drivers; no auto is booked yet. As they quote, you will see their prices here.',
+    kn: 'ಹತ್ತಿರದ {count} ಚಾಲಕರಿಗೆ ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ; ಇನ್ನೂ ಆಟೋ ಬುಕ್ ಆಗಿಲ್ಲ. ಅವರು ಬೆಲೆ ಹೇಳಿದಂತೆ ನಿಮಗೆ ಇಲ್ಲಿ ತಿಳಿಯುತ್ತದೆ.',
   },
   finding_auto_told_one: {
-    en: 'We told 1 auto nearby. As it quotes, you will see the price here.',
-    kn: 'ಹತ್ತಿರದ 1 ಆಟೋಗೆ ಹೇಳಿದ್ದೇವೆ. ಬೆಲೆ ಹೇಳಿದಂತೆ ನಿಮಗೆ ಇಲ್ಲಿ ತಿಳಿಯುತ್ತದೆ.',
+    en: 'Request sent to 1 nearby driver; no auto is booked yet. As it quotes, you will see the price here.',
+    kn: 'ಹತ್ತಿರದ 1 ಚಾಲಕರಿಗೆ ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ; ಇನ್ನೂ ಆಟೋ ಬುಕ್ ಆಗಿಲ್ಲ. ಬೆಲೆ ಹೇಳಿದಂತೆ ನಿಮಗೆ ಇಲ್ಲಿ ತಿಳಿಯುತ್ತದೆ.',
+  },
+  could_not_send: {
+    en: 'We could not send your request. Please try again, or contact us.',
+    kn: 'ನಿಮ್ಮ ವಿನಂತಿ ಕಳುಹಿಸಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ, ಅಥವಾ ನಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಿ.',
   },
   no_cover: {
     en: 'No autos cover this area right now. Try again in a little while.',
@@ -197,15 +208,17 @@ const T: Record<string, Entry> = {
 
   // Trip
   assigned_rider: {
-    en: '*{name}* is on the way\nAuto *{vehicle}*\n\n*Call* {phone}\n\nGive this code when the auto arrives\n*Code: {code}*',
-    kn: '*{name}* ಬರುತ್ತಿದ್ದಾರೆ\nಆಟೋ *{vehicle}*\n\n*ಕರೆ* {phone}\n\nಆಟೋ ಬಂದಾಗ ಈ ಕೋಡ್ ಹೇಳಿ\n*ಕೋಡ್: {code}*',
+    // "Booked", not "on the way": the driver has not tapped On the way yet.
+    en: '*Auto booked* - {name}\nAuto *{vehicle}*\n\n*Agreed fare:* {fare} - pay the driver directly\n*Call* {phone}\n\nGive this code when the auto arrives\n*Code: {code}*',
+    kn: '*ಆಟೋ ಬುಕ್ ಆಗಿದೆ* - {name}\nಆಟೋ *{vehicle}*\n\n*ಒಪ್ಪಿದ ಬಾಡಿಗೆ:* {fare} - ನೇರವಾಗಿ ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿ\n*ಕರೆ* {phone}\n\nಆಟೋ ಬಂದಾಗ ಈ ಕೋಡ್ ಹೇಳಿ\n*ಕೋಡ್: {code}*',
   },
+  agreed_fare: { en: 'Agreed fare: {fare} - pay the driver directly.', kn: 'ಒಪ್ಪಿದ ಬಾಡಿಗೆ: {fare} - ನೇರವಾಗಿ ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿ.' },
   driver_arrived: { en: '{name} has arrived.', kn: '{name} ಬಂದಿದ್ದಾರೆ.' },
   trip_started: { en: 'Trip started. Have a safe ride.', kn: 'ಪ್ರಯಾಣ ಆರಂಭವಾಗಿದೆ.' },
   done_confirm: { en: 'Did {name} drop you at your destination?', kn: '{name} ನಿಮ್ಮನ್ನು ಗಮ್ಯಸ್ಥಾನಕ್ಕೆ ತಲುಪಿಸಿದ್ದಾರಾ?' },
   disputed: {
-    en: 'Marked as disputed. Our office will call you. To reach us now, call: {phone}',
-    kn: 'ವಿವಾದಿತ ಎಂದು ಗುರುತಿಸಲಾಗಿದೆ. ನಮ್ಮ ಕಛೇರಿಯಿಂದ ಕರೆ ಬರುತ್ತದೆ. ಈಗಲೇ ಸಂಪರ್ಕಿಸಲು ಕರೆ ಮಾಡಿ: {phone}',
+    en: 'We have noted your problem. Our office will call you.',
+    kn: 'ನಿಮ್ಮ ಸಮಸ್ಯೆಯನ್ನು ಗಮನಿಸಿದ್ದೇವೆ. ನಮ್ಮ ಕಛೇರಿಯಿಂದ ಕರೆ ಬರುತ್ತದೆ.',
   },
   dispute_resolved: {
     en: 'Our office has reviewed your trip and closed it. You can book again whenever you like. Thanks for your patience.',
@@ -238,8 +251,22 @@ const T: Record<string, Entry> = {
     kn: 'ಪ್ರಯಾಣ ಆರಂಭವಾಗಿದೆ, ರದ್ದು ಮಾಡಲು ಆಗುವುದಿಲ್ಲ.',
   },
   trip_status: {
-    en: 'Your trip is {status}. {name} - {vehicle}. Call: {phone}',
-    kn: 'ನಿಮ್ಮ ಪ್ರಯಾಣ {status}. {name} - {vehicle}. ಕರೆ ಮಾಡಿ: {phone}',
+    en: 'Your trip is {status}. {name} - {vehicle}. Call: {phone}{code}',
+    kn: 'ನಿಮ್ಮ ಪ್ರಯಾಣ {status}. {name} - {vehicle}. ಕರೆ ಮಾಡಿ: {phone}{code}',
+  },
+  trip_status_code: { en: '\n\nPickup code: *{code}*', kn: '\n\nಪಿಕಪ್ ಕೋಡ್: *{code}*' },
+  driver_no_show: {
+    en: 'Your auto has not started yet. You can wait, or we can find another auto.',
+    kn: 'ನಿಮ್ಮ ಆಟೋ ಇನ್ನೂ ಆರಂಭವಾಗಿಲ್ಲ. ಕಾಯಬಹುದು, ಅಥವಾ ನಾವು ಬೇರೆ ಆಟೋ ಹುಡುಕುತ್ತೇವೆ.',
+  },
+  find_another_auto: { en: 'Find another auto', kn: 'ಬೇರೆ ಆಟೋ ಹುಡುಕಿ' },
+  rider_driver_locked: {
+    en: 'Your driver could not start the ride. Our office has been informed and will help.',
+    kn: 'ನಿಮ್ಮ ಚಾಲಕ ಪ್ರಯಾಣ ಆರಂಭಿಸಲಾಗಿಲ್ಲ. ನಮ್ಮ ಕಛೇರಿಗೆ ತಿಳಿಸಲಾಗಿದೆ, ಸಹಾಯ ಮಾಡುತ್ತದೆ.',
+  },
+  driver_arrived_code: {
+    en: '{name} has arrived. Check the auto number, then tell the driver this code: *{code}*',
+    kn: '{name} ಬಂದಿದ್ದಾರೆ. ಆಟೋ ನಂಬರ್ ನೋಡಿ, ನಂತರ ಚಾಲಕರಿಗೆ ಈ ಕೋಡ್ ಹೇಳಿ: *{code}*',
   },
   trip_status_open: { en: 'being booked', kn: 'ಬುಕ್ ಆಗುತ್ತಿದೆ' },
   trip_status_assigned: { en: 'assigned to a driver', kn: 'ಚಾಲಕರಿಗೆ ನಿಗದಿಯಾಗಿದೆ' },
@@ -291,8 +318,8 @@ const T: Record<string, Entry> = {
     kn: 'ನಿಮ್ಮ ದಾಖಲೆಗಳು ಪರಿಶೀಲನೆಯಾಗಿವೆ. ಈಗ ನಿಮಗೆ ಪ್ರಯಾಣಗಳು ಬರುತ್ತವೆ.\n\nಸೇರುವುದು ಉಚಿತ, ಸದ್ಯ ಬಳಸುವುದೂ ಉಚಿತ. ಬದಲಾವಣೆ ಬಗ್ಗೆ ನಾವು ಮೊದಲೇ ತಿಳಿಸುತ್ತೇವೆ — ಮುನ್ಸೂಚನೆ ಇಲ್ಲದೆ ಎಂದೂ ಶುಲ್ಕ ವಿಧಿಸುವುದಿಲ್ಲ. ಯಾವಾಗ ಬೇಕಾದರೂ HELP ಎಂದು ಕಳುಹಿಸಿ.',
   },
   kyc_rejected: {
-    en: 'Your documents were not approved. Please contact the office. Call us: {phone}',
-    kn: 'ನಿಮ್ಮ ದಾಖಲೆಗಳು ಅನುಮೋದನೆ ಆಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಕಛೇರಿಗಯನ್ನು ಸಂಪರ್ಕಿಸಿ. ನಮಗೆ ಕರೆ ಮಾಡಿ: {phone}',
+    en: 'Your documents were not approved. Please contact the office.',
+    kn: 'ನಿಮ್ಮ ದಾಖಲೆಗಳು ಅನುಮೋದನೆ ಆಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಕಛೇರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ.',
   },
   post_complete: {
     en: 'Thanks for using VAuto! Just say Hi when you need another auto. Or say Language / ಭಾಷೆ to switch.',
@@ -316,8 +343,8 @@ const T: Record<string, Entry> = {
     kn: 'ಡ್ರಾಪ್ ಲೊಕೇಶನ್ ಗೆ ದಾರಿ ತೋರಿಸಲು ಒತ್ತಿರಿ.',
   },
   driver_setup_by_office: {
-    en: 'Thanks. Our office will finish setting you up and call you. You will get trip requests here once approved.',
-    kn: 'ಧನ್ಯವಾದ. ನಮ್ಮ ಕಛೇರಿ ನಿಮ್ಮ ಸೆಟಪ್ ಪೂರ್ಣಗೊಳಿಸಿ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತದೆ. ಅನುಮೋದನೆಯ ನಂತರ ಇಲ್ಲಿಗೆ ಪ್ರಯಾಣ ವಿನಂತಿಗಳು ಬರುತ್ತವೆ.',
+    en: 'Welcome to VAuto!\n\nOur office will finish your setup and call you. After you are approved, trip requests arrive here on WhatsApp:\n• Expect a few a day at first, more as riders join.\n• To quote, tap *Quote* on a request or just reply with your price, like 70.\n• The rider picks one driver. If it is you, you get the pickup code and the rider\'s number.\n\nKeep this chat open - it is how we reach you.',
+    kn: 'ವಿಆಟೋಗೆ ಸ್ವಾಗತ!\n\nನಿಮ್ಮ ಸೆಟಪ್ ಪೂರ್ಣಗೊಳಿಸಲು ನಮ್ಮ ಕಛೇರಿ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತದೆ. ಅನುಮೋದನೆಯ ನಂತರ ಪ್ರಯಾಣ ವಿನಂತಿಗಳು ಇಲ್ಲಿಗೆ ಬರುತ್ತವೆ:\n• ಆರಂಭದಲ್ಲಿ ದಿನಕ್ಕೆ ಕೆಲವು; ಪ್ರಯಾಣಿಕರು ಹೆಚ್ಚಾದಂತೆ ಹೆಚ್ಚು.\n• ಬೆಲೆ ಹೇಳಲು ವಿನಂತಿಯ ಮೇಲೆ *ಬೆಲೆ ಹೇಳಿ* ಒತ್ತಿ ಅಥವಾ 70 ಎಂಬಂತೆ ನಿಮ್ಮ ಬೆಲೆ ಕಳುಹಿಸಿ.\n• ಪ್ರಯಾಣಿಕರು ಒಬ್ಬ ಚಾಲಕನನ್ನು ಆರಿಸುತ್ತಾರೆ. ನೀವು ಆಯ್ಕೆಯಾದರೆ ಪಿಕಪ್ ಕೋಡ್ ಮತ್ತು ಪ್ರಯಾಣಿಕರ ಫೋನ್ ಸಂಖ್ಯೆ ಸಿಗುತ್ತದೆ.\n\nಈ ಚಾಟ್ ತೆರೆದಿಡಿ - ನಾವು ನಿಮ್ಮನ್ನು ಇಲ್ಲಿಯೇ ಸಂಪರ್ಕಿಸುತ್ತೇವೆ.',
   },
   quote_btn: { en: 'Quote', kn: 'ಬೆಲೆ ಹೇಳಿ' },
   quote_hint: { en: 'Click "Quote" or just reply with your price, like 70.', kn: '"ಬೆಲೆ ಹೇಳಿ" ಒತ್ತಿ ಅಥವಾ ನಿಮ್ಮ ಬೆಲೆಯನ್ನೇ ಕಳುಹಿಸಿ, ಉದಾ 70.' },
@@ -374,8 +401,8 @@ const T: Record<string, Entry> = {
   otp_ok: { en: 'Trip started.', kn: 'ಪ್ರಯಾಣ ಆರಂಭವಾಗಿದೆ.' },
   otp_wrong: { en: 'Wrong code. Try again.', kn: 'ತಪ್ಪಾದ ಕೋಡ್. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' },
   otp_blocked: {
-    en: 'Too many wrong codes. Please call the office. Call us: {phone}',
-    kn: 'ತುಂಬಾ ತಪ್ಪಾದ ಕೋಡ್‌ಗಳು. ದಯವಿಟ್ಟು ಕಚೇರಿಗೆ ಕರೆ ಮಾಡಿ. ನಮಗೆ ಕರೆ ಮಾಡಿ: {phone}',
+    en: 'Too many wrong codes. Please call the office.',
+    kn: 'ತುಂಬಾ ತಪ್ಪಾದ ಕೋಡ್‌ಗಳು. ದಯವಿಟ್ಟು ಕಚೇರಿಗೆ ಕರೆ ಮಾಡಿ.',
   },
   ask_done: { en: 'Send DONE when you drop the rider.', kn: 'ಪ್ರಯಾಣಿಕರನ್ನು ಬಿಟ್ಟ ಮೇಲೆ DONE ಕಳುಹಿಸಿ.' },
   rate_rider: { en: 'Rate {rider} - how was the trip?', kn: '{rider} ಗೆ ರೇಟಿಂಗ್ - ಪ್ರಯಾಣ ಹೇಗಿತ್ತು?' },
@@ -449,4 +476,13 @@ export function t(key: string, lang: Lang, vars: Record<string, string | number>
 
 export function langOf(value: string | null | undefined): Lang {
   return value === 'english' ? 'english' : 'kannada';
+}
+
+/**
+ * The "call us" tail of a message. Empty when no helpline is configured, so a
+ * message never renders "call: -".
+ */
+export function callSuffix(lang: Lang, phone: string | null | undefined): string {
+  if (!phone) return '';
+  return lang === 'kannada' ? ` ನಮಗೆ ಕರೆ ಮಾಡಿ: ${phone}.` : ` Call us: ${phone}.`;
 }

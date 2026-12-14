@@ -5,25 +5,6 @@ Known gaps. Split by when they must be fixed.
 ## Before public launch
 
 
-- [ ] **Quote and pickup confirmation copy.** Show distance with its unit, never
-  raw coordinates ("Pickup pin shared" instead), and remove "Somewhere nearby".
-  Source: `docs/reviews/product-simplicity-review.md`.
-
-- [ ] **Cancel and ride-end rules.** Cancellation is final on confirm, with the
-  reason optional afterwards. A rider who doesn't answer "has your trip
-  finished?" becomes `unconfirmed` and stops blocking; only **Report a problem**
-  opens a dispute. Source: `docs/reviews/product-simplicity-review.md`, items 4
-  and 5.
-
-- [ ] **Pickup code valid through pickup.** The one-hour expiry should not end
-  an immediate booking while the driver is still on the way. Repeat the code on
-  arrival and on status requests. Source: the simplicity review.
-
-- [ ] **Help reaches a person.** Help alerts sent outside WhatsApp's 24-hour
-  window are dropped by Meta (`server/src/lib/help.ts`). Fix this and test Help
-  outside the window before launch. Never show "call: -" when the helpline is
-  unset.
-
 - [ ] **Office-assisted driver onboarding.** Launch with in-person setup and
   one short welcome message that says what to expect, roughly how many leads to
   expect, and how to quote.
@@ -42,17 +23,6 @@ Known gaps. Split by when they must be fixed.
 Scheduling is off at launch (`scheduling_enabled = false`). These items must be
 fixed **before the setting is turned on**. Found in the flow audit, reproduced
 against the local stack where noted.
-
-- [ ] **OTP expires before a scheduled ride starts.** `acceptQuote()` creates
-  `trip_otps` with `expires_at = now + 1h` (`server/src/lib/matching.ts`), and
-  pg_cron deletes rows past `expires_at` every 5 minutes
-  (`server/supabase/schema.sql`, `v3-cleanup`). A scheduled trip is assigned the
-  evening before pickup, so its code is gone by the time the driver arrives. The
-  driver is then told every code is wrong. Reproduced: deleting the `trip_otps`
-  row leaves a driver's correct code rejected (trip stays `arrived`).
-  Fix: do not time-expire the code. Delete it when the trip closes, and make
-  sure it exists in the `arrived` branch (`server/src/state/flows/driver.ts`).
-  Test: a trip assigned 12h before pickup can still be started.
 
 - [ ] **Scheduler ignores the scheduling switch.** `runSchedulerTick()` dispatches
   any open trip with `pickup_at` set (`server/src/scheduler.ts`, step 1) without

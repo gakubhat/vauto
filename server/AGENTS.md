@@ -28,6 +28,8 @@ npm run deploy       # preflight + fly deploy + verify (docs/deploy.md)
 npm test             # fast, DB-free suites only
 npm run test:all     # everything incl. DB flows (see server/tests/AGENTS.md)
 npm run sim          # CLI simulator (docs/testing.md)
+npm run emu          # browser WhatsApp emulator at /emu (docs/testing.md)
+npm run local        # Supabase + API/emulator + admin UI in one command
 npm run check:docs   # docs-vs-code drift guard
 npm run check:whatsapp   # validate the access token
 npm run tunnel       # ngrok + print the Meta callback URL

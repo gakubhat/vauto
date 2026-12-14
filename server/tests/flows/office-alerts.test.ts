@@ -13,11 +13,13 @@ import {
   riderStepAs,
   seedDriver,
   seedRider,
+  setFailNextSends,
   setHelpline,
   setOfficeNumber,
   setupMockSendMessage,
   truncateAll,
 } from '../engine';
+import { runSchedulerTick } from '../../src/scheduler';
 
 /**
  * A help request must actually reach a human.
@@ -159,6 +161,41 @@ describe('office alerts', () => {
     await seedRider();
     await riderStep({ text: 'help' });
     expect(bodiesTo(RIDER_PHONE).length).toBeGreaterThan(0);
+  }, 60000);
+
+  it('records alerted_at only when the office send was accepted', async () => {
+    await seedRider();
+    // The office send is rejected (as outside the 24h window).
+    setFailNextSends(1);
+    await riderStep({ text: 'help' });
+
+    const { data: after } = await supabaseAdmin
+      .from('help_requests')
+      .select('alerted_at, alert_attempts, last_alert_at')
+      .eq('phone', RIDER_PHONE)
+      .is('closed_at', null)
+      .single();
+    // The request exists, was attempted, but is NOT marked as delivered.
+    expect(after?.alerted_at).toBeNull();
+    expect(after?.alert_attempts).toBe(1);
+    expect(after?.last_alert_at).toBeTruthy();
+
+    // The scheduler retries an unalerted request and marks it once accepted.
+    // Retries back off for 15 minutes, so move the failed attempt into the past.
+    await supabaseAdmin
+      .from('help_requests')
+      .update({ last_alert_at: new Date(Date.now() - 60 * 60_000).toISOString() })
+      .eq('phone', RIDER_PHONE)
+      .is('closed_at', null);
+    await runSchedulerTick();
+    const { data: retried } = await supabaseAdmin
+      .from('help_requests')
+      .select('alerted_at, alert_attempts')
+      .eq('phone', RIDER_PHONE)
+      .is('closed_at', null)
+      .single();
+    expect(retried?.alerted_at).toBeTruthy();
+    expect(retried?.alert_attempts).toBe(2);
   }, 60000);
 });
 

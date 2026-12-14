@@ -38,10 +38,26 @@ export function resetCapture(): void {
   msgIdx = 0;
 }
 
+/**
+ * How many of the next sends WhatsApp should reject (a non-ok Response, as the
+ * real transport returns outside the 24h window). Zero by default; set it in a
+ * test that must prove a failed send is not counted as delivered.
+ */
+export let failNextSends = 0;
+export function setFailNextSends(n: number): void {
+  failNextSends = n;
+}
+
 /** The replacement sendMessage. Used by vitest (vi.mock) and by the CLI. */
 export function makeMockSendMessage(): (to: string, msg: OutMessage) => Promise<Response> {
   return async (to: string, msg: OutMessage): Promise<Response> => {
     messageLog.push({ idx: msgIdx++, to, msg });
+    // Still logged (the real transport writes the outbound row first), but the
+    // response says it was not accepted.
+    if (failNextSends > 0) {
+      failNextSends -= 1;
+      return { ok: false, status: 400 } as unknown as Response;
+    }
     return { ok: true, status: 200 } as unknown as Response;
   };
 }

@@ -217,6 +217,21 @@ npm test                                            # fast, DB-free suites
 npm run sim -- --phone +919999000001 --as rider      # interactive REPL
 npm run sim -- --script scripts/rider-demo.txt       # scripted replay
 npm run test:flows                                  # DB-backed flows (needs the local stack)
+npm run emu                                         # browser WhatsApp emulator on :3000
 ```
 
-See `docs/testing.md`.
+One command starts the whole local test environment - local Supabase, the API
+with the WhatsApp emulator, and the admin dashboard:
+
+```bash
+cd server && npm run local        # or: bash scripts/dev-local.sh
+npm run local -- --seed          # same, and wipe + reseed Dharwad first
+```
+
+It prints the three URLs (admin `:5173`, emulator `/emu` on `:3000`) and stops
+everything on Ctrl-C. It refuses to start if `:3000` or `:5173` is taken, or if
+`TEST_SUPABASE_*` is missing, so it can never fall back to the live database.
+The scheduler is off by default; `SCHEDULER_ENABLED=true npm run local` turns
+it back on.
+
+See `docs/testing.md` for the emulator and the suites.

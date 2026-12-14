@@ -92,6 +92,9 @@ export const config = {
   // On: the full self-signup, ending pending after radius and KYC.
   driverSelfSignup: optionalBool('DRIVER_SELF_SIGNUP', false),
 
+  // Serve the browser WhatsApp emulator at /emu and capture outbound sends
+  // instead of calling Meta. Development only - never enable it in production.
+  whatsappEmulator: optionalBool('WHATSAPP_EMULATOR', false),
+
   defaultRadiusKm: optionalInt('DEFAULT_RADIUS_KM', 3),
-  otpTtlSeconds: optionalInt('TRIP_OTP_TTL_SECONDS', 3600),
 };

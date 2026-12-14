@@ -27,8 +27,11 @@ export async function send(
     rawPayload: msg as unknown as Record<string, unknown>,
   });
   try {
-    await sendMessage(phone, msg);
-    return true;
+    const res = await sendMessage(phone, msg);
+    // The transport does not throw on a Meta error - it logs and returns the
+    // non-ok Response - so "accepted" must be read from the response, not the
+    // absence of an exception.
+    return res.ok !== false;
   } catch (e) {
     console.error('[SEND ERROR]', phone, e);
     return false;

@@ -109,7 +109,7 @@ export async function closeTripByOffice(
     if (resolvingDispute) {
       await resolveDispute(trip, status, note);
     } else if (status === 'disputed') {
-      await send(rider.phone, 'rider', tpl.disputed(lang, settings.helpline ?? '-'), {
+      await send(rider.phone, 'rider', tpl.disputed(lang, settings.helpline), {
         tripId: trip.id,
       });
     } else {

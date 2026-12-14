@@ -44,7 +44,7 @@ export async function notifyDriverOfApproval(
   await send(
     driver.phone,
     'driver',
-    tpl.kycRejected(lang, (await getSettings()).helpline ?? '-'),
+    tpl.kycRejected(lang, (await getSettings()).helpline),
     { sessionState: 'idle' },
   );
 }

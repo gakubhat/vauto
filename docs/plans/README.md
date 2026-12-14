@@ -13,8 +13,10 @@ Load only one topic folder at a time. Start from its plan, follow its **Related*
 | Topic | Plan | Status | Depends on |
 |---|---|---|---|
 | launch | [launch-simplification](launch/launch-simplification.md) (umbrella) | active | - |
-| launch | [launch-readiness](launch/launch-readiness.md) | proposed | - |
+| launch | [launch-readiness](launch/launch-readiness.md) | active | - |
 | system | [simulated-users](system/simulated-users.md) | proposed | - |
+| driver-app | [pwa](driver-app/pwa.md) | proposed | - |
+| admin | [mobile-admin](admin/mobile-admin.md) | active | - |
 
 ## Rules
 

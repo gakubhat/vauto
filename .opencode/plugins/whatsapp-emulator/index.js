@@ -1,0 +1,164 @@
+/**
+ * WhatsApp emulator tools.
+ *
+ * Wraps the local emulator's HTTP API (see docs/testing.md) so an agent can act
+ * as a rider or driver and read the replies in the same turn. The emulator must
+ * be running - `cd server && npm run local` starts it with the admin UI.
+ *
+ * Plain object export on purpose: no dependency on @opencode/plugin, so the
+ * same file loads in any V2 install.
+ */
+
+const DEFAULT_BASE = 'http://localhost:3000';
+
+function baseUrl(ctx) {
+  return ctx?.options?.baseUrl ?? process.env.EMULATOR_URL ?? DEFAULT_BASE;
+}
+
+async function call(ctx, path, init) {
+  const res = await fetch(`${baseUrl(ctx)}${path}`, init);
+  const text = await res.text();
+  if (!res.ok) throw new Error(`emulator ${path} -> ${res.status}: ${text}`);
+  return text ? JSON.parse(text) : {};
+}
+
+function json(value) {
+  return { content: JSON.stringify(value, null, 2) };
+}
+
+const PHONE = {
+  type: 'string',
+  description: 'E.164 phone of the simulated user, e.g. +919980000001',
+};
+
+export default {
+  id: 'whatsapp-emulator',
+
+  async setup(ctx) {
+    await ctx.tool.transform((editor) => {
+      editor.namespace({
+        name: 'emu',
+        description: 'Drive the local WhatsApp emulator as a simulated rider or driver',
+      });
+
+      editor.add({
+        name: 'send',
+        description:
+          'Send one action as a simulated WhatsApp user (text, button tap, list tap, location or image) and return the bot replies of that turn plus the session state.',
+        input: {
+          type: 'object',
+          properties: {
+            phone: PHONE,
+            kind: {
+              type: 'string',
+              enum: ['text', 'button', 'list', 'location', 'image'],
+              description: 'Defaults to text',
+            },
+            text: { type: 'string', description: 'For kind=text' },
+            id: { type: 'string', description: 'For kind=button/list: the reply id' },
+            title: {
+              type: 'string',
+              description: 'For kind=button/list: the label shown in the UI',
+            },
+            lat: { type: 'number', description: 'For kind=location' },
+            lng: { type: 'number', description: 'For kind=location' },
+            name: { type: 'string', description: 'Optional location label' },
+            address: { type: 'string', description: 'Optional location address' },
+            filename: { type: 'string', description: 'For kind=image' },
+            mimeType: { type: 'string', description: 'For kind=image, e.g. image/jpeg' },
+            dataBase64: {
+              type: 'string',
+              description: 'For kind=image: the file bytes, base64 (no data: prefix)',
+            },
+          },
+          required: ['phone'],
+          additionalProperties: false,
+        },
+        options: { namespace: 'emu', codemode: true },
+        execute: async (input, context) => {
+          const { phone, ...rest } = input;
+          const body = { phone, ...rest };
+          return json(
+            await call(ctx, '/emu/api/turn', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(body),
+              signal: context?.signal,
+            }),
+          );
+        },
+      });
+
+      editor.add({
+        name: 'read',
+        description:
+          'Read the transcript for one simulated user, oldest to newest. Without after, returns the newest events; with after, everything newer than that sequence number.',
+        input: {
+          type: 'object',
+          properties: {
+            phone: PHONE,
+            after: { type: 'number', description: 'Only events with a larger seq' },
+            limit: { type: 'number', description: 'Max events (default 200, cap 500)' },
+          },
+          required: ['phone'],
+          additionalProperties: false,
+        },
+        options: { namespace: 'emu', codemode: true },
+        execute: async (input, context) => {
+          const query = new URLSearchParams({ phone: input.phone });
+          if (input.after !== undefined) query.set('after', String(input.after));
+          if (input.limit !== undefined) query.set('limit', String(input.limit));
+          return json(
+            await call(ctx, `/emu/api/messages?${query}`, { signal: context?.signal }),
+          );
+        },
+      });
+
+      editor.add({
+        name: 'state',
+        description:
+          'Read the session (role, state, data) and the rider/driver record for a phone.',
+        input: {
+          type: 'object',
+          properties: { phone: PHONE },
+          required: ['phone'],
+          additionalProperties: false,
+        },
+        options: { namespace: 'emu', codemode: true },
+        execute: async (input, context) => {
+          const query = new URLSearchParams({ phone: input.phone });
+          return json(await call(ctx, `/emu/api/state?${query}`, { signal: context?.signal }));
+        },
+      });
+
+      editor.add({
+        name: 'users',
+        description: 'List the riders and drivers already in the database (usable phone numbers).',
+        input: { type: 'object', properties: {}, additionalProperties: false },
+        options: { namespace: 'emu', codemode: true },
+        execute: async (_input, context) =>
+          json(await call(ctx, '/emu/api/users', { signal: context?.signal })),
+      });
+
+      editor.add({
+        name: 'open',
+        description:
+          'Build the emulator board URL for one or more phones. Open it with the browser tool to watch the conversation live.',
+        input: {
+          type: 'object',
+          properties: {
+            phones: { type: 'array', items: { type: 'string' }, minItems: 1 },
+          },
+          required: ['phones'],
+          additionalProperties: false,
+        },
+        options: { namespace: 'emu', codemode: true },
+        execute: async (input) => {
+          const query = new URLSearchParams();
+          for (const phone of input.phones) query.append('phone', phone);
+          return json({ url: `${baseUrl(ctx)}/emu?${query}` });
+        },
+      });
+    });
+  },
+};

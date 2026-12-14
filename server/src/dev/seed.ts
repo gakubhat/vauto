@@ -5,10 +5,13 @@
  *
  * It refuses to run unless TEST_SUPABASE_* point at a throwaway database
  * (the same destructive guard the test suites use), so it can never touch the
- * live project. Everything it writes is fake: two towns, landmarks, drivers
- * with coverage, riders, and a spread of trips in every status so the
- * dashboard, lists, maps and analytics all have something to show.
+ * live project. Everything it writes is fake: Dharwad with its pickup
+ * hotspots, approved drivers and riders scattered across the city, and a
+ * spread of trips in every status so the dashboard, lists, maps and analytics
+ * all have something to show.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { v4 as uuid } from 'uuid';
 import { supabaseAdmin } from '../supabase/client';
 import { assertDestructiveAllowed } from '../../tests/harness';
@@ -17,41 +20,85 @@ const now = Date.now();
 const iso = (msAgo: number): string => new Date(now - msAgo).toISOString();
 const MIN = 60_000;
 const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
 
-// Two towns far enough apart that their circles do not overlap.
-const TOWNS = [
-  {
-    name: 'Hosapete',
-    name_kn: 'ಹೊಸಪೇಟೆ',
-    centre_lat: 15.2689,
-    centre_lng: 76.3909,
-    radius_km: 15,
-  },
-  {
-    name: 'Kottur',
-    name_kn: 'ಕೊಟ್ಟೂರು',
-    centre_lat: 15.2,
-    centre_lng: 76.3,
-    radius_km: 12,
-  },
-];
+const TOWN = {
+  name: 'Dharwad',
+  name_kn: 'ಧಾರವಾಡ',
+  centre_lat: 15.452222,
+  centre_lng: 74.998856,
+  radius_km: 4,
+};
 
-const LANDMARKS: Array<[townIndex: number, name: string, nameKn: string | null, dLat: number, dLng: number]> = [
-  [0, 'Bus Stand', 'ಬಸ್ ನಿಲ್ದಾಣ', 0.0021, 0.0033],
-  [0, 'Hospital', 'ಆಸ್ಪತ್ರೆ', -0.004, 0.001],
-  [0, 'Gandhi Circle', 'ಗಾಂಧಿ ವೃತ್ತ', 0.0015, -0.002],
-  [0, 'Railway Station', 'ರೈಲ್ವೆ ನಿಲ್ದಾಣ', 0.006, 0.004],
-  [1, 'Market', 'ಸಂತೆ', 0.001, 0.002],
-  [1, 'College', 'ಕಾಲೇಜು', -0.003, -0.001],
-];
+// ── Pickup hotspots ──
+
+interface Hotspot {
+  name: string;
+  nameKn: string | null;
+  lat: number;
+  lng: number;
+  sortOrder: number;
+}
+
+function parseCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let value = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') {
+        value += '"';
+        i++;
+      } else if (ch === '"') {
+        quoted = false;
+      } else {
+        value += ch;
+      }
+    } else if (ch === '"') {
+      quoted = true;
+    } else if (ch === ',') {
+      out.push(value);
+      value = '';
+    } else {
+      value += ch;
+    }
+  }
+  out.push(value);
+  return out.map((v) => v.trim());
+}
+
+function loadHotspots(): Hotspot[] {
+  const file = path.resolve(
+    process.cwd(),
+    '../seed_data/Dharwad/dharwad_auto_pickup_hotspots-v2.csv',
+  );
+  const lines = fs
+    .readFileSync(file, 'utf8')
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== '');
+  // Header: name,name_kn,lat,lng,sort_order
+  return lines.slice(1).map((line, i) => {
+    const [name, nameKn, lat, lng, sortOrder] = parseCsvLine(line);
+    return {
+      name,
+      nameKn: nameKn || null,
+      lat: Number(lat),
+      lng: Number(lng),
+      sortOrder: Number(sortOrder) || i + 1,
+    };
+  });
+}
+
+const HOTSPOTS = loadHotspots();
+
+// ── People ──
 
 interface DriverSeed {
   phone: string;
   name: string;
   vehicle: string;
-  town: number;
-  dLat: number;
-  dLng: number;
+  hotspot: number;
   radius: number;
   approved?: boolean;
   lapsed?: boolean;
@@ -59,48 +106,50 @@ interface DriverSeed {
 }
 
 const DRIVERS: DriverSeed[] = [
-  { phone: '+919990000001', name: 'Ramesh', vehicle: 'KA-35-1001', town: 0, dLat: 0.001, dLng: 0.001, radius: 5, gone: true },
-  { phone: '+919990000002', name: 'Suresh', vehicle: 'KA-35-1002', town: 0, dLat: -0.003, dLng: 0.002, radius: 3 },
-  { phone: '+919990000003', name: 'Mahesh', vehicle: 'KA-35-1003', town: 0, dLat: 0.004, dLng: -0.002, radius: 8, gone: true },
-  { phone: '+919990000004', name: 'Lakshmi', vehicle: 'KA-35-1004', town: 0, dLat: 0, dLng: 0.005, radius: 5, approved: false },
-  { phone: '+919990000005', name: 'Basava', vehicle: 'KA-35-1005', town: 1, dLat: 0.002, dLng: 0.001, radius: 5, gone: true },
-  { phone: '+919990000006', name: 'Ganga', vehicle: 'KA-35-1006', town: 1, dLat: -0.001, dLng: -0.002, radius: 3, lapsed: true },
+  { phone: '+919990000001', name: 'Ramesh Naik', vehicle: 'KA-25-1001', hotspot: 2, radius: 4, gone: true },
+  { phone: '+919990000002', name: 'Suresh Patil', vehicle: 'KA-25-1002', hotspot: 7, radius: 3 },
+  { phone: '+919990000003', name: 'Mahesh Kulkarni', vehicle: 'KA-25-1003', hotspot: 12, radius: 5, gone: true },
+  { phone: '+919990000004', name: 'Lakshmi Hegde', vehicle: 'KA-25-1004', hotspot: 17, radius: 4 },
+  { phone: '+919990000005', name: 'Basava Reddy', vehicle: 'KA-25-1005', hotspot: 22, radius: 4, gone: true },
+  { phone: '+919990000006', name: 'Ganga Shetty', vehicle: 'KA-25-1006', hotspot: 27, radius: 3, lapsed: true },
+  { phone: '+919990000007', name: 'Irfan Mulla', vehicle: 'KA-25-1007', hotspot: 31, radius: 4 },
+  { phone: '+919990000008', name: 'Savita Kamble', vehicle: 'KA-25-1008', hotspot: 5, radius: 4, gone: true },
 ];
 
-// Enough riders that every *active* trip (open/assigned/in_progress/disputed)
-// has its own rider - one_active_trip_per_rider is enforced by the database.
 const RIDERS = [
-  { phone: '+919980000001', name: 'Anita', town: 0 },
-  { phone: '+919980000002', name: 'Kiran', town: 0 },
-  { phone: '+919980000003', name: 'Meena', town: 0 },
-  { phone: '+919980000004', name: 'Prakash', town: 1 },
-  { phone: '+919980000005', name: 'Ravi', town: 0 },
-  { phone: '+919980000006', name: 'Divya', town: 1 },
+  { phone: '+919980000001', name: 'Anita Desai', hotspot: 0 },
+  { phone: '+919980000002', name: 'Kiran Bhat', hotspot: 4 },
+  { phone: '+919980000003', name: 'Meena Joshi', hotspot: 9 },
+  { phone: '+919980000004', name: 'Prakash Rao', hotspot: 14 },
+  { phone: '+919980000005', name: 'Ravi Shetty', hotspot: 19 },
+  { phone: '+919980000006', name: 'Divya Pai', hotspot: 24 },
+  { phone: '+919980000007', name: 'Sunil Gouda', hotspot: 29 },
+  { phone: '+919980000008', name: 'Shruti Kulkarni', hotspot: 33 },
 ];
 
-// status, town, rider index, driver index (null = none), minutes ago, quoted
-// paise, and (landmark) the LANDMARKS row index the rider tapped, if any.
+// Only finished trips. Active ones (open / assigned / in_progress / disputed)
+// would block that rider from starting a fresh conversation in the emulator,
+// and with no chat history there is nothing to explain why. A live trip should
+// come from actually using the bot.
 const TRIPS: Array<{
   status: string;
-  town: number;
   rider: number;
   driver: number | null;
   minutesAgo: number;
   quoted: number | null;
-  landmark?: number;
+  hotspot?: number;
 }> = [
-  { status: 'completed', town: 0, rider: 0, driver: 0, minutesAgo: 30, quoted: 6000, landmark: 0 },
-  { status: 'completed', town: 0, rider: 1, driver: 0, minutesAgo: 20 * 60, quoted: 8000, landmark: 0 },
-  { status: 'completed', town: 0, rider: 2, driver: 2, minutesAgo: 26 * 60, quoted: 5500, landmark: 1 },
-  { status: 'completed', town: 1, rider: 3, driver: 4, minutesAgo: 2 * 60, quoted: 7000, landmark: 4 },
-  { status: 'in_progress', town: 0, rider: 4, driver: 2, minutesAgo: 15, quoted: 9000, landmark: 0 },
-  { status: 'assigned', town: 0, rider: 1, driver: 0, minutesAgo: 8, quoted: 6500 },
-  { status: 'open', town: 0, rider: 2, driver: null, minutesAgo: 5, quoted: null, landmark: 2 },
-  { status: 'open', town: 1, rider: 5, driver: null, minutesAgo: 3, quoted: null, landmark: 4 },
-  { status: 'disputed', town: 0, rider: 0, driver: 2, minutesAgo: 3 * 60, quoted: 12000, landmark: 0 },
-  { status: 'expired', town: 0, rider: 1, driver: null, minutesAgo: 40, quoted: null, landmark: 3 },
-  { status: 'expired', town: 1, rider: 3, driver: null, minutesAgo: 45, quoted: null },
-  { status: 'cancelled', town: 0, rider: 2, driver: 0, minutesAgo: 50, quoted: 5000, landmark: 1 },
+  { status: 'completed', rider: 0, driver: 0, minutesAgo: 30, quoted: 6000, hotspot: 0 },
+  { status: 'completed', rider: 1, driver: 1, minutesAgo: 2 * 60, quoted: 8000, hotspot: 3 },
+  { status: 'completed', rider: 2, driver: 2, minutesAgo: 6 * 60, quoted: 5500, hotspot: 8 },
+  { status: 'completed', rider: 3, driver: 3, minutesAgo: 26 * 60, quoted: 7000, hotspot: 11 },
+  { status: 'completed', rider: 4, driver: 4, minutesAgo: 2 * 24 * 60, quoted: 9000, hotspot: 16 },
+  { status: 'completed', rider: 5, driver: 5, minutesAgo: 3 * 24 * 60, quoted: 6500 },
+  { status: 'expired', rider: 6, driver: null, minutesAgo: 40, quoted: null, hotspot: 30 },
+  { status: 'expired', rider: 7, driver: null, minutesAgo: 45, quoted: null },
+  { status: 'expired', rider: 0, driver: null, minutesAgo: 5 * 60, quoted: null, hotspot: 6 },
+  { status: 'cancelled', rider: 2, driver: 0, minutesAgo: 50, quoted: 5000, hotspot: 10 },
+  { status: 'cancelled', rider: 3, driver: 1, minutesAgo: 3 * 60, quoted: 4000 },
 ];
 
 async function wipe(): Promise<void> {
@@ -131,96 +180,116 @@ async function wipe(): Promise<void> {
   }
 }
 
+function hotspotPoint(index: number, dLat = 0, dLng = 0): { lat: number; lng: number } {
+  const spot = HOTSPOTS[index % HOTSPOTS.length];
+  return { lat: spot.lat + dLat, lng: spot.lng + dLng };
+}
+
 async function main(): Promise<void> {
   assertDestructiveAllowed();
   console.log(`Seeding ${process.env.TEST_SUPABASE_URL} (data will be replaced)`);
   await wipe();
 
-  // Towns
-  const areaIds = TOWNS.map(() => uuid());
-  const { error: areaErr } = await supabaseAdmin.from('service_areas').insert(
-    TOWNS.map((t, i) => ({ id: areaIds[i], ...t, active: true })),
-  );
+  // The one service area: Dharwad.
+  const areaId = uuid();
+  const { error: areaErr } = await supabaseAdmin
+    .from('service_areas')
+    .insert({ id: areaId, ...TOWN, active: true });
   if (areaErr) throw new Error(areaErr.message);
 
-  // Landmarks
-  const landmarkIds = LANDMARKS.map(() => uuid());
+  // Every pickup hotspot is a landmark in the town.
+  const landmarkIds = HOTSPOTS.map(() => uuid());
   const { error: lmErr } = await supabaseAdmin.from('landmarks').insert(
-    LANDMARKS.map(([town, name, name_kn, dLat, dLng], i) => ({
+    HOTSPOTS.map((spot, i) => ({
       id: landmarkIds[i],
-      area_id: areaIds[town],
-      name,
-      name_kn,
-      lat: TOWNS[town].centre_lat + dLat,
-      lng: TOWNS[town].centre_lng + dLng,
-      sort_order: i,
+      area_id: areaId,
+      name: spot.name,
+      name_kn: spot.nameKn,
+      lat: spot.lat,
+      lng: spot.lng,
+      sort_order: spot.sortOrder,
     })),
   );
   if (lmErr) throw new Error(lmErr.message);
 
-  // Riders
+  // Riders, scattered over the city.
   const riderIds = RIDERS.map(() => uuid());
   const { error: riderErr } = await supabaseAdmin.from('riders').insert(
-    RIDERS.map((r, i) => ({
-      id: riderIds[i],
-      phone: r.phone,
-      name: r.name,
-      area_id: areaIds[r.town],
-      preferred_language: i % 2 === 0 ? 'kannada' : 'english',
-    })),
+    RIDERS.map((r, i) => {
+      const home = hotspotPoint(r.hotspot, 0.0003, -0.0002);
+      return {
+        id: riderIds[i],
+        phone: r.phone,
+        name: r.name,
+        area_id: areaId,
+        preferred_language: i % 2 === 0 ? 'kannada' : 'english',
+        home_lat: home.lat,
+        home_lng: home.lng,
+        home_text: HOTSPOTS[r.hotspot].name,
+      };
+    }),
   );
   if (riderErr) throw new Error(riderErr.message);
 
-  // Drivers
+  // Drivers: already KYC verified and approved, each based near a different
+  // hotspot. No documents are stored - the office review is in the past.
   const driverIds = DRIVERS.map(() => uuid());
   const { error: driverErr } = await supabaseAdmin.from('drivers').insert(
-    DRIVERS.map((d, i) => ({
-      id: driverIds[i],
-      phone: d.phone,
-      name: d.name,
-      vehicle_no: d.vehicle,
-      area_id: areaIds[d.town],
-      base_lat: TOWNS[d.town].centre_lat + d.dLat,
-      base_lng: TOWNS[d.town].centre_lng + d.dLng,
-      radius_km: d.radius,
-      approval_status: d.approved === false ? 'pending' : 'approved',
-      preferred_language: i % 2 === 0 ? 'kannada' : 'english',
-      last_reply_at: d.gone ? iso(5 * MIN) : iso(3 * 24 * HOUR),
-      subscription_until: d.lapsed
-        ? iso(2 * 24 * HOUR)
-        : new Date(now + 20 * 24 * HOUR).toISOString(),
-      rating_avg: 4.2 + (i % 4) * 0.2,
-      rating_count: 8 + i * 3,
-    })),
+    DRIVERS.map((d, i) => {
+      const base = hotspotPoint(d.hotspot, i % 2 === 0 ? 0.0004 : -0.0004, 0.0003);
+      return {
+        id: driverIds[i],
+        phone: d.phone,
+        name: d.name,
+        vehicle_no: d.vehicle,
+        area_id: areaId,
+        base_lat: base.lat,
+        base_lng: base.lng,
+        base_text: HOTSPOTS[d.hotspot].name,
+        radius_km: d.radius,
+        approval_status: d.approved === false ? 'pending' : 'approved',
+        preferred_language: i % 2 === 0 ? 'kannada' : 'english',
+        vehicle_verified: true,
+        vehicle_verified_at: iso(30 * DAY),
+        kyc_verified_by: 'office',
+        kyc_verified_at: iso(30 * DAY),
+        last_reply_at: d.gone ? iso(5 * MIN) : iso(3 * DAY),
+        subscription_until: d.lapsed
+          ? iso(2 * DAY)
+          : new Date(now + 20 * DAY).toISOString(),
+        trial_ends_at: new Date(now + 20 * DAY).toISOString(),
+        rating_avg: 4.2 + (i % 4) * 0.2,
+        rating_count: 8 + i * 3,
+      };
+    }),
   );
   if (driverErr) throw new Error(driverErr.message);
 
   // Trips (and their quotes / dispatches / events)
   for (const [i, t] of TRIPS.entries()) {
-    const town = TOWNS[t.town];
     const at = iso(t.minutesAgo * MIN);
     const tripId = uuid();
     // A hotspot trip starts exactly at its landmark; a pin trip is scattered.
-    const hotspot = t.landmark !== undefined ? LANDMARKS[t.landmark] : undefined;
-    const pickupLat = hotspot
-      ? TOWNS[hotspot[0]].centre_lat + hotspot[3]
-      : town.centre_lat + (i % 5) * 0.002;
-    const pickupLng = hotspot
-      ? TOWNS[hotspot[0]].centre_lng + hotspot[4]
-      : town.centre_lng - (i % 4) * 0.002;
+    const pickup =
+      t.hotspot !== undefined
+        ? hotspotPoint(t.hotspot)
+        : {
+            lat: TOWN.centre_lat + (i % 5) * 0.002,
+            lng: TOWN.centre_lng - (i % 4) * 0.002,
+          };
     const { error } = await supabaseAdmin.from('trips').insert({
       id: tripId,
       rider_id: riderIds[t.rider],
       driver_id: t.driver === null ? null : driverIds[t.driver],
-      area_id: areaIds[t.town],
+      area_id: areaId,
       status: t.status,
-      pickup_landmark_id: t.landmark !== undefined ? landmarkIds[t.landmark] : null,
-      pickup_lat: pickupLat,
-      pickup_lng: pickupLng,
-      pickup_text: hotspot ? hotspot[1] : `Shared pin ${i + 1}, ${town.name}`,
-      drop_lat: pickupLat + 0.01,
-      drop_lng: pickupLng + 0.01,
-      drop_text: `Drop ${i + 1}, ${town.name}`,
+      pickup_landmark_id: t.hotspot !== undefined ? landmarkIds[t.hotspot] : null,
+      pickup_lat: pickup.lat,
+      pickup_lng: pickup.lng,
+      pickup_text: t.hotspot !== undefined ? HOTSPOTS[t.hotspot].name : `Shared pin ${i + 1}`,
+      drop_lat: pickup.lat + 0.01,
+      drop_lng: pickup.lng + 0.01,
+      drop_text: `Drop ${i + 1}, Dharwad`,
       distance_km: 3 + (i % 4),
       quoted_amount_paise: t.quoted,
       created_at: at,
@@ -236,7 +305,13 @@ async function main(): Promise<void> {
         trip_id: tripId,
         driver_id: driverIds[t.driver],
         amount_paise: t.quoted ?? 5000,
-        status: t.status === 'completed' || t.status === 'assigned' || t.status === 'in_progress' || t.status === 'disputed' ? 'accepted' : 'lapsed',
+        status:
+          t.status === 'completed' ||
+          t.status === 'assigned' ||
+          t.status === 'in_progress' ||
+          t.status === 'disputed'
+            ? 'accepted'
+            : 'lapsed',
         created_at: at,
       });
       await supabaseAdmin.from('lead_dispatches').insert({
@@ -254,36 +329,56 @@ async function main(): Promise<void> {
       at,
       actor_role: 'system',
       trip_id: tripId,
-      type: t.status === 'completed' ? 'completed' : t.status === 'expired' ? 'expired' : 'trip_created',
+      type:
+        t.status === 'completed'
+          ? 'completed'
+          : t.status === 'expired'
+            ? 'expired'
+            : 'trip_created',
       properties: { seeded: true },
     });
   }
 
-  // Demand for a town not launched yet.
+  // Demand for towns not launched yet.
   await supabaseAdmin.from('town_interest').insert([
-    { id: uuid(), rider_id: riderIds[0], town_text: 'Sirsi' },
-    { id: uuid(), rider_id: riderIds[1], town_text: 'Sirsi' },
-    { id: uuid(), rider_id: riderIds[2], town_text: 'Haveri' },
+    { id: uuid(), rider_id: riderIds[0], town_text: 'Hubballi' },
+    { id: uuid(), rider_id: riderIds[1], town_text: 'Hubballi' },
+    { id: uuid(), rider_id: riderIds[2], town_text: 'Sirsi' },
   ]);
 
-  // A couple of live sessions so the Sessions page is not empty.
+  // Every seeded person starts idle: a half-finished session with no chat
+  // history is a trap in the emulator (the bot thinks a flow is in progress).
   await supabaseAdmin.from('conversation_sessions').insert([
-    { phone: RIDERS[0].phone, state: 'idle', role: 'rider', data: {} },
-    { phone: RIDERS[3].phone, state: 'awaiting_pickup_location', role: 'rider', data: {} },
-    { phone: DRIVERS[0].phone, state: 'idle', role: 'driver', data: {} },
+    ...RIDERS.map((r) => ({ phone: r.phone, state: 'idle', role: 'rider', data: {} })),
+    ...DRIVERS.map((d) => ({ phone: d.phone, state: 'idle', role: 'driver', data: {} })),
   ]);
 
   // An open help request and a dispute for the office queue.
   await supabaseAdmin.from('help_requests').insert([
-    { id: uuid(), phone: RIDERS[0].phone, role: 'rider', source: 'help', reason: 'Driver took long', opened_at: iso(10 * MIN) },
-    { id: uuid(), phone: RIDERS[1].phone, role: 'rider', source: 'dispute', reason: 'Fare mismatch', opened_at: iso(40 * MIN) },
+    {
+      id: uuid(),
+      phone: RIDERS[0].phone,
+      role: 'rider',
+      source: 'help',
+      reason: 'Driver took long',
+      opened_at: iso(10 * MIN),
+    },
+    {
+      id: uuid(),
+      phone: RIDERS[1].phone,
+      role: 'rider',
+      source: 'dispute',
+      reason: 'Fare mismatch',
+      opened_at: iso(40 * MIN),
+    },
   ]);
 
   console.log(
-    `Seeded ${TOWNS.length} towns, ${LANDMARKS.length} landmarks, ${DRIVERS.length} drivers, ` +
+    `Seeded Dharwad: 1 town, ${HOTSPOTS.length} landmarks, ${DRIVERS.length} approved drivers, ` +
       `${RIDERS.length} riders, ${TRIPS.length} trips, plus sessions, help and town interest.`,
   );
   console.log('Open the dashboard at http://localhost:5173 (it must be pointed at the same database).');
+  console.log('The WhatsApp emulator (npm run emu) lists the same people on its launcher.');
 }
 
 main().catch((e: unknown) => {

@@ -144,13 +144,12 @@ async function rideToDone(): Promise<string> {
 }
 
 describe('dispute safety net', () => {
-  it('flags an unanswered completion as disputed after dispute_hours', async () => {
+  it('marks an unanswered completion as unconfirmed after dispute_hours - not a dispute', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, { name: 'Ramesh', lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
     const tripId = await rideToDone();
 
-    // The rider never answers. The trip stays in_progress so it is still the
-    // rider's active trip; pg_cron must turn the silence into a dispute.
+    // The rider never answers. The trip stays in_progress until the clock runs.
     expect((await getTrip(tripId))?.status).toBe('in_progress');
     await supabaseAdmin
       .from('trips')
@@ -159,20 +158,51 @@ describe('dispute safety net', () => {
     const { error } = await supabaseAdmin.rpc('v3_auto_dispute_stale');
     expect(error).toBeNull();
 
-    expect((await getTrip(tripId))?.status).toBe('disputed');
+    // Silence is not the rider accusing anyone: `unconfirmed`, and it does not
+    // open a dispute with the office.
+    expect((await getTrip(tripId))?.status).toBe('unconfirmed');
+    const { data: help } = await supabaseAdmin.from('help_requests').select('id').eq('trip_id', tripId);
+    expect(help ?? []).toEqual([]);
   }, 60000);
 
-  it('refuses a late Yes once the silence has already disputed the trip', async () => {
+  it('lets the rider book again after silence marked the trip unconfirmed', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, { name: 'Ramesh', lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
     const tripId = await rideToDone();
 
-    await supabaseAdmin.from('trips').update({ status: 'disputed' }).eq('id', tripId);
+    await supabaseAdmin.from('trips').update({ status: 'unconfirmed' }).eq('id', tripId);
+
+    // `unconfirmed` is not an active status for the rider: a new booking starts.
+    await riderStep({ text: 'auto' });
+    expect((await stateOf(RIDER_PHONE))?.state).toBe('awaiting_pickup_location');
+  }, 60000);
+
+  it('refuses a late Yes once the silence has already closed the trip', async () => {
+    await seedRider();
+    await seedDriver(DRIVER_A_PHONE, { name: 'Ramesh', lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+    const tripId = await rideToDone();
+
+    await supabaseAdmin.from('trips').update({ status: 'unconfirmed' }).eq('id', tripId);
     await riderStep({ text: 'confirm_yes' });
 
-    // The office owns it now; the late tap must not flip it back to completed.
-    expect((await getTrip(tripId))?.status).toBe('disputed');
+    // Closed elsewhere; the late tap must not flip it back to completed.
+    expect((await getTrip(tripId))?.status).toBe('unconfirmed');
     expect((await stateOf(RIDER_PHONE))?.state).toBe('idle');
+  }, 60000);
+
+  it('Report a problem still disputes and reaches the office', async () => {
+    await seedRider();
+    await seedDriver(DRIVER_A_PHONE, { name: 'Ramesh', lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+    const tripId = await rideToDone();
+
+    await riderStep({ text: 'report_problem' });
+
+    expect((await getTrip(tripId))?.status).toBe('disputed');
+    const { data: help } = await supabaseAdmin
+      .from('help_requests')
+      .select('source')
+      .eq('trip_id', tripId);
+    expect(help?.[0]?.source).toBe('dispute');
   }, 60000);
 
   it('lets the rider skip the rating instead of trapping them', async () => {

@@ -90,7 +90,7 @@ pick, put the Supabase project in the matching one (§1).
 
 Optional secrets (only if you use them): `GEOCODER` (`nominatim` by default, or
 `google` + `GOOGLE_MAPS_API_KEY`), `WHATSAPP_API_VERSION`, `DEFAULT_RADIUS_KM`,
-`TRIP_OTP_TTL_SECONDS`, `LOG_LEVEL`.
+`LOG_LEVEL`.
 
 Leave `ALLOW_ADMIN_DELETE=false` and `ALLOW_OFFICE_AS_USER=false` in production.
 

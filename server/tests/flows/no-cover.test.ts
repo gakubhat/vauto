@@ -93,7 +93,7 @@ describe('no autos cover the pickup', () => {
     });
     await bookNow();
 
-    expect(lastTo(RIDER_PHONE)).toContain('We told 1 auto nearby');
+    expect(lastTo(RIDER_PHONE)).toContain('Request sent to 1 nearby driver');
     expect((await stateOf(RIDER_PHONE))?.state).toBe('collecting_quotes');
   }, 60000);
 

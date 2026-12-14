@@ -239,3 +239,57 @@ green.
 **Context**: A driver could move his base (confirm a location) and change radius from idle, and could type an "Other" cancel reason.
 **Decision**: `awaiting_base_confirm` and the idle `radius_{n}` handler are removed - a location or radius sent while idle is just an unrecognised message. Cancel reasons are tap-only for both roles; the typed-reason state is removed from the driver too.
 **Consequences**: The driver cannot accidentally change where he is matched from. Moving base now means calling the office, which is the launch model anyway (D-019).
+
+## D-022 - Driver app is an optional PWA, not a native app
+
+- Status: accepted
+- Date: 2026-12-14
+
+**Context**: Drivers want a map of jobs, a distance filter and an easy way to update their waiting spot, which WhatsApp does poorly. Many drivers are not literate or have low-storage phones, and will not install a store app. Riders stay on WhatsApp.
+**Decision**: Build the driver app as an installable React PWA on the same backend, reusing the admin's React stack. WhatsApp stays complete and remains the only alert channel. Native apps are deferred.
+**Consequences**: No store review or developer account, and updates reach drivers on the next load. No background location and no reliable push on iPhone, so trip-time tracking would need a native app later, and that decision must be revisited then. Screens must be rebuilt if native is chosen later; the API stays the same.
+
+## D-023 - Driver app sign-in uses a WhatsApp code
+
+- Status: proposed
+- Date: 2026-12-14
+
+**Context**: The app needs to know which driver is signing in without passwords. Tap-to-login links work like passwords and can be forwarded. Typing a code sent by SMS or WhatsApp is hard for low-literacy drivers.
+**Decision**: The web page shows "Login with WhatsApp", which opens a pre-filled `LOGIN <code>` message to the bot. WhatsApp proves the sender's number, the code is single-use and expires in five minutes, and only approved drivers get a 30-day session. The webhook handles `LOGIN` before flow routing.
+**Consequences**: Driver sign-in depends on WhatsApp opening correctly on the phone or computer, which needs testing on real Android and iPhone browsers. Some in-app browsers may block the link. The code must never reach the flow engine.
+
+## D-024 - The pickup code lives with the trip, not a timer
+
+- Status: accepted
+- Date: 2026-12-14
+
+**Context**: `trip_otps.expires_at` was set to one hour after assignment and pg_cron deleted expired rows, so a long pickup (or a scheduled ride assigned the evening before) lost its code and the driver's correct code was rejected. D-015 kept `TRIP_OTP_TTL_SECONDS` as a setting for this reason.
+**Decision**: Supersedes the OTP-TTL part of D-015. The code row is written with `expires_at = 'infinity'` and deleted only when the trip closes (the cleanup job). `TRIP_OTP_TTL_SECONDS` is removed. Verification also falls back to `trips.code_4digit` if the row is missing, so a code is never falsely wrong.
+**Consequences**: A scheduled ride can be started. There is no time-based code expiry anymore; a stale code cannot outlive its trip because closing deletes it. The rider can be shown the code again on arrival and on status.
+
+## D-025 - The WhatsApp emulator runs inside the app server
+
+- Status: accepted
+- Date: 2026-12-14
+
+**Context**: Testing multi-user flows needed several riders and drivers at once. The CLI simulator is one phone per terminal and the vitest harness has no UI, while a real WhatsApp test needs several phones and a Meta account. The alternative was a separate fake-WhatsApp server the app points at over HTTP.
+**Decision**: Add a development-only emulator to the existing Express app (`WHATSAPP_EMULATOR=true`, UI at `/emu`). Outbound sends go through the existing `setTransport()`/`setTemplateTransport()` seams into an in-memory hub read by the browser over SSE; inbound input calls the same `handleInboundMessage` as the webhook. Inbound media gets a matching `setMediaFetcher()` seam. Each browser tab is one phone number, and the UI renders the `OutMessage` spec directly.
+**Consequences**: No second process, no signed webhook round-trip, and the emulator exercises the real onboarding, routing and flows. History is in-memory and lost on restart, and the emulator refuses the live database because it writes real sessions and trips. Template sends are shown as text, and delivery receipts do not exist, both accepted for a dev tool.
+
+## D-026 - Agents drive the emulator over HTTP, not MCP
+
+- Status: accepted
+- Date: 2026-12-14
+
+**Context**: A coding agent should be able to act as a rider or driver and validate the experience. The options were an MCP server, a custom OpenCode plugin, or plain HTTP endpoints on the emulator that already exists.
+**Decision**: Add `POST /emu/api/turn` (one action in, that turn's bot replies and session state out) and `GET /emu/api/messages` to the emulator router, then wrap them in a dependency-free OpenCode plugin at `.opencode/plugins/whatsapp-emulator/` exposing `emu_send`, `emu_read`, `emu_state`, `emu_users` and `emu_open`.
+**Consequences**: No extra server or protocol; the same endpoints work from curl, scripts and tests. The plugin is thin and optional - without OpenCode the HTTP API is still usable. The emulator must be running, and replies could interleave if two actors drive the same phone at once.
+
+## D-027 - A message after its trip closed runs as a fresh turn
+
+- Status: accepted
+- Date: 2026-12-14
+
+**Context**: When the silence rule marked a trip `unconfirmed`, the rider's session could still sit in `awaiting_completion_confirm`. The next message was answered with a menu and then swallowed, so a rider had to send it twice before a new booking started.
+**Decision**: `answerClosedTrip()` resets the session and, unless the trip ended in a terminal state with its own notice (`completed`, `disputed`, `cancelled`, `expired`), runs the same message through `handleRiderMessage()` again.
+**Consequences**: A rider can book again with one message. A late Yes/No still cannot reverse the closed trip, because the re-run happens after the reset and the old trip is no longer in the session.

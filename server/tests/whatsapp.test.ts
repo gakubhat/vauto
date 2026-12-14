@@ -36,6 +36,11 @@ function payload(msg: ReturnType<typeof tpl.askDone>): any {
   return renderWhatsApp('+910000000000', msg);
 }
 
+/** The text body of a text/buttons/list message, narrowed for the type checker. */
+function bodyOf(msg: ReturnType<typeof tpl.askDone>): string {
+  return 'body' in msg ? msg.body : '';
+}
+
 function allMessages(): Array<[string, any]> {
   const out: Array<[string, any]> = [];
   for (const lang of LANGS) {
@@ -52,7 +57,7 @@ function allMessages(): Array<[string, any]> {
       ['pickTimeout', tpl.pickTimeout(lang, TRIP)],
       ['driverTaken', tpl.driverTaken(lang)],
       ['noCover', tpl.noCover(lang, TRIP)],
-      ['assignedRider', tpl.assignedRider(lang, 'N', 'V', 'P', '1234', TRIP)],
+      ['assignedRider', tpl.assignedRider(lang, 'N', 'V', 'P', '1234', TRIP, 7000)],
       ['completionConfirm', tpl.completionConfirm(lang, 'N')],
       ['disputed', tpl.disputed(lang, HELPLINE)],
       ['otpBlocked', tpl.otpBlocked(lang, HELPLINE)],
@@ -145,6 +150,27 @@ describe('whatsapp message labels', () => {
       // And with nothing configured it must still say something useful.
       expect(tpl.helpReply(lang, null).body.length).toBeGreaterThan(10);
     }
+  });
+
+  it('never shows "call: -" when the helpline is unset', () => {
+    // A dash where a phone number belongs reads as a broken app.
+    for (const lang of LANGS) {
+      const msgs = [
+        tpl.disputed(lang, null),
+        tpl.otpBlocked(lang, null),
+        tpl.kycRejected(lang, null),
+        tpl.scheduleAtRisk(lang, '9:00 AM', null),
+      ];
+      for (const m of msgs) expect(bodyOf(m)).not.toMatch(/call:\s*-/i);
+    }
+  });
+
+  it('shows distance with a unit on the confirm card', () => {
+    const km = tpl.tripConfirm('english', 'A', 'B', 2.4);
+    const m = tpl.tripConfirm('english', 'A', 'B', 0.4);
+    expect(bodyOf(km)).toContain('km');
+    expect(bodyOf(m)).toContain(' m');
+    expect(bodyOf(km)).not.toMatch(/About 2\.4(?!\d* ?km)/);
   });
 
   it('no label in any message exceeds the WhatsApp caps', () => {
