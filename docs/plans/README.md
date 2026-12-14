@@ -14,7 +14,6 @@ Load only one topic folder at a time. Start from its plan, follow its **Related*
 |---|---|---|---|
 | launch | [launch-simplification](launch/launch-simplification.md) (umbrella) | active | - |
 | launch | [launch-readiness](launch/launch-readiness.md) | proposed | - |
-| driver | [driver-flow-cuts](driver/driver-flow-cuts.md) | proposed | - |
 | system | [simulated-users](system/simulated-users.md) | proposed | - |
 
 ## Rules

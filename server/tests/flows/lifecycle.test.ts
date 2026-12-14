@@ -86,8 +86,9 @@ describe('ride lifecycle', () => {
       .single();
     expect(otp).toBeTruthy();
 
+    // A wrong code changes nothing - it does not move the trip to an arrived status.
     await driverStep(DRIVER_B_PHONE, { text: '0000' });
-    expect((await getTrip(tripId))?.status).toBe('arrived');
+    expect((await getTrip(tripId))?.status).toBe('assigned');
 
     await driverStep(DRIVER_B_PHONE, { text: (otp as { code: string }).code });
     expect((await getTrip(tripId))?.status).toBe('in_progress');

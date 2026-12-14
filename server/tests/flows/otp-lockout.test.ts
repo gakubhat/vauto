@@ -51,13 +51,14 @@ describe('ten wrong OTP attempts lock the driver out until the office intervenes
     const { tripId, code } = await arrivedTrip();
     for (let i = 0; i < 10; i += 1) await driverStep(DRIVER_A_PHONE, { text: wrongOf(code) });
 
-    // The lock is still on: the right code, and a fresh "arrived", are both refused.
+    // The lock is still on: the right code, and a fresh "arrived", are both
+    // refused. The ride never starts - there is no separate arrived status now.
     await driverStep(DRIVER_A_PHONE, { text: code });
-    expect((await getTrip(tripId))?.status).toBe('arrived');
+    expect((await getTrip(tripId))?.status).toBe('assigned');
 
     await driverStep(DRIVER_A_PHONE, { text: 'arrived' });
     await driverStep(DRIVER_A_PHONE, { text: code });
-    expect((await getTrip(tripId))?.status).toBe('arrived');
+    expect((await getTrip(tripId))?.status).toBe('assigned');
     expect((await stateOf(DRIVER_A_PHONE))?.data.otp_attempts).toBe(10);
   }, 60000);
 

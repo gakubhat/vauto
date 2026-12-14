@@ -1,8 +1,8 @@
 import { v4 as uuid } from 'uuid';
 import { supabaseAdmin } from '../../supabase/client';
+import { config } from '../../config';
 import { recordEvent } from '../../lib/events';
 import { send } from '../../lib/send';
-import { recordRating } from '../../lib/ratings';
 import { parseAmount } from '../../lib/money';
 import { resolveAddress } from '../../lib/geocode';
 import {
@@ -101,6 +101,12 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
         base_text: address,
       })
       .eq('id', driver.id);
+    if (!config.driverSelfSignup) {
+      // Launch: the office finishes setup. The pin gave us the town and the row
+      // already holds the phone, name and vehicle - enough to call him.
+      await resetSession(phone, { state: 'idle', role: 'driver' });
+      return sendD(phone, tpl.driverSetupByOffice(lang), 'idle');
+    }
     const settings = await getSettings();
     await upsertSession(phone, { state: 'awaiting_radius' });
     return sendD(phone, tpl.askRadius(lang, settings.radius_options), 'awaiting_radius');
@@ -159,7 +165,7 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
   // not gate leads at launch: every approved driver can quote and be assigned.
   const gated = driver.approval_status !== 'approved';
 
-  if (gated && !['awaiting_language', 'awaiting_base_confirm'].includes(state)) {
+  if (gated && state !== 'awaiting_language') {
     return sendD(phone, tpl.pendingApproval(lang), 'idle');
   }
 
@@ -217,7 +223,13 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
       }
       return sendD(phone, tpl.otpWrong(lang), state, trip.id);
     }
-    await updateTrip(trip.id, { status: 'in_progress', started_at: new Date().toISOString() });
+    // The code is the arrival: entering it starts the ride, so there is no
+    // separate "arrived" status to move through first.
+    await updateTrip(trip.id, {
+      status: 'in_progress',
+      arrived_at: trip.arrived_at ?? new Date().toISOString(),
+      started_at: new Date().toISOString(),
+    });
     recordEvent('otp_verified', { actorRole: 'driver', actorId: driver.id, tripId: trip.id });
     await upsertSession(phone, { state: 'ride_in_progress', data: { otp_attempts: 0 } });
     // Onward to the drop once the rider is aboard.
@@ -250,14 +262,10 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
 
       const rider = await getRiderById(trip.rider_id);
 
-      // Ask the driver to rate the rider, but drop his session out of the trip
-      // states so new leads reach him immediately.
-      await upsertSession(phone, {
-        state: 'awaiting_rider_rating',
-        role: 'driver',
-        data: { pending_rate_trip_id: trip.id },
-      });
-      await sendD(phone, tpl.rateRider(lang, rider?.name ?? 'Rider'), 'awaiting_rider_rating', trip.id);
+      // Drop his session out of the trip states so new leads reach him
+      // immediately. No rating of the rider: nothing reads a rider's rating.
+      await resetSession(phone, { state: 'idle', role: 'driver' });
+      await sendD(phone, tpl.postComplete(lang), 'idle', trip.id);
 
       // Tell the rider the ride ended; the completion prompt carries both the
       // rating path (Yes) and the dispute path (No).
@@ -279,21 +287,6 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
     return sendD(phone, tpl.askDone(lang), state, trip.id);
   }
 
-  if (state === 'awaiting_rider_rating') {
-    const m = /^rate_([1-5])$/.exec(text);
-    const tripId = data.pending_rate_trip_id as string;
-    if (m) {
-      const trip = await getTrip(tripId);
-      if (trip) await recordRating(tripId, 'driver', trip.rider_id, Number(m[1]));
-      await resetSession(phone, { state: 'idle', role: 'driver' });
-      await sendD(phone, tpl.thanksForRating(lang), 'idle');
-      return sendD(phone, tpl.postComplete(lang), 'idle');
-    }
-    // Rating is optional and must never trap the driver: anything else (a new
-    // lead, "hi", a stale tap) drops the prompt and is handled normally below.
-    await upsertSession(phone, { state: 'idle' });
-  }
-
   if (state === 'awaiting_cancel_confirm') {
     const trip = await getActiveTripForDriver(driver.id);
     if (text === 'cancel_yes' && trip) {
@@ -313,47 +306,11 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
       await resetSession(phone, { state: 'idle', role: 'driver' });
       return sendD(phone, tpl.driverHelp(lang), 'idle');
     }
-    if (text === 'creason_other') {
-      await upsertSession(phone, { state: 'awaiting_cancel_reason_text' });
-      return sendD(phone, tpl.cancelReasonTyped(lang), 'awaiting_cancel_reason_text', trip.id);
-    }
     const label = DRIVER_CANCEL_REASONS[text];
     if (!label) {
       return sendD(phone, tpl.cancelReasonList(lang, 'driver'), 'awaiting_cancel_reason', trip.id);
     }
     return finalizeDriverCancel(phone, driver.id, trip.id, label, text, lang);
-  }
-
-  if (state === 'awaiting_cancel_reason_text') {
-    const trip = await getActiveTripForDriver(driver.id);
-    if (!trip) {
-      await resetSession(phone, { state: 'idle', role: 'driver' });
-      return sendD(phone, tpl.driverHelp(lang), 'idle');
-    }
-    if (!text) {
-      return sendD(phone, tpl.cancelReasonTyped(lang), 'awaiting_cancel_reason_text', trip.id);
-    }
-    return finalizeDriverCancel(phone, driver.id, trip.id, text.slice(0, 200), 'creason_other_text', lang);
-  }
-
-  if (state === 'awaiting_base_confirm') {
-    if (text === 'base_yes') {
-      await supabaseAdmin
-        .from('drivers')
-        .update({
-          base_lat: data.pending_base_lat as number,
-          base_lng: data.pending_base_lng as number,
-          base_text: (data.pending_base_text as string) ?? null,
-        })
-        .eq('id', driver.id);
-      await resetSession(phone, { state: 'idle', role: 'driver' });
-      return sendD(phone, tpl.baseUpdated(lang), 'idle');
-    }
-    if (text === 'base_no') {
-      await resetSession(phone, { state: 'idle', role: 'driver' });
-      return sendD(phone, tpl.driverHelp(lang), 'idle');
-    }
-    return sendD(phone, tpl.updateBase(lang), state);
   }
 
   if (state === 'awaiting_language') {
@@ -395,29 +352,10 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
     }
 
     if (text.startsWith('arrived_') || text === 'arrived') {
-      if (activeTrip.status === 'assigned') {
-        // Forgiving: a driver who skips "on the way" still gets there.
-        await recordEvent('pickup_started', {
-          actorRole: 'driver',
-          actorId: driver.id,
-          tripId: activeTrip.id,
-          properties: { skipped_start: true },
-        });
-        await updateTrip(activeTrip.id, { status: 'arrived', arrived_at: new Date().toISOString() });
-        recordEvent('driver_arrived', { actorRole: 'driver', actorId: driver.id, tripId: activeTrip.id });
-        const rider = await getRiderById(activeTrip.rider_id);
-        if (rider) {
-          await send(
-            rider.phone,
-            'rider',
-            tpl.driverArrived(langOf(rider.preferred_language), driver.name ?? 'Driver'),
-            { tripId: activeTrip.id },
-          );
-        }
-        await upsertSession(phone, { state: 'awaiting_ride_otp' });
-        return sendD(phone, tpl.askOtp(lang), 'awaiting_ride_otp', activeTrip.id);
-      }
-      return sendD(phone, tpl.askOtp(lang), 'trip_assigned', activeTrip.id);
+      // No separate arrived step: entering the rider's code is the arrival.
+      // This just asks for it.
+      await upsertSession(phone, { state: 'awaiting_ride_otp' });
+      return sendD(phone, tpl.askOtp(lang), 'awaiting_ride_otp', activeTrip.id);
     }
     if (text === 'cancel' || text.startsWith('cancel_trip_')) {
       await upsertSession(phone, { state: 'awaiting_cancel_confirm' });
@@ -428,9 +366,6 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
       return heading
         ? sendD(phone, tpl.askArrived(lang, activeTrip.id), 'en_route', activeTrip.id)
         : sendD(phone, tpl.askStart(lang, activeTrip.id), 'trip_assigned', activeTrip.id);
-    }
-    if (activeTrip.status === 'arrived') {
-      return sendD(phone, tpl.askOtp(lang), 'awaiting_ride_otp', activeTrip.id);
     }
     return sendD(phone, tpl.askDone(lang), 'ride_in_progress', activeTrip.id);
   }
@@ -445,46 +380,16 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
     return sendD(phone, tpl.quotePrompt(lang), 'awaiting_quote_amount', tripId);
   }
 
-  if (text.startsWith('pick_trip_')) {
-    const tripId = text.slice('pick_trip_'.length);
-    const trip = await getTrip(tripId);
-    if (!trip || trip.status !== 'open' || quoteWindowClosed(trip)) {
-      return sendD(phone, tripUnavailable(trip, lang), 'idle');
-    }
-    await upsertSession(phone, { state: 'awaiting_quote_amount', data: { pending_trip_id: tripId } });
-    return sendD(phone, tpl.quotePrompt(lang), 'awaiting_quote_amount', tripId);
-  }
-
-  if (input.location) {
-    const address = await resolveAddress(input.location.lat, input.location.lng, input.location);
-    await upsertSession(phone, {
-      state: 'awaiting_base_confirm',
-      data: {
-        pending_base_lat: input.location.lat,
-        pending_base_lng: input.location.lng,
-        ...(address ? { pending_base_text: address } : {}),
-      },
-    });
-    return sendD(phone, tpl.updateBase(lang), 'awaiting_base_confirm');
-  }
-
   const amount = parseAmount(text);
   if (amount !== null) {
     const openTrips = await openDispatchedTrips(driver.id);
     if (openTrips.length === 0) return sendD(phone, tpl.driverHelp(lang), 'idle');
+    // A bare number is only unambiguous with exactly one open trip. With
+    // several, each lead has its own Quote button - never guess which trip.
     if (openTrips.length === 1) {
       return submitQuote(phone, driver.id, openTrips[0], amount, lang);
     }
-    await upsertSession(phone, { state: 'awaiting_trip_pick' });
-    return sendD(phone, tripPickMessage(lang, openTrips), 'awaiting_trip_pick');
-  }
-
-  if (text.startsWith('radius_')) {
-    const m = /^radius_(\d+)$/.exec(text);
-    if (m) {
-      await supabaseAdmin.from('drivers').update({ radius_km: Number(m[1]) }).eq('id', driver.id);
-      return sendD(phone, tpl.baseUpdated(lang), 'idle');
-    }
+    return sendD(phone, tpl.text(t('quote_tap_button', lang)), 'idle');
   }
 
   // Case-insensitive, matching the rider flow: a driver who typed "Language"
@@ -497,42 +402,9 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
 
   const open = await openDispatchedTrips(driver.id);
 
-  // Menu: tapping beats remembering keywords for a driver at rest.
-  if (text === 'see_trips') {
-    if (open.length === 0) return sendD(phone, tpl.driverMenu(lang, 0), 'idle');
-    if (open.length === 1) {
-      await upsertSession(phone, {
-        state: 'awaiting_quote_amount',
-        data: { pending_trip_id: open[0].id },
-      });
-      return sendD(phone, tpl.quotePrompt(lang), 'awaiting_quote_amount', open[0].id);
-    }
-    await upsertSession(phone, { state: 'awaiting_trip_pick' });
-    return sendD(phone, tripPickMessage(lang, open), 'awaiting_trip_pick');
-  }
-
   // A greeting, or anything unrecognised, shows the menu - never the old
   // "reply with a number to quote" text, which a driver with no trips cannot act on.
   return sendD(phone, tpl.driverMenu(lang, open.length), 'idle');
-}
-
-/** One list of the open trips a driver can quote on. */
-function tripPickMessage(lang: Lang, trips: Trip[]): Parameters<typeof sendD>[1] {
-  return {
-    kind: 'list',
-    body: t('quote_hint', lang),
-    button: t('quote_btn', lang),
-    sections: [
-      {
-        title: t('quote_btn', lang),
-        rows: trips.slice(0, 10).map((tr) => ({
-          id: `pick_trip_${tr.id}`,
-          title: `${tr.distance_km ?? '?'} km`,
-          description: (tr.drop_text ?? 'trip').slice(0, 60),
-        })),
-      },
-    ],
-  };
 }
 
 // ── helpers ─────────────────────────────────────────────────────────────

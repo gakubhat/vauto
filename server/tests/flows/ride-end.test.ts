@@ -112,7 +112,8 @@ describe('ride end is two questions, nothing more', () => {
     const trip = await getTrip(tripId);
     expect(trip?.status).toBe('in_progress');
     expect(trip?.done_at).toBeTruthy();
-    expect((await stateOf(DRIVER_A_PHONE))?.state).toBe('awaiting_rider_rating');
+    // No rating of the rider: the driver is simply free for the next lead.
+    expect((await stateOf(DRIVER_A_PHONE))?.state).toBe('idle');
 
     // A second rider can hire him right now, even though the first trip has not
     // been confirmed: the driver index and matching must ignore a finished trip.

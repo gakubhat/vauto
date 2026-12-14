@@ -54,11 +54,9 @@ describe('double-assignment guard', () => {
     await riderStepAs(RIDER_2_PHONE, { location: PICKUP });
     await riderStepAs(RIDER_2_PHONE, { location: { lat: 12.99, lng: 77.61 } });
     await riderStepAs(RIDER_2_PHONE, { text: 'book_now' });
-    // With two open trips, a bare number asks which trip he means.
-    await driverStep(DRIVER_A_PHONE, { text: '80' });
-    const pick = findButtonId('pick_trip_', DRIVER_A_PHONE) as string;
-    expect(pick).toBeTruthy();
-    await driverStep(DRIVER_A_PHONE, { text: pick });
+    // With two open trips there is no trip-pick: he taps the second trip's
+    // Quote button, which is unambiguous.
+    await driverStep(DRIVER_A_PHONE, { text: findButtonId('quote_', DRIVER_A_PHONE) as string });
     await driverStep(DRIVER_A_PHONE, { text: '80' });
     const quote2 = (findButtonId('accept_quote_', RIDER_2_PHONE) as string).replace(
       'accept_quote_',
@@ -99,9 +97,7 @@ describe('double-assignment guard', () => {
     await riderStepAs(RIDER_2_PHONE, { location: PICKUP });
     await riderStepAs(RIDER_2_PHONE, { location: { lat: 12.99, lng: 77.61 } });
     await riderStepAs(RIDER_2_PHONE, { text: 'book_now' });
-    await driverStep(DRIVER_A_PHONE, { text: '80' });
-    const pick = findButtonId('pick_trip_', DRIVER_A_PHONE) as string;
-    await driverStep(DRIVER_A_PHONE, { text: pick });
+    await driverStep(DRIVER_A_PHONE, { text: findButtonId('quote_', DRIVER_A_PHONE) as string });
     await driverStep(DRIVER_A_PHONE, { text: '80' });
     const quote2 = findButtonId('accept_quote_', RIDER_2_PHONE) as string;
 

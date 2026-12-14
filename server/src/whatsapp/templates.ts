@@ -525,12 +525,8 @@ export function cancelReasonList(lang: Lang, kind: 'rider' | 'driver'): OutMessa
     sections: [
       {
         title: t('cancel_reason_title', lang),
-        rows: [
-          ...rows.map(([key, id]) => ({ id, title: t(key, lang) })),
-          // The rider's reason is optional follow-up with no typed step, so
-          // only the driver is offered "Other".
-          ...(kind === 'driver' ? [{ id: 'creason_other', title: t('reason_other', lang) }] : []),
-        ],
+        // Tap-only on both sides: no typed "Other" reason.
+        rows: rows.map(([key, id]) => ({ id, title: t(key, lang) })),
       },
     ],
   };
@@ -776,16 +772,9 @@ export function askDone(lang: Lang): OutMessage {
   };
 }
 
-export function rateRider(lang: Lang, rider: string): OutMessage {
-  return {
-    kind: 'buttons',
-    body: t('rate_rider', lang, { rider }),
-    buttons: [
-      { id: 'rate_1', title: '★1' },
-      { id: 'rate_3', title: '★3' },
-      { id: 'rate_5', title: '★5' },
-    ],
-  };
+/** Self-signup is off: the office finishes setup in person. */
+export function driverSetupByOffice(lang: Lang): OutMessage {
+  return { kind: 'text', body: t('driver_setup_by_office', lang) };
 }
 
 export function driverCancelled(lang: Lang): OutMessage {
@@ -808,11 +797,9 @@ export function driverHelp(lang: Lang): OutMessage {
   return { kind: 'text', body: t('driver_help', lang) };
 }
 
-/** A driver at rest: the same menu idea as the rider, with a way to see open trips. */
+/** A driver at rest: Help and Language. Quoting is the Quote button on a lead. */
 export function driverMenu(lang: Lang, openTrips: number): OutMessage {
-  const buttons: Button[] = [];
-  if (openTrips > 0) buttons.push(btn('see_trips', 'see_trips', lang));
-  buttons.push(btn('menu_help', 'help', lang), btn('menu_language', 'language', lang));
+  const buttons: Button[] = [btn('menu_help', 'help', lang), btn('menu_language', 'language', lang)];
   return {
     kind: 'buttons',
     body:

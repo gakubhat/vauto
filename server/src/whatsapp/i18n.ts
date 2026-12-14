@@ -315,8 +315,16 @@ const T: Record<string, Entry> = {
     en: 'Tap to navigate to the drop.',
     kn: 'ಡ್ರಾಪ್ ಲೊಕೇಶನ್ ಗೆ ದಾರಿ ತೋರಿಸಲು ಒತ್ತಿರಿ.',
   },
+  driver_setup_by_office: {
+    en: 'Thanks. Our office will finish setting you up and call you. You will get trip requests here once approved.',
+    kn: 'ಧನ್ಯವಾದ. ನಮ್ಮ ಕಛೇರಿ ನಿಮ್ಮ ಸೆಟಪ್ ಪೂರ್ಣಗೊಳಿಸಿ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತದೆ. ಅನುಮೋದನೆಯ ನಂತರ ಇಲ್ಲಿಗೆ ಪ್ರಯಾಣ ವಿನಂತಿಗಳು ಬರುತ್ತವೆ.',
+  },
   quote_btn: { en: 'Quote', kn: 'ಬೆಲೆ ಹೇಳಿ' },
   quote_hint: { en: 'Click "Quote" or just reply with your price, like 70.', kn: '"ಬೆಲೆ ಹೇಳಿ" ಒತ್ತಿ ಅಥವಾ ನಿಮ್ಮ ಬೆಲೆಯನ್ನೇ ಕಳುಹಿಸಿ, ಉದಾ 70.' },
+  quote_tap_button: {
+    en: 'You have more than one trip waiting - tap Quote on the one you want.',
+    kn: 'ಒಂದಕ್ಕಿಂತ ಹೆಚ್ಚು ಪ್ರಯಾಣ ಕಾಯುತ್ತಿವೆ - ಯಾವುದಕ್ಕೆ ಬೆಲೆ ಹೇಳಬೇಕೋ ಅದರ ಮೇಲೆ "ಬೆಲೆ ಹೇಳಿ" ಒತ್ತಿ.',
+  },
   quote_invalid: { en: 'Just send the amount in rupees, like 70.', kn: 'ರೂಪಾಯಿಯಲ್ಲಿ ಮೊತ್ತ ಕಳುಹಿಸಿ, ಉದಾ 70.' },
   quote_sent: { en: 'Your quote of {amount} was sent to the rider.', kn: 'ನಿಮ್ಮ {amount} ಬೆಲೆ ಪ್ರಯಾಣಿಕರಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.' },
   already_quoted: {
@@ -428,7 +436,6 @@ const T: Record<string, Entry> = {
     en: 'You have {n} trip(s) open right now.',
     kn: 'ಈಗ {n} ಪ್ರಯಾಣ ಕಾಯುತ್ತಿದೆ.',
   },
-  see_trips: { en: 'See trips', kn: 'ಪ್ರಯಾಣ ನೋಡಿ' },
 };
 
 export function t(key: string, lang: Lang, vars: Record<string, string | number> = {}): string {

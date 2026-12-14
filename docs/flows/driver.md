@@ -7,11 +7,15 @@ State machine for the driver side of the single WhatsApp number. Read `docs/over
 | Path | Who starts it | Result |
 |---|---|---|
 | **Office-seeded** | Office staff inserts the driver (name, phone, vehicle, base location, radius) | `approval_status = 'approved'` immediately. The driver never signs up and never has to agree to anything. Their first-ever message resolves role from the `drivers` table and lands in `idle`. |
-| **Self-signup** | Driver messages the number and taps **Driver** | Walks the signup states below, ends `approval_status = 'pending'`. **Receives no leads until office approves.** |
+| **Self-signup** | Driver messages the number and taps **Driver** | At launch (`DRIVER_SELF_SIGNUP` off) it captures name, vehicle and a base pin, then hands off: *"Our office will finish setting you up and call you."* With the flag on it walks the radius and KYC states below, ending `approval_status = 'pending'`. Either way **no leads until the office approves.** |
 
 Both paths converge on the same `idle` state and the same lead handling.
 
 ## Signup states (self-signup only)
+
+Steps 1-3 (name, vehicle, base pin) always run. Steps 4-7 (radius, KYC) only when
+`DRIVER_SELF_SIGNUP=true`; at launch the driver is handed to the office after
+step 3 and the office sets radius, KYC and approval in the dashboard.
 
 | Step | State | Prompt | Stored |
 |---|---|---|---|
@@ -40,16 +44,12 @@ KYC images go to the restricted **`kyc`** storage bucket (never the public `phot
 | `awaiting_kyc_selfie` | Signup 7 | image or `skip_kyc` → `idle` (pending), docs saved |
 | `idle` | Available, receives leads | see priority table |
 | `awaiting_quote_amount` | Tapped Quote on a lead | valid number → quote created → `idle`; invalid → re-prompt |
-| `awaiting_trip_pick` | Sent a bare number with several open trips | `pick_trip_{tripId}` → quote → `idle` |
 | `trip_assigned` | Won a trip, not yet moving | `start_trip` → `en_route`; `arrived` (skipping the step) → `awaiting_ride_otp`; cancel → `awaiting_cancel_confirm` |
 | `en_route` | Tapped I am on the way, heading to pickup | `arrived` → `awaiting_ride_otp`; cancel → `awaiting_cancel_confirm` |
-| `awaiting_ride_otp` | Arrived, entering the rider's code | correct code → `ride_in_progress`; wrong → re-prompt (max 10) |
-| `ride_in_progress` | Riding | `DONE` → driver **freed** (leaves every active-trip lookup) and asked to rate → `awaiting_rider_rating`; trip stays `in_progress` until the rider confirms or disputes |
-| `awaiting_rider_rating` | Rate the rider (optional) | `rate_1`…`rate_5` → `idle`; anything else skips the rating → handled normally |
-| `awaiting_base_confirm` | Sent a location while idle | `base_yes` → update → `idle`; `base_no` → `idle` |
+| `awaiting_ride_otp` | Entering the rider's code | correct code → `ride_in_progress` (the code is the arrival - there is no separate arrived status); wrong → re-prompt (max 10) |
+| `ride_in_progress` | Riding | `DONE` → driver **freed** (leaves every active-trip lookup), dropped to `idle`; trip stays `in_progress` until the rider confirms or disputes |
 | `awaiting_cancel_confirm` | Confirming cancellation | `cancel_yes` → `awaiting_cancel_reason`; `cancel_no` → back |
-| `awaiting_cancel_reason` | Pick a reason for dropping the trip | `creason_*` → `idle` (trip reopened); `creason_other` → `awaiting_cancel_reason_text` |
-| `awaiting_cancel_reason_text` | Type the reason | any text → `idle` (trip reopened) |
+| `awaiting_cancel_reason` | Pick a reason for dropping the trip (tap only) | `creason_*` → `idle` (trip reopened) |
 | `awaiting_language` | Language picker | `lang_kannada` / `lang_english` → previous state |
 
 There is **no online/offline state.** Drivers are always in the matching pool. If they are not working they simply do not reply; presence is inferred from the driver's own replies (`last_reply_at`), never from a toggle. Delivery/read receipts are only recorded for template leads, so they do not show presence for drivers reached by free-form messages.
@@ -71,15 +71,11 @@ stateDiagram-v2
     awaiting_kyc_selfie : KYC step 3 - selfie
     idle : Available - receives leads
     awaiting_quote_amount : Entering a price for one trip
-    awaiting_trip_pick : Several open trips - which one
     trip_assigned : Won a trip, heading to pickup
     awaiting_ride_otp : Arrived, entering the rider code
     ride_in_progress : Riding
-    awaiting_rider_rating : Rate the rider
     awaiting_cancel_confirm : Confirm cancellation
-    awaiting_base_confirm : Confirm new waiting location
     awaiting_cancel_reason : Cancel - pick a reason
-    awaiting_cancel_reason_text : Cancel - type the reason
     en_route : Started towards the pickup
 
     [*] --> awaiting_language : first message from a new number
@@ -96,37 +92,26 @@ stateDiagram-v2
     awaiting_kyc_aadhaar_back --> awaiting_kyc_selfie : sends photo or taps Skip
     awaiting_kyc_selfie --> idle : sends photo or taps Skip - now pending approval
     idle --> awaiting_quote_amount : taps Quote on a lead
-    idle --> awaiting_quote_amount : types an amount with one open trip
-    idle --> awaiting_trip_pick : types an amount with several open trips
-    idle --> awaiting_quote_amount : taps See trips with one open trip
-    idle --> awaiting_trip_pick : taps See trips with several open trips
-    awaiting_trip_pick --> awaiting_quote_amount : picks a trip
+    idle --> awaiting_quote_amount : types an amount with exactly one open trip
+    idle --> awaiting_quote_amount : taps Quote on a lead
     awaiting_quote_amount --> idle : types a valid amount - quote sent
     awaiting_quote_amount --> awaiting_quote_amount : invalid amount - re-prompt
     awaiting_quote_amount --> idle : trip taken or expired
     trip_assigned --> en_route : taps I am on the way - rider told
-    trip_assigned --> awaiting_ride_otp : taps I have arrived - skipping the on-the-way step
-    awaiting_ride_otp --> ride_in_progress : enters the correct 4-digit code
+    trip_assigned --> awaiting_ride_otp : taps I have arrived - asks for the rider code no arrived status
+    awaiting_ride_otp --> ride_in_progress : enters the correct 4-digit code - this is the arrival
     awaiting_ride_otp --> awaiting_ride_otp : wrong code - re-prompt
     awaiting_ride_otp --> awaiting_ride_otp : ten wrong attempts - locked every message is refused until the office resets the session
-    ride_in_progress --> awaiting_rider_rating : sends DONE - driver freed and asked to rate, trip still awaits the rider
     ride_in_progress --> ride_in_progress : anything else - send DONE
-    awaiting_rider_rating --> idle : taps 1 to 5 stars
-    awaiting_rider_rating --> idle : anything else - rating skipped, handled normally
     idle --> awaiting_cancel_confirm : types cancel with an active trip
     awaiting_cancel_confirm --> awaiting_cancel_reason : taps Yes - asked for a reason
     awaiting_cancel_confirm --> trip_assigned : taps No
-    idle --> awaiting_base_confirm : sends a location
-    awaiting_base_confirm --> idle : taps Yes - location updated, or No
     idle --> awaiting_language : types language
     idle --> idle : not approved - told to wait
-    idle --> idle : radius_ n - coverage changed, stays idle
-    idle --> idle : anything else, incl. greetings - menu See trips, Help, Language
-    awaiting_cancel_reason --> awaiting_cancel_reason_text : taps Other
+    idle --> idle : anything else, incl. radius_ - the office sets the radius
+    idle --> idle : anything else, incl. greetings - menu Help, Language
     awaiting_cancel_reason --> awaiting_cancel_reason : anything else - re-prompt
-    awaiting_cancel_reason_text --> awaiting_cancel_reason_text : empty - re-prompt
     awaiting_cancel_reason --> idle : picks a reason - trip reopened and re-offered
-    awaiting_cancel_reason_text --> idle : types a reason - trip reopened and re-offered
     trip_assigned --> idle : office closes the trip - driver told, free for leads
     awaiting_ride_otp --> idle : office closes the trip - driver told, free for leads
     ride_in_progress --> idle : office closes the trip - driver told, free for leads
@@ -151,7 +136,7 @@ Sent in **one batch** to approved, subscribed drivers whose `radius_km` covers t
 Two ways to answer, both valid:
 
 - **Tap `[Quote]`** → `awaiting_quote_amount` with `pending_trip_id` set → next number becomes the quote. Unambiguous.
-- **Just type a number** → if exactly one open trip was dispatched to them, it is quoted; if several, → `awaiting_trip_pick`.
+- **Just type a number** → only when exactly one open trip was dispatched to them. With several, they are told to tap Quote on the one they mean (never a guess).
 
 **Validation:** the amount must parse to a plausible number (10–10000 rupees). Anything else re-prompts *"Just send the amount in rupees, like 70."*
 
@@ -165,14 +150,12 @@ Two ways to answer, both valid:
 |---|---|---|
 | 1 | Driver has an active trip (`assigned`/`arrived`/`in_progress`, or the session is `en_route`) | Route by ride state — see below |
 | 2 | `quote_{tripId}` | → `awaiting_quote_amount` |
-| 3 | `pick_trip_{tripId}` | → `awaiting_quote_amount` for that trip |
-| 4 | Location attachment | → `awaiting_base_confirm` |
-| 5 | Bare number | Quote when exactly one trip is open; → `awaiting_trip_pick` when several; with none, the menu (there is nothing to price) |
-| 6 | `radius_{n}` | Set `radius_km`, reply with the update, stay `idle` |
-| 7 | "language" / "ಭಾಷೆ" (case-insensitive) | → `awaiting_language` (menu) |
-| 8 | `see_trips` | Prompt for a price (one open trip) or show the trip-pick list (several); with none, re-show the menu |
+| 3 | Location attachment | → `awaiting_base_confirm` |
+| 4 | Bare number | Quote when exactly one trip is open; with several, told to tap Quote on the one they mean; with none, the menu (there is nothing to price) |
+| 5 | `radius_{n}` | Set `radius_km`, reply with the update, stay `idle` |
+| 6 | "language" / "ಭಾಷೆ" (case-insensitive) | → `awaiting_language` (menu) |
 | — | "help" / "ಸಹಾಯ" | **Checked before every state branch**, including the approval gate. Queues a help request and replies with the helpline |
-| 9 | Greetings ("hi"…) **and anything unrecognised** | **Menu**: *See trips* (only when work is open) / *Help* / *Language* |
+| 7 | Greetings ("hi"…) **and anything unrecognised** | **Menu**: *Help* / *Language* |
 
 `arrived_{tripId}`, `DONE`, `rate_{n}` and `base_yes`/`base_no` are handled only in the state that asked for them (active trip, `ride_in_progress`, `awaiting_rider_rating`, `awaiting_base_confirm`), not in `idle`.
 
@@ -218,25 +201,17 @@ now report the driver's real situation instead.
 | `radius_{n}` | Coverage radius |
 | `skip_kyc` | Skip a KYC upload step |
 | `quote_{tripId}` | Start a quote for a trip |
-| `see_trips` | Menu: show open trips and prompt for a price |
 | `help` / `language` | Menu buttons: reach the office, or change language |
-| `pick_trip_{tripId}` | Choose which trip a bare number applies to |
 | `start_trip` | I am on the way - tells the rider, moves to `en_route` |
 | `arrived` | I have arrived - asks for the rider's code |
 | `trip_done` | Rider dropped - frees the driver; trip then awaits the rider's confirmation (came with "trip started") |
 | `cancel_trip_{tripId}` / `cancel` | Cancel - on the assignment and arrival messages |
 | `cancel_yes` / `cancel_no` | Cancel confirmation |
 | `creason_unreachable` / `creason_too_far` / `creason_vehicle_problem` / `creason_not_available` | Cancellation reasons |
-| `creason_other` | Cancellation - type a reason instead |
-| `base_yes` / `base_no` | Confirm waiting-location update |
-| `rate_1` … `rate_5` | Rating the rider |
 
 Navigation is sent as a separate **CTA URL** message (`navigate` → a Google Maps
 directions link), because WhatsApp does not allow a URL button and reply
 buttons in the same message.
-
-When the reason is typed, the event's `reason_id` is `creason_other_text`
-and `trips.cancel_reason` holds the typed text.
 
 ## Edge cases
 

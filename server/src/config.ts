@@ -87,6 +87,11 @@ export const config = {
   googleMapsApiKey: optional('GOOGLE_MAPS_API_KEY', ''),
   geocodeTimeoutMs: optionalInt('GEOCODE_TIMEOUT_MS', 3000),
 
+  // Off for launch: a driver who messages us gives name, vehicle and a base
+  // pin, then the office finishes setup in person (radius, KYC, approval).
+  // On: the full self-signup, ending pending after radius and KYC.
+  driverSelfSignup: optionalBool('DRIVER_SELF_SIGNUP', false),
+
   defaultRadiusKm: optionalInt('DEFAULT_RADIUS_KM', 3),
   otpTtlSeconds: optionalInt('TRIP_OTP_TTL_SECONDS', 3600),
 };

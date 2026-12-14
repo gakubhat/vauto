@@ -7,6 +7,7 @@ import {
   driverStep,
   messageLog,
   riderStep,
+  seedDriver,
   setupMockSendMessage,
   startAsNewDriver,
   startAsNewRider,
@@ -158,7 +159,43 @@ describe('signup', () => {
     expect((await stateOf(NEW_RIDER))?.state).toBe('awaiting_trip_confirm');
   }, 60000);
 
-  it('walks a driver through signup and KYC, ending pending approval', async () => {
+  it('captures name, vehicle and base, then hands off to the office (self-signup off)', async () => {
+    // DRIVER_SELF_SIGNUP is off for launch (the default), so no radius or KYC.
+    const { config } = await import('../../src/config');
+    if (config.driverSelfSignup) return; // the full flow tests below cover it
+
+    await startAsNewDriver(NEW_DRIVER);
+    await driverStep(NEW_DRIVER, { text: 'Ramesh' });
+    await driverStep(NEW_DRIVER, { text: 'KA-05-1234' });
+    await driverStep(NEW_DRIVER, { location: PICKUP });
+
+    // Back to idle straight away - the office finishes setup.
+    expect((await stateOf(NEW_DRIVER))?.state).toBe('idle');
+
+    // What the office has to work with: the number, name, vehicle and the pin.
+    const { data } = await supabaseAdmin
+      .from('drivers')
+      .select('phone, name, vehicle_no, base_lat, base_lng, approval_status')
+      .eq('phone', NEW_DRIVER)
+      .single();
+    const row = data as {
+      phone: string;
+      name: string;
+      vehicle_no: string;
+      base_lat: number;
+      base_lng: number;
+      approval_status: string;
+    };
+    expect(row.phone).toBe(NEW_DRIVER);
+    expect(row.name).toBe('Ramesh');
+    expect(row.vehicle_no).toBe('KA-05-1234');
+    expect(row.base_lat).toBeCloseTo(PICKUP.lat);
+    expect(row.approval_status).not.toBe('approved');
+  }, 60000);
+
+  // The full self-signup path only exists with DRIVER_SELF_SIGNUP=true;
+  // launch runs the shorter path tested above.
+  it.runIf(process.env.DRIVER_SELF_SIGNUP === 'true')('walks a driver through signup and KYC, ending pending approval', async () => {
     await startAsNewDriver(NEW_DRIVER);
 
     await driverStep(NEW_DRIVER, { text: 'Ramesh' });
@@ -193,7 +230,7 @@ describe('signup', () => {
     expect(d?.approval_status).toBe('pending');
   }, 60000);
 
-  it('rejects text where a KYC image is expected', async () => {
+  it.runIf(process.env.DRIVER_SELF_SIGNUP === 'true')('rejects text where a KYC image is expected', async () => {
     await startAsNewDriver(NEW_DRIVER);
     await driverStep(NEW_DRIVER, { text: 'Ramesh' });
     await driverStep(NEW_DRIVER, { text: 'KA-05-1234' });
@@ -202,6 +239,30 @@ describe('signup', () => {
 
     await driverStep(NEW_DRIVER, { text: 'here is my aadhaar' });
     expect((await stateOf(NEW_DRIVER))?.state).toBe('awaiting_kyc_aadhaar_front');
+  }, 60000);
+
+  it('does not let a driver move his base or radius from idle - the office sets them', async () => {
+    await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+    const before = (await supabaseAdmin
+      .from('drivers')
+      .select('base_lat, radius_km')
+      .eq('phone', DRIVER_A_PHONE)
+      .single()).data as { base_lat: number; radius_km: number };
+
+    // A location while idle no longer asks "update your base?".
+    await driverStep(DRIVER_A_PHONE, { location: { lat: PICKUP.lat + 0.05, lng: PICKUP.lng } });
+    expect((await stateOf(DRIVER_A_PHONE))?.state).toBe('idle');
+
+    // Radius buttons are gone from idle.
+    await driverStep(DRIVER_A_PHONE, { text: 'radius_8' });
+
+    const after = (await supabaseAdmin
+      .from('drivers')
+      .select('base_lat, radius_km')
+      .eq('phone', DRIVER_A_PHONE)
+      .single()).data as { base_lat: number; radius_km: number };
+    expect(after.base_lat).toBeCloseTo(before.base_lat);
+    expect(after.radius_km).toBe(before.radius_km);
   }, 60000);
 
   it('rejects text where a driver base location is expected', async () => {

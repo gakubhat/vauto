@@ -212,3 +212,30 @@ green.
 **Context**: 30 minutes to pick after the window closed was effectively another waiting period, and the simplicity review called it cleanup, not a wait.
 **Decision**: `pick_deadline_minutes` defaults to 10. It is stamped when the list is shown (not at window close) and restarted whenever the rider asks for the list again, so it measures silence rather than total time. A new quote cannot restart it - quotes are refused once the window has closed.
 **Consequences**: An engaged rider is never cut off; a quiet one is freed after 10 minutes. The default is pinned in `server/tests/settings.test.ts`.
+
+## D-019 - Driver self-signup is a launch flag
+
+- Status: accepted
+- Date: 2026-12-13
+
+**Context**: Self-signup walked a driver through name, vehicle, base, radius and three KYC uploads before the office could help. For the first town the office meets drivers in person and has their phone number.
+**Decision**: `DRIVER_SELF_SIGNUP` (env, default off). Off: name, vehicle and a base pin are captured, then the driver is told the office will finish setup and call - no radius, no KYC, stays `pending`. On: today's full flow, unchanged.
+**Consequences**: One env var switches launch behaviour, like `scheduling_enabled`. The pin is still required, because it is the only town signal for a driver; without it the office has the number but no town. The self-signup tests run only with the flag on.
+
+## D-020 - One way to quote, one way to end a ride
+
+- Status: accepted
+- Date: 2026-12-13
+
+**Context**: Quoting had two entry points (Quote button, bare number with a trip-pick list, See trips), and a ride had a separate arrived step and a driver rating of the rider.
+**Decision**: The Quote button on a lead is the only way to start a quote; a bare number works only with exactly one open trip. `awaiting_trip_pick` and `see_trips` are removed. Entering the rider's code starts the ride, so the arrived status and the `driver_arrived` event are gone (`arrived_at` is still recorded). The driver no longer rates the rider.
+**Consequences**: Fewer states (20 → 17) and no ambiguous trip choice. A wrong code now leaves the trip `assigned`. Rider ratings are no longer collected - nothing read them, and they can be re-added if rider trust becomes a problem.
+
+## D-021 - The office owns a driver's base, radius and cancel reason
+
+- Status: accepted
+- Date: 2026-12-13
+
+**Context**: A driver could move his base (confirm a location) and change radius from idle, and could type an "Other" cancel reason.
+**Decision**: `awaiting_base_confirm` and the idle `radius_{n}` handler are removed - a location or radius sent while idle is just an unrecognised message. Cancel reasons are tap-only for both roles; the typed-reason state is removed from the driver too.
+**Consequences**: The driver cannot accidentally change where he is matched from. Moving base now means calling the office, which is the launch model anyway (D-019).

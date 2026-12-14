@@ -19,7 +19,6 @@
 
 | Topic | Plan | Status |
 |---|---|---|
-| Driver flow cuts | [driver-flow-cuts](../driver/driver-flow-cuts.md) | proposed |
 | Simulated users | [simulated-users](../system/simulated-users.md) | proposed |
 | Launch readiness | [launch-readiness](launch-readiness.md) | proposed |
 
@@ -35,3 +34,4 @@
 - 2026-12-13: Cities and landmarks implemented and removed from the topic table (D-007 to D-012).
 - 2026-12-13: Config and matching implemented and removed from the topic table (D-013 to D-015).
 - 2026-12-13: Rider flow cuts implemented and removed from the topic table (D-016 to D-018). Rider states 23 → 20.
+- 2026-12-13: Driver flow cuts implemented and removed from the topic table (D-019 to D-021). Driver states 20 → 17.

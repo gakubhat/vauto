@@ -234,7 +234,7 @@ describe('idle priority', () => {
     expect(last.buttons?.map((b) => b.id)).toEqual(expect.arrayContaining(['help', 'language']));
   }, 60000);
 
-  it('offers See trips when a driver has work, and it prompts for a price', async () => {
+  it('offers a bare menu when a driver has work - quoting is the lead button', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5, language: 'english' });
     await postTrip();
@@ -243,9 +243,8 @@ describe('idle priority', () => {
     await driverStep(DRIVER_A_PHONE, { text: 'hi' });
     const sent = messageLog.filter((m) => m.to === DRIVER_A_PHONE);
     const menu = sent[sent.length - 1].msg as { buttons?: Array<{ id: string }> };
-    expect(menu.buttons?.map((b) => b.id)).toEqual(expect.arrayContaining(['see_trips', 'help', 'language']));
-
-    await driverStep(DRIVER_A_PHONE, { text: 'see_trips' });
-    expect((await stateOf(DRIVER_A_PHONE))?.state).toBe('awaiting_quote_amount');
+    // No See trips row: each lead carries its own Quote button.
+    expect(menu.buttons?.map((b) => b.id)).toEqual(expect.arrayContaining(['help', 'language']));
+    expect(menu.buttons?.map((b) => b.id)).not.toContain('see_trips');
   }, 60000);
 });

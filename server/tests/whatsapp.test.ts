@@ -70,7 +70,6 @@ function allMessages(): Array<[string, any]> {
       ['driverMenu-open', tpl.driverMenu(lang, 2)],
       ['driverMenu-none', tpl.driverMenu(lang, 0)],
       ['updateBase', tpl.updateBase(lang)],
-      ['rateRider', tpl.rateRider(lang, 'R')],
       ['scheduleHour', tpl.scheduleHour(lang, YMD, [15, 16, 17], NOW)],
       ['overnightNote', tpl.overnightNote(lang)],
       ['scheduleAtRisk', tpl.scheduleAtRisk(lang, '5:00 AM', HELPLINE)],

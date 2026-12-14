@@ -101,6 +101,20 @@ describe('cancel reasons', () => {
     expect(trip?.cancel_reason).toBe('Vehicle problem');
   }, 60000);
 
+  it('offers a driver only tap reasons - no typed "Other"', async () => {
+    await seedRider();
+    await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+    await postTrip();
+    await driverStep(DRIVER_A_PHONE, { text: '70' });
+    await riderStep({ text: findButtonId('accept_quote_', RIDER_PHONE) as string });
+
+    await driverStep(DRIVER_A_PHONE, { text: findButtonId('cancel_trip_', DRIVER_A_PHONE) as string });
+    await driverStep(DRIVER_A_PHONE, { text: 'cancel_yes' });
+
+    expect(findButtonId('creason_vehicle_problem', DRIVER_A_PHONE)).toBeTruthy();
+    expect(findButtonId('creason_other', DRIVER_A_PHONE)).toBeFalsy();
+  }, 60000);
+
   it('re-dispatches to other drivers when a driver drops out', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });

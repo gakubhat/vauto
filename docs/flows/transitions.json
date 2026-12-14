@@ -381,15 +381,11 @@
       "awaiting_kyc_selfie": "KYC step 3 - selfie",
       "idle": "Available - receives leads",
       "awaiting_quote_amount": "Entering a price for one trip",
-      "awaiting_trip_pick": "Several open trips - which one",
       "trip_assigned": "Won a trip, heading to pickup",
       "awaiting_ride_otp": "Arrived, entering the rider code",
       "ride_in_progress": "Riding",
-      "awaiting_rider_rating": "Rate the rider",
       "awaiting_cancel_confirm": "Confirm cancellation",
-      "awaiting_base_confirm": "Confirm new waiting location",
       "awaiting_cancel_reason": "Cancel - pick a reason",
-      "awaiting_cancel_reason_text": "Cancel - type the reason",
       "en_route": "Started towards the pickup"
     },
     "transitions": [
@@ -466,27 +462,12 @@
       {
         "from": "idle",
         "to": "awaiting_quote_amount",
-        "action": "types an amount with one open trip"
-      },
-      {
-        "from": "idle",
-        "to": "awaiting_trip_pick",
-        "action": "types an amount with several open trips"
+        "action": "types an amount with exactly one open trip"
       },
       {
         "from": "idle",
         "to": "awaiting_quote_amount",
-        "action": "taps See trips with one open trip"
-      },
-      {
-        "from": "idle",
-        "to": "awaiting_trip_pick",
-        "action": "taps See trips with several open trips"
-      },
-      {
-        "from": "awaiting_trip_pick",
-        "to": "awaiting_quote_amount",
-        "action": "picks a trip"
+        "action": "taps Quote on a lead"
       },
       {
         "from": "awaiting_quote_amount",
@@ -511,12 +492,12 @@
       {
         "from": "trip_assigned",
         "to": "awaiting_ride_otp",
-        "action": "taps I have arrived - skipping the on-the-way step"
+        "action": "taps I have arrived - asks for the rider code (no arrived status)"
       },
       {
         "from": "awaiting_ride_otp",
         "to": "ride_in_progress",
-        "action": "enters the correct 4-digit code"
+        "action": "enters the correct 4-digit code - this is the arrival"
       },
       {
         "from": "awaiting_ride_otp",
@@ -530,23 +511,8 @@
       },
       {
         "from": "ride_in_progress",
-        "to": "awaiting_rider_rating",
-        "action": "sends DONE - driver freed and asked to rate, trip still awaits the rider"
-      },
-      {
-        "from": "ride_in_progress",
         "to": "ride_in_progress",
         "action": "anything else - send DONE"
-      },
-      {
-        "from": "awaiting_rider_rating",
-        "to": "idle",
-        "action": "taps 1 to 5 stars"
-      },
-      {
-        "from": "awaiting_rider_rating",
-        "to": "idle",
-        "action": "anything else - rating skipped, handled normally"
       },
       {
         "from": "idle",
@@ -565,16 +531,6 @@
       },
       {
         "from": "idle",
-        "to": "awaiting_base_confirm",
-        "action": "sends a location"
-      },
-      {
-        "from": "awaiting_base_confirm",
-        "to": "idle",
-        "action": "taps Yes - location updated, or No"
-      },
-      {
-        "from": "idle",
         "to": "awaiting_language",
         "action": "types language"
       },
@@ -586,17 +542,12 @@
       {
         "from": "idle",
         "to": "idle",
-        "action": "radius_{n} - coverage changed, stays idle"
+        "action": "anything else, incl. radius_ - the office sets the radius"
       },
       {
         "from": "idle",
         "to": "idle",
-        "action": "anything else, incl. greetings - menu: See trips, Help, Language"
-      },
-      {
-        "from": "awaiting_cancel_reason",
-        "to": "awaiting_cancel_reason_text",
-        "action": "taps Other"
+        "action": "anything else, incl. greetings - menu: Help, Language"
       },
       {
         "from": "awaiting_cancel_reason",
@@ -604,19 +555,9 @@
         "action": "anything else - re-prompt"
       },
       {
-        "from": "awaiting_cancel_reason_text",
-        "to": "awaiting_cancel_reason_text",
-        "action": "empty - re-prompt"
-      },
-      {
         "from": "awaiting_cancel_reason",
         "to": "idle",
         "action": "picks a reason - trip reopened and re-offered"
-      },
-      {
-        "from": "awaiting_cancel_reason_text",
-        "to": "idle",
-        "action": "types a reason - trip reopened and re-offered"
       },
       {
         "from": "trip_assigned",

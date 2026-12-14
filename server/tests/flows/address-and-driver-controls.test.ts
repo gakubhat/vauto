@@ -198,15 +198,16 @@ describe('driver on the way', () => {
     expect((events ?? []).length).toBe(1);
   }, 60000);
 
-  it('still lets a driver jump straight to arrived', async () => {
+  it('asks for the rider code on "arrived" without a separate arrived status', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
     const tripId = await assignedTrip();
 
     await driverStep(DRIVER_A_PHONE, { text: 'arrived' });
 
+    // The code is the arrival: the trip stays assigned until it is entered.
     const { data } = await supabaseAdmin.from('trips').select('status').eq('id', tripId).single();
-    expect((data as { status: string }).status).toBe('arrived');
+    expect((data as { status: string }).status).toBe('assigned');
     expect((await stateOf(DRIVER_A_PHONE))?.state).toBe('awaiting_ride_otp');
   }, 60000);
 
