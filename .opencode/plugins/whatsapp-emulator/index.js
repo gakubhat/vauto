@@ -141,6 +141,35 @@ export default {
       });
 
       editor.add({
+        name: 'audience',
+        description:
+          'Who should receive a lead for a pickup: approved drivers in the town, within their own radius, not on an active trip, nearest first. Use it to check that the right drivers were notified - and that others were not.',
+        input: {
+          type: 'object',
+          properties: {
+            lat: { type: 'number', description: 'Pickup latitude' },
+            lng: { type: 'number', description: 'Pickup longitude' },
+            phone: {
+              type: 'string',
+              description: 'Optional rider phone, to scope the audience to their town',
+            },
+            limit: { type: 'number', description: 'Max drivers (default 50, cap 100)' },
+          },
+          required: ['lat', 'lng'],
+          additionalProperties: false,
+        },
+        options: { namespace: 'emu', codemode: true },
+        execute: async (input, context) => {
+          const query = new URLSearchParams({ lat: String(input.lat), lng: String(input.lng) });
+          if (input.phone) query.set('phone', input.phone);
+          if (input.limit !== undefined) query.set('limit', String(input.limit));
+          return json(
+            await call(ctx, `/emu/api/audience?${query}`, { signal: context?.signal }),
+          );
+        },
+      });
+
+      editor.add({
         name: 'open',
         description:
           'Build the emulator board URL for one or more phones. Open it with the browser tool to watch the conversation live.',

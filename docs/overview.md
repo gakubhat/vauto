@@ -199,6 +199,9 @@ ORDER BY distance ASC LIMIT max_drivers_per_lead;
 
 ## Trip lifecycle
 
+The notification sequence across rider, drivers and office is in
+`docs/trip-lifecycle.md`.
+
 ```mermaid
 stateDiagram-v2
     [*] --> open: Rider confirms trip
@@ -228,7 +231,7 @@ The driver is released the moment he sends `DONE` (the trip no longer blocks his
 
 1. Trip is created → matched drivers each receive a lead: *"Gandhi Circle → Bus Stand, 1.8 km. Reply with your price (e.g. 70)."* Lead also carries a `quote_{tripId}` button for drivers who prefer tapping.
 2. **Dispatched in one batch.** Every approved driver whose `radius_km` covers the pickup is offered the trip at once, up to `max_drivers_per_lead` (the nearest pool is shuffled so the same few are not always first). A driver is never offered the same trip twice. Only **dormant** drivers (outside the 24h window) cost money, and they are templated at most `template_leads_per_driver_per_day` times a day; warm drivers are unlimited and free. Staging and warm-first ranking were removed for launch (config-and-matching) — with few drivers there is no second batch worth holding back, and it returns to the plan once driver density is known.
-2. **The rider is told what dispatch actually did**: *"We told N autos nearby"* when drivers were reached, or *"No autos cover this area right now"* (with Try again / Change details) when nobody was — in which case the trip is expired **immediately** rather than left to run out a window that cannot produce a quote. Never show a driver count before booking: it is an implied promise the platform does not make.
+2. **The rider is told what dispatch actually did**: *"Request sent to N nearby drivers; no auto is booked yet"* when drivers were reached, or *"No autos cover this area right now"* (with Try again / Change details) when nobody was — in which case the trip is expired **immediately** rather than left to run out a window that cannot produce a quote. Never show a driver count before booking: it is an implied promise the platform does not make.
 3. Driver replies with a number. That becomes a `quote`.
 4. **The rider gets one WhatsApp list of pending quotes**, refreshed as each quote arrives (name, vehicle, rating, amount), **ordered cheapest-first, then by who replied first, then by rating** — so equal quotes are not ordered by luck. Tapping a row assigns that auto. Cancel is the last row. WhatsApp caps a list at 10 rows, so 9 quotes plus Cancel.
 5. Rider picks from the list → assignment.

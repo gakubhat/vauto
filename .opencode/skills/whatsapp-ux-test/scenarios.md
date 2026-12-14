@@ -151,6 +151,23 @@ off; the destination text going into the trip unchanged.
 
 ---
 
+## S8 - Paging the pickup list to the end
+
+**Persona**: any rider who cannot find their landmark. **Phone**: any idle rider.
+**Goal**: get back to page 0 after paging too far.
+
+**Steps**
+1. Book an auto.
+2. Tap "More places" until the last page.
+3. Try to get back: look for a back row, a cancel row, then type a place name.
+4. See what the bot offers instead.
+
+**Watch**: whether every page has an escape; whether a wrong typed input
+re-offers the landmark list; where `landmark_page` ends up in `emu_state`.
+The 2026-12-14 run found no back and no cancel on the last page.
+
+---
+
 ## After each run
 
 - `emu_state` for every phone used, to compare stored state with the story.

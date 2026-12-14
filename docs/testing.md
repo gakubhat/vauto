@@ -230,7 +230,7 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | `flows/expiry.test.ts` | Quote-window expiry, Try again reusing pickup/drop, Change details, reopening |
 | `flows/scheduling.test.ts` | Rolling 3-hour slots → exact time; `pickup_at`; leads held back until dispatch |
 | `flows/scheduler.test.ts` | One scheduler pass: scheduled dispatch, missed-window recovery, all-send-failure retry, dispute alert |
-| `flows/no-cover.test.ts` | No autos cover the pickup: told immediately; Try again / Change details; "We told N autos" when covered |
+| `flows/no-cover.test.ts` | No autos cover the pickup: told immediately; Try again / Change details; "Request sent to N nearby drivers" when covered |
 | `flows/stale-quote.test.ts` | Quoting a trip that expired or was taken: correct wording, refuses a late amount |
 | `flows/lead-template.test.ts` | 24h window: template vs interactive, Kannada locale, body parameters, channel/wamid recorded |
 | `flows/gating.test.ts` | Dispatch gating (unapproved / out-of-radius / already on a trip), subscription not gating; idle priority; post-assignment cancel |

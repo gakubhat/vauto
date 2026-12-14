@@ -1,0 +1,117 @@
+# WhatsApp UX review - emulator run 2026-12-14
+
+Exploratory run against the local Dharwad seed. Personas are advisory notes,
+not pass/fail. All phones ended `idle` with no live trips.
+
+Scenarios run: S1 (first-time rider, Kannada), S2 (distracted rider), S3
+(two-sided happy path), S4 (driver out-of-order), S5 (silent drivers), S6
+(driver onboarding), S7 (Kannada-only rider, covered inside S4).
+
+---
+
+## Findings
+
+### S2 / S7 rider - pickup landmark pages have no way back
+- Phone: +919980000005 (Ravi Shetty)
+- Did: Book an auto, then tapped "More places" until the last page.
+- Expected: a way to go back a page, or at least a cancel row on every page.
+- Got: the last page (page 5) contained only "Share my location" - no "More
+  places", no back, no cancel. The earlier pages have no back either; "More
+  places" just advances.
+- State: `awaiting_pickup_location`, `landmark_page: 5`
+- Severity: confusing (near dead end - the only escape is sharing a location)
+
+### S2 rider - a wrong typed pickup drops the landmark list
+- Phone: +919980000005
+- Did: sent `where is this` while a pickup was expected.
+- Expected: a re-prompt that still offers the landmark list.
+- Got: "ನಿಮ್ಮ ಆಟೋ ಸಿಗಲು ನಿಮ್ಮ ನಿಖರವಾದ ಸ್ಥಳ ಬೇಕು..." plus a location request and a
+  single "Cancel booking" button. The landmark list was not re-sent, so to pick
+  a landmark the rider must cancel and start over.
+- State: `awaiting_pickup_location` (unchanged page)
+- Severity: confusing
+
+### S1 / S5 rider - cancel reason is asked after the trip is already cancelled
+- Phone: +919980000099 (Asha), +919980000006 (Divya Pai)
+- Did: tapped Cancel trip, then "Yes, cancel".
+- Expected: one flow - reason, then the confirmation.
+- Got: first "ಪ್ರಯಾಣ ರದ್ದಾಗಿದೆ." / "Trip cancelled." with "Book again" and "Help"
+  buttons, then a second message "ಕ್ಷಮಿಸಿ. ಏಕೆ ರದ್ದು ಮಾಡುತ್ತಿದ್ದೀರಿ?" / "Sorry about
+  that. Why are you cancelling?". The reason list arrives after the trip is gone
+  and after the rider has been told to book again.
+- State: `awaiting_cancel_reason`, `current_trip_id` still set until a reason is
+  picked
+- Severity: papercut
+
+### S3 rider - rating offers only 1, 3 and 5, with no skip
+- Phone: +919980000007 (Sunil Gouda)
+- Did: confirmed the ride was complete.
+- Expected: a full scale, or a way to skip rating.
+- Got: three buttons, ★1, ★3, ★5. A rider who wants 4 stars cannot say so, and a
+  rider who does not want to rate has no visible way out.
+- State: `awaiting_rating`
+- Severity: papercut
+
+### S3 rider - the dispute button comes before the happy path
+- Phone: +919980000007
+- Did: reached "Did the driver drop you?" after the trip.
+- Expected: "Yes" first, then "Report a problem".
+- Got: buttons ordered "Report a problem", "Yes".
+- State: `awaiting_completion_confirm`
+- Severity: papercut
+
+### S4 driver - typed "arrived" skips "on the way", so the rider is never told
+- Phone: +919990000001 (Ramesh Naik), rider +919980000003 (Meena Joshi)
+- Did: after assignment, typed `arrived` without tapping "I am on the way".
+- Expected: either a nudge to start first, or the rider still being told the
+  driver is on the way.
+- Got: the driver went straight to `awaiting_ride_otp`; the rider received only
+  "Ramesh Naik ಬಂದಿದ್ದಾರೆ..." and never got the "coming to you" message. (The
+  Arrived button is not even offered until `en_route`, so this only happens via
+  typed text - but typing is exactly what a hurried driver does.)
+- State: driver `awaiting_ride_otp`, rider `trip_assigned`
+- Severity: papercut (tolerance is deliberate, the missing rider notice is not)
+
+### S6 driver - welcome copy promises a pickup code the driver never gets
+- Phone: +919990000099 (Basavaraj, new driver)
+- Did: completed driver signup (name, vehicle, base location).
+- Expected: welcome copy matching the real flow.
+- Got: "...ನೀವು ಆಯ್ಕೆಯಾದರೆ ಪಿಕಪ್ ಕೋಡ್ ಮತ್ತು ಪ್ರಯಾಣಿಕರ ಫೋನ್ ಸಂಖ್ಯೆ ಸಿಗುತ್ತದೆ."
+  ("if chosen you get the pickup code and the rider's phone number"). In the
+  real flow the rider holds the 4-digit code and tells it to the driver, who
+  sends it back. The welcome message is also one very long paragraph-bullet
+  message for a less tech-literate audience.
+- State: `idle`, driver `approval_status: pending`
+- Severity: confusing
+
+### S1 / S3 driver - the lead template is English whatever the driver's language
+- Phone: +919990000002 (Suresh Patil)
+- Did: received the new-lead template.
+- Expected: copy in the driver's own language, or at least a consistent one.
+- Got: an English template (`new_lead`, "Now") with Kannada placeholders
+  ("ಜುಬಿಲಿ ಸರ್ಕಲ್"). The bot's own replies afterwards follow the driver's
+  language, so the first thing a Kannada driver sees is mixed.
+- State: n/a
+- Severity: papercut (may be a Meta template-language limit - worth confirming)
+
+---
+
+## What went well
+
+- Onboarding (S1, S6): language -> role -> name, three taps, no dead ends; the
+  Kannada copy is complete and the role question is clear.
+- Booking (S1, S3, S4): confirmation card names the pickup and destination
+  exactly as entered, and "Book now" reaches 8 drivers with an honest message:
+  "request sent; no auto booked yet".
+- Quote list (S3, S4): `₹70 · Suresh Patil` with vehicle and star rating is
+  compact and readable; the rider picks, nothing is auto-assigned.
+- Assignment (S3): rider and driver see the same fare, name, vehicle and the
+  same 4-digit code (2115), plus a call button; the driver also gets a
+  navigate link.
+- Two-sided status (S3): each side was told what the other did - on the way,
+  arrived, started, done - with no contradictions found.
+- Kannada-only (S7 via S4): the entire rider flow stayed in Kannada; only Latin
+  driver names, vehicle numbers and `₹` amounts appeared, which is expected.
+- Cancelling always recovered: both cancel paths returned the rider to `idle`
+  and a fresh booking worked afterwards (no stale `pending_trip_id`).
+- Every phone ended `idle`; stored state matched the chat in all runs.

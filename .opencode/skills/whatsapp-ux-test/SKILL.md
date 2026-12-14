@@ -25,6 +25,8 @@ invariants belong in the vitest suites (`docs/testing.md`).
   local test database, seeded with **Dharwad**.
 - Use the `emu` tools: `emu_users`, `emu_open`, `emu_send`, `emu_read`,
   `emu_state`.
+- Expectations come from `docs/trip-lifecycle.md` (who is notified when, and
+  why), the flow docs, and `emu_audience` for the concrete driver pool.
 - One phone = one persona. Check `emu_state` first: a phone with a live trip or
   a half-finished flow is a bad start - pick another seeded person.
 - Prefer a fresh phone number for a first-time-user persona; reuse a seeded
@@ -57,6 +59,10 @@ invariants belong in the vitest suites (`docs/testing.md`).
 - Expectations: confirmations before irreversible actions; the same fact told
   consistently (fare, code, driver name); nothing promised then silently
   dropped.
+- Who should have been notified: for a lead, call `emu_audience` with the
+  pickup coordinates (and the rider's phone to scope the town) to see the
+  eligible drivers, then `emu_read` them to confirm they got it. Spot-check a
+  driver outside the audience - or one on an active trip - who must not.
 - Role mix-ups: a rider-only action offered to a driver, or the reverse.
 - State vs story: the session says one thing, the chat says another.
 

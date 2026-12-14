@@ -109,6 +109,7 @@ you.
 | `server/tests/AGENTS.md` | Running tests, the destructive DB guard, the drift guard |
 | `admin/src/AGENTS.md` | Dashboard pages and the API client |
 | `docs/overview.md` | Product, routing, data model, lifecycle, analytics |
+| `docs/trip-lifecycle.md` | Who is notified when, end to end - to explain or judge a trip |
 | `docs/flows/rider.md`, `docs/flows/driver.md` | State machine, priority tables, edge cases |
 | `docs/flows/transitions.json` | Source of truth for both diagrams |
 | `docs/admin.md` | Dashboard pages, API, settings |

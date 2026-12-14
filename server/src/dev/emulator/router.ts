@@ -238,6 +238,48 @@ emulatorRouter.get('/api/users', async (_req: Request, res: Response) => {
   res.json({ riders: riders.data ?? [], drivers: drivers.data ?? [] });
 });
 
+/**
+ * Who *should* get a lead for a pickup. Calls the same SQL function dispatch
+ * uses: approved drivers in the town, inside their own radius, not on an
+ * active trip, nearest first. The batch size and the daily template cap are
+ * applied later, so this is the candidate pool, not a guarantee of delivery.
+ */
+emulatorRouter.get('/api/audience', async (req: Request, res: Response) => {
+  const lat = Number(req.query.lat);
+  const lng = Number(req.query.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    res.status(400).json({ error: 'lat and lng are required' });
+    return;
+  }
+  const phone = req.query.phone ? phoneOf(req.query.phone) : '';
+  const limitRaw = Number(req.query.limit ?? 50);
+  const limit = Math.min(Math.max(Math.floor(Number.isFinite(limitRaw) ? limitRaw : 50), 1), 100);
+
+  let areaId: string | null = null;
+  if (phone) {
+    const rider = await getRiderByPhone(phone);
+    areaId = rider?.area_id ?? null;
+  }
+
+  const { data, error } = await supabaseAdmin.rpc('find_nearby_drivers', {
+    p_lat: lat,
+    p_lng: lng,
+    p_area_id: areaId,
+    p_limit: limit,
+  });
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
+  res.json({
+    lat,
+    lng,
+    area_id: areaId,
+    drivers: data ?? [],
+    note: 'eligible drivers, nearest first; batch size and template caps are applied at dispatch',
+  });
+});
+
 async function runInbound(req: Request, res: Response): Promise<void> {
   const body = (req.body ?? {}) as Record<string, unknown>;
   const phone = phoneOf(body.phone);
