@@ -60,6 +60,8 @@ describe('quote list', () => {
     const lists = quoteLists();
     expect(lists.length).toBe(1);
     expect(quoteRowsOf(lists[0].msg).length).toBe(1);
+    // UX-034: a lone quote says that waiting can bring more.
+    expect(lists[0].msg.kind === 'list' ? lists[0].msg.body : '').toContain('More may reply');
     expect(messagesTo(RIDER_PHONE).some((m) => m.msg.kind === 'buttons' && m.msg.body.includes('Ramesh'))).toBe(
       false,
     );

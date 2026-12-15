@@ -133,6 +133,23 @@ describe('ride lifecycle', () => {
     expect(riderBodies.some((b) => b.includes('started towards you'))).toBe(true);
   }, 60000);
 
+  it('does not repeat the on-the-way notice after the driver already started', async () => {
+    await seedRider();
+    await seedDriver(DRIVER_A_PHONE, { name: 'Ramesh', lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+    await postTrip();
+    await driverStep(DRIVER_A_PHONE, { text: '70' });
+    await riderStep({ text: findButtonId('accept_quote_', RIDER_PHONE) as string });
+
+    const since = messageLog.length;
+    await driverStep(DRIVER_A_PHONE, { text: 'start_trip' });
+    await driverStep(DRIVER_A_PHONE, { text: 'arrived' });
+
+    const riderBodies = messagesSince(since)
+      .filter((m) => m.to === RIDER_PHONE)
+      .map(bodyOf);
+    expect(riderBodies.filter((b) => b.includes('started towards you'))).toHaveLength(1);
+  }, 60000);
+
   it('rejects an invalid quote and keeps the driver in the same state', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });

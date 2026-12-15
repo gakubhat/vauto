@@ -345,6 +345,7 @@ export function quoteList(
   tripId: string,
   quotes: QuoteListItem[],
   windowClosed: boolean,
+  askedDrivers = 0,
 ): OutMessage {
   const shown = quotes.slice(0, 9);
   const key = windowClosed
@@ -354,9 +355,19 @@ export function quoteList(
       : shown.length < quotes.length
         ? 'quote_list_body_more'
         : 'quote_list_body';
+  // A lone quote has nothing to compare against: say how many drivers were
+  // asked and that waiting can bring more, while the request is still open.
+  const waitHint =
+    !windowClosed && quotes.length === 1 && askedDrivers > 0
+      ? `\n${
+          askedDrivers > 1
+            ? t('quote_wait_hint', lang, { asked: askedDrivers })
+            : t('quote_wait_hint_one', lang)
+        }`
+      : '';
   return {
     kind: 'list',
-    body: `${t(key, lang, { count: quotes.length, shown: shown.length })}\n\n_${t('quote_explain', lang)}_`,
+    body: `${t(key, lang, { count: quotes.length, shown: shown.length })}${waitHint}\n\n_${t('quote_explain', lang)}_`,
     button: t('pick_auto', lang),
     sections: [
       {

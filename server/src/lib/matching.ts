@@ -94,7 +94,16 @@ export async function sendRiderQuoteList(
   const quotes = await pendingQuoteItems(trip.id);
   if (quotes.length === 0) return false;
   const lang = langOf(rider.preferred_language);
-  await send(rider.phone, 'rider', tpl.quoteList(lang, trip.id, quotes, opts.windowClosed === true), {
+  // How many drivers actually got the request - context for a lone quote.
+  const { count: askedDrivers } = await supabaseAdmin
+    .from('lead_dispatches')
+    .select('id', { count: 'exact', head: true })
+    .eq('trip_id', trip.id);
+  await send(
+    rider.phone,
+    'rider',
+    tpl.quoteList(lang, trip.id, quotes, opts.windowClosed === true, askedDrivers ?? 0),
+    {
     sessionState: 'collecting_quotes',
     tripId: trip.id,
   });

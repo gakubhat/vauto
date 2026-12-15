@@ -184,6 +184,14 @@ const T: Record<string, Entry> = {
     en: '1 auto quoted. Open the list and pick one.',
     kn: '1 ಆಟೋ ಬೆಲೆ ಹೇಳಿದೆ. ಪಟ್ಟಿ ತೆರೆದು ಒಂದನ್ನು ಆರಿಸಿ.',
   },
+  quote_wait_hint: {
+    en: 'You asked {asked} drivers - more may reply while the request is open, or pick this one now.',
+    kn: '{asked} ಚಾಲಕರಿಗೆ ವಿನಂತಿ ಹೋಗಿದೆ - ಇನ್ನಷ್ಟು ಬೆಲೆ ಬರಬಹುದು, ಅಥವಾ ಈಗಲೇ ಆರಿಸಿ.',
+  },
+  quote_wait_hint_one: {
+    en: 'More may reply while the request is open - or pick this one now.',
+    kn: 'ಇನ್ನಷ್ಟು ಬೆಲೆ ಬರಬಹುದು - ಅಥವಾ ಈಗಲೇ ಆರಿಸಿ.',
+  },
   quote_list_closed: {
     en: 'Time to pick. Open the list and choose an auto.',
     kn: 'ಈಗ ಆರಿಸಿ. ಪಟ್ಟಿ ತೆರೆದು ಆಟೋ ಆಯ್ಕೆ ಮಾಡಿ.',

@@ -391,7 +391,9 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
       // Typing "arrived" before tapping On the way is tolerated, but the rider
       // must still hear that the auto started - otherwise they get the arrival
       // notice without ever being told it was coming.
-      if (activeTrip.status === 'assigned') {
+      // Only when the start was never announced: tapping arrived after "I am
+      // on the way" must not repeat the rider's notice (UX-041).
+      if (activeTrip.status === 'assigned' && !activeTrip.driver_on_way_at) {
         await recordEvent('pickup_started', {
           actorRole: 'driver',
           actorId: driver.id,

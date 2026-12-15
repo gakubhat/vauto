@@ -44,4 +44,28 @@ describe('the quote list says how many it shows', () => {
     expect(body).toContain('Drivers quote their own prices');
     expect(body).toContain('does not collect the fare');
   });
+
+  // UX-034: one quote and no context reads as "is this all?" - say how many
+  // were asked and that waiting can bring more.
+  it('gives a lone quote context: how many drivers were asked', () => {
+    const { body } = listOf(quoteList('english', 'trip-1', quotes(1), false, 8));
+    expect(body).toContain('8 drivers');
+    expect(body).toContain('more may reply');
+  });
+
+  it('keeps the hint grammatical when only one driver was asked', () => {
+    const { body } = listOf(quoteList('english', 'trip-1', quotes(1), false, 1));
+    expect(body).toContain('More may reply');
+    expect(body).not.toContain('1 drivers');
+  });
+
+  it('does not promise more replies once the window is closed', () => {
+    const { body } = listOf(quoteList('english', 'trip-1', quotes(1), true, 8));
+    expect(body).not.toContain('more may reply');
+  });
+
+  it('stays quiet when the driver count is unknown', () => {
+    const { body } = listOf(quoteList('english', 'trip-1', quotes(1), false));
+    expect(body).not.toContain('drivers - more');
+  });
 });
