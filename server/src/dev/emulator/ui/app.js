@@ -39,6 +39,10 @@ function forgetInstance(phone) {
   localStorage.setItem(RECENT_KEY, JSON.stringify(readRecents().filter((p) => p !== phone)));
 }
 
+function forgetAllInstances() {
+  localStorage.removeItem(RECENT_KEY);
+}
+
 function boardUrl(phones) {
   const search = new URLSearchParams();
   for (const phone of phones) search.append('phone', phone);
@@ -84,20 +88,49 @@ async function loadUsers(container, recentsList) {
       }
     }
 
-    container.append(el('div', 'wa-recents-title', 'Seeded users'));
-
-    // Pick several people, then open them all as panes on one board.
+    // Pick several people - or everyone - then open them all as panes on one
+    // board.
     const selected = new Set();
+    const rows = [];
+    const everyPhone = [...new Set(groups.flatMap((group) => group.items.map((u) => u.phone)))];
+
+    const selectAll = el('button', 'wa-inline-action', 'Select all');
+    selectAll.type = 'button';
+    const head = el('div', 'wa-seeded-head');
+    head.append(el('div', 'wa-recents-title', 'Seeded users'), selectAll);
+    container.append(head);
+
     const actions = el('div', 'wa-board-actions');
     const openBoard = el('button', 'wa-primary', 'Open board');
     openBoard.type = 'button';
     openBoard.disabled = true;
     actions.append(openBoard);
+    // Above the list: the action belongs to the whole selection, and it stays
+    // in reach when the seeded list is long.
+    container.append(actions);
+
     const refresh = () => {
       openBoard.disabled = selected.size === 0;
       openBoard.textContent =
         selected.size > 1 ? `Open board with ${selected.size} users` : 'Open board';
+      selectAll.textContent = selected.size === everyPhone.length ? 'Clear all' : 'Select all';
     };
+
+    const setSelected = (phone, on) => {
+      if (on) selected.add(phone);
+      else selected.delete(phone);
+      const entry = rows.find((r) => r.phone === phone);
+      if (!entry) return;
+      entry.row.classList.toggle('selected', on);
+      entry.check.textContent = on ? '✓' : '';
+    };
+
+    selectAll.addEventListener('click', () => {
+      const clear = selected.size === everyPhone.length;
+      for (const phone of everyPhone) setSelected(phone, !clear);
+      refresh();
+    });
+
     openBoard.addEventListener('click', () => {
       const phones = [...selected];
       for (const phone of phones) rememberInstance(phone);
@@ -118,17 +151,15 @@ async function loadUsers(container, recentsList) {
           el('span', 'wa-user-phone', user.phone),
         );
         row.addEventListener('click', () => {
-          if (selected.has(user.phone)) selected.delete(user.phone);
-          else selected.add(user.phone);
-          row.classList.toggle('selected', selected.has(user.phone));
-          check.textContent = selected.has(user.phone) ? '✓' : '';
+          setSelected(user.phone, !selected.has(user.phone));
           refresh();
         });
+        rows.push({ phone: user.phone, row, check });
         list.append(row);
       }
       container.append(list);
     }
-    container.append(actions);
+    refresh();
   } catch {
     // No database behind the emulator - leave the section out.
   }
@@ -172,7 +203,15 @@ function renderLauncher() {
   const recents = readRecents();
   let recentList = null;
   if (recents.length) {
-    card.append(el('div', 'wa-recents-title', 'Recent instances'));
+    const clearAll = el('button', 'wa-inline-action', 'Clear all');
+    clearAll.type = 'button';
+    clearAll.addEventListener('click', () => {
+      forgetAllInstances();
+      renderLauncher();
+    });
+    const recentsHead = el('div', 'wa-recents-head');
+    recentsHead.append(el('div', 'wa-recents-title', 'Recent instances'), clearAll);
+    card.append(recentsHead);
     recentList = el('div', 'wa-recents');
     for (const phone of recents) {
       const row = el('div', 'wa-recent');

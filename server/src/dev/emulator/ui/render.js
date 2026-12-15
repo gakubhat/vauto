@@ -40,7 +40,7 @@ function templateText(message) {
   return values.length ? values.join(' · ') : '(no parameters)';
 }
 
-function renderMessage(message, onAction) {
+function renderMessage(message, onAction, eventPhone) {
   const content = el('div', 'wa-content');
 
   switch (message.kind) {
@@ -122,6 +122,15 @@ function renderMessage(message, onAction) {
       content.append(bodyText(`📷 ${message.filename}`));
       break;
 
+    case 'peer': {
+      const outgoing = message.from === eventPhone;
+      content.append(
+        el('div', 'wa-chip', outgoing ? `direct message to ${message.to}` : `direct message from ${message.from}`),
+      );
+      content.append(bodyText(message.body));
+      break;
+    }
+
     default:
       content.append(bodyText(JSON.stringify(message)));
   }
@@ -129,10 +138,20 @@ function renderMessage(message, onAction) {
   return content;
 }
 
+function rowSide(event) {
+  // A direct message is the person's own bubble when they sent it and an
+  // incoming one when they received it - the opposite of the bot's direction
+  // convention, where "in" is the person talking.
+  if (event.message.kind === 'peer') {
+    return event.message.from === event.phone ? 'user' : 'bot';
+  }
+  return event.direction === 'in' ? 'user' : 'bot';
+}
+
 export function renderEvent(event, { onAction }) {
-  const row = el('div', `wa-row ${event.direction === 'in' ? 'user' : 'bot'}`);
+  const row = el('div', `wa-row ${rowSide(event)}`);
   const bubble = el('div', 'wa-bubble');
-  bubble.append(renderMessage(event.message, onAction), meta(event));
+  bubble.append(renderMessage(event.message, onAction, event.phone), meta(event));
   row.append(bubble);
   return row;
 }

@@ -109,6 +109,36 @@ input {
   color: var(--wa-muted);
 }
 
+/* List headings (recents, seeded users) with a small shortcut on the right. */
+.wa-recents-head,
+.wa-seeded-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 20px 0 8px;
+}
+
+.wa-recents-head .wa-recents-title,
+.wa-seeded-head .wa-recents-title {
+  margin: 0;
+}
+
+.wa-inline-action {
+  border: 0;
+  padding: 2px 4px;
+  background: transparent;
+  color: var(--wa-green);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wa-inline-action:hover {
+  text-decoration: underline;
+}
+
 .wa-recents {
   display: flex;
   flex-direction: column;
@@ -365,6 +395,42 @@ input {
 
 .wa-chat[data-role='new'] .wa-header {
   background: #54656f;
+}
+
+/* One pane can hold several conversations: the bot chat plus a 1:1 thread
+   with each person whose number was shared. */
+.wa-threads {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px;
+  overflow-x: auto;
+  background: var(--wa-panel);
+  border-bottom: 1px solid rgb(0 0 0 / 8%);
+}
+
+.wa-thread {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 12px;
+  background: #e3e7e9;
+  color: var(--wa-text);
+  cursor: pointer;
+}
+
+.wa-thread:hover {
+  background: #d8dee0;
+}
+
+.wa-thread.active {
+  background: var(--wa-green);
+  color: #fff;
+}
+
+.wa-chat[data-role='driver'] .wa-thread.active {
+  background: #b45309;
 }
 
 .wa-icon-btn {

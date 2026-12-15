@@ -167,9 +167,12 @@ plugin that wraps it (`.opencode/plugins/whatsapp-emulator/`):
 | Endpoint | Does |
 |---|---|
 | `POST /emu/api/turn` | Send one action as a user (`phone` plus `kind`: `text`, `button`, `list`, `location`, `image`) and return `{ role, state, session, replies }` - the bot messages produced by that turn. `/api/inbound` is the same handler. |
-| `GET /emu/api/messages?phone=&after=&limit=` | Transcript for one phone, oldest first. Without `after`, the newest events; with it, everything newer than that `seq`. |
+| `GET /emu/api/messages?phone=&after=&limit=&thread=&markRead=` | Transcript for one phone, oldest first. Without `after`, the newest events; with it, everything newer than that `seq`. `thread=bot` keeps the bot chat only, `thread=<phone>` keeps that 1:1 conversation only. `markRead=1` clears the unread cursor for the returned direct messages. |
+| `GET /emu/api/inbox?phone=` | Unread direct messages per 1:1 thread (`thread`, `unread`, `last`, `at`) - how an agent notices a message it did not cause. |
 | `GET /emu/api/state?phone=` | Session (role, state, data) plus the rider/driver record. |
 | `GET /emu/api/users` | Seeded riders and drivers - phone numbers to use. |
+| `GET /emu/api/trace?phone=` | State trace: every `from -> to` session state across that phone's turns (omit `phone` for all). Diff it against `docs/flows/transitions.json` to see which paths a run covered. |
+| `POST /emu/api/peer` | Send a direct message between two people (`from`, `to`, `text`). Each pane shows it in a separate 1:1 thread (with a thread bar to switch conversations) and it never reaches the bot - use it for the chat rider and driver have after a trip shares their numbers. |
 
 ```bash
 curl -s -X POST localhost:3000/emu/api/turn -H 'content-type: application/json' \
@@ -177,10 +180,62 @@ curl -s -X POST localhost:3000/emu/api/turn -H 'content-type: application/json' 
 ```
 
 The plugin registers an `emu` tool namespace: `emu_send`, `emu_read`,
-`emu_state`, `emu_users` and `emu_open` (the board URL, to watch the
-conversation in the browser while an agent drives it). The emulator must be
+`emu_state`, `emu_users`, `emu_audience`, `emu_peer` (a direct message between
+two people, never routed to the bot), `emu_inbox` (unread direct messages per
+thread), `emu_trace` (the states a phone passed through) and `emu_open` (the
+board URL, to watch the conversation in the browser while an agent drives it). The emulator must be
 running - `npm run local` starts it - and the tools are then available to any
 agent session in this repo.
+
+### Simulated UX runs
+
+Exploratory, agent-driven journeys. Two commands, both advisory:
+
+| Command | Personas | Use it for |
+|---|---|---|
+| `/ux-test <S#>` | informed - knows the flow docs | the catalog in `whatsapp-ux-test/scenarios.md` (S1-S10), exact edge paths |
+| `/ux-run <scenario>` | naive - knows only the marketing | the world simulator: `rider`, `driver`, `paired`, or a beat file from `ux-free-testing/scenarios/` |
+
+The pieces live in `.opencode/`:
+
+| Piece | What it is |
+|---|---|
+| `ux/director` | Primary agent: casts personas, sequences turns, relays rider-driver messages, reconciles the result, prints coverage |
+| `ux/rider-new`, `ux/driver-new`, `ux/driver-active` | Naive persona subagents - no access to product source or docs, no state inspection during a run |
+| `ux-free-testing` skill | Protocol for naive runs: no-peek rules, journal format, patience budget, beat files |
+| `whatsapp-ux-test` skill | The informed scenario catalog and its rules |
+
+Prerequisites: the emulator is up (`npm run local`, or `cd server && npm run emu`),
+and the database is seeded (`cd server && npm run seed` - the DB suites truncate
+it). One run at a time.
+
+Artifacts go to `docs/reviews/ux-free-runs/<date>/` (an index plus one folder
+per persona with `persona.md`, `journal.md`, `findings.md`), so a run is
+reviewable after its session is gone. Keepers are folded into the register
+`docs/reviews/ux-issues.md`. After a run, check which paths it touched:
+
+```bash
+cd server
+npm run ux:coverage -- --phone +919980000101 --phone +919990000002   # --verbose, --json, --file trace.json
+```
+
+It diffs the emulator state trace against `docs/flows/transitions.json` and
+flags transitions that happened but are not documented - usually the bug.
+
+Time-based paths (quote-window expiry, pick deadline) need short thresholds and
+a running scheduler:
+
+```bash
+cd server
+npm run ux:settings -- --quote 1 --pick 1   # local stack only; --reset restores
+SCHEDULER_ENABLED=true npm run emu          # scheduler on, so the window expires
+```
+
+`ux:settings` refuses to touch anything that is not the local stack. Headless use:
+`opencode run --agent ux/director "Run the UX simulation: paired"` from the
+repo root. These are advisory UX runs, not a CI gate - correctness invariants
+stay in the vitest suites. Run one at a time: they share the emulator and the
+database.
 
 ## Suites - `server/tests/`
 

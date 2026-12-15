@@ -223,7 +223,7 @@ describe('whatsapp message labels', () => {
 /**
  * The lead shipped with an unclosed `_` before the near distance and, when the
  * drop has no coordinates, an empty "(approximately )" - both read to the
- * driver on his first lead (docs/reviews/ux-emulator-2026-12-15.md, S9).
+ * driver on his first lead (docs/reviews/ux-issues.md, UX-030).
  */
 describe('lead copy', () => {
   it('never leaves an unclosed marker or an empty parenthetical', () => {

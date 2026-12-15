@@ -18,7 +18,7 @@ import {
 } from '../engine';
 
 /**
- * S9 (docs/reviews/ux-emulator-2026-12-15.md): the office approved a driver
+ * S9 (docs/reviews/ux-issues.md, UX-029): the office approved a driver
  * whose `area_id` was still null. Matching is scoped to the trip's town, so he
  * was approved, received no lead, and nothing told the office a town was
  * missing. Approval now requires a town (D-028).

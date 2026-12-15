@@ -26,6 +26,14 @@ export function createPane(phone, { onClose, history, subscribe, initialText = '
   close.title = 'Close instance';
   header.append(avatar, identity, dot, close);
 
+  // ── Conversations ──
+  // Like WhatsApp, the bot chat and each 1:1 chat are separate threads. Only
+  // the active one is shown; peer messages are direct messages between two
+  // people and never reach the bot.
+  const threadBar = el('div', 'wa-threads');
+  const threads = new Map([['bot', { label: 'VAuto', unread: 0 }]]);
+  let activeThread = 'bot';
+
   // ── Session debug ──
   const debug = el('details', 'wa-debug');
   const debugSummary = el('summary', '', 'session · none');
@@ -63,7 +71,7 @@ export function createPane(phone, { onClose, history, subscribe, initialText = '
   media.append(imageButton, imageInput);
   attachPanel.append(media);
 
-  chat.append(header, debug, body, attachPanel, composer);
+  chat.append(header, threadBar, debug, body, attachPanel, composer);
 
   // ── State ──
   function initials(name) {
@@ -125,12 +133,72 @@ export function createPane(phone, { onClose, history, subscribe, initialText = '
     void sendInbound(payload);
   };
 
+  // ── Threads ──
+  function threadOf(event) {
+    const message = event.message;
+    if (message.kind !== 'peer') return 'bot';
+    return message.from === phone ? message.to : message.from;
+  }
+
+  function ensureThread(id) {
+    if (threads.has(id)) return;
+    threads.set(id, { label: id, unread: 0 });
+    renderThreadBar();
+    // The person's name if the emulator knows them; the number until then.
+    fetch(`/emu/api/state?phone=${encodeURIComponent(id)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const name = data?.driver?.name ?? data?.rider?.name;
+        if (!name || !threads.has(id)) return;
+        threads.get(id).label = `${name} · ${id.slice(-4)}`;
+        renderThreadBar();
+      })
+      .catch(() => {});
+  }
+
+  function renderThreadBar() {
+    threadBar.innerHTML = '';
+    for (const [id, thread] of threads) {
+      const label = thread.unread ? `${thread.label} · ${thread.unread}` : thread.label;
+      const tab = el('button', `wa-thread${id === activeThread ? ' active' : ''}`, label);
+      tab.type = 'button';
+      tab.title = id === 'bot' ? 'VAuto bot chat' : id;
+      tab.addEventListener('click', () => switchThread(id));
+      threadBar.append(tab);
+    }
+  }
+
+  function switchThread(id) {
+    if (activeThread === id) return;
+    activeThread = id;
+    if (threads.has(id)) threads.get(id).unread = 0;
+    attachPanel.hidden = true;
+    attach.hidden = id !== 'bot';
+    debug.hidden = id !== 'bot';
+    text.placeholder = id === 'bot' ? 'Type a message' : `Message ${id}`;
+    renderThreadBar();
+    renderAll();
+  }
+
   // ── Composer wiring ──
   function sendText() {
     const value = text.value.trim();
     if (!value) return;
     text.value = '';
-    void sendInbound({ kind: 'text', text: value });
+    if (activeThread === 'bot') {
+      void sendInbound({ kind: 'text', text: value });
+      return;
+    }
+    // A 1:1 thread: the message goes to the other person, not the bot.
+    void fetch('/emu/api/peer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: phone, to: activeThread, text: value }),
+    }).then(async (res) => {
+      if (res.ok) return;
+      const data = await res.json().catch(() => ({}));
+      toast(data.error ?? `send failed (${res.status})`);
+    });
   }
 
   send.addEventListener('click', sendText);
@@ -194,15 +262,26 @@ export function createPane(phone, { onClose, history, subscribe, initialText = '
   }
 
   function append(item) {
+    const id = threadOf(item);
+    ensureThread(id);
+    if (id !== activeThread) {
+      // Like a WhatsApp badge: count what arrived in a thread you are not
+      // looking at, clear it when you open the thread.
+      threads.get(id).unread += 1;
+      return;
+    }
     body.append(renderEvent(item, { onAction }));
   }
 
   function renderAll() {
     body.innerHTML = '';
+    for (const thread of threads.values()) thread.unread = 0;
     for (const item of history?.() ?? []) append(item);
+    renderThreadBar();
     scrollToBottom(true);
   }
 
+  renderThreadBar();
   renderAll();
   // One shared stream feeds every pane on the board; this pane only hears
   // about its own phone. A reset means the stream reconnected and replayed.
@@ -213,6 +292,7 @@ export function createPane(phone, { onClose, history, subscribe, initialText = '
         return;
       }
       append(event);
+      renderThreadBar();
       scrollToBottom();
     }) ?? (() => {});
 

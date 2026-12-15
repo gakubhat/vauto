@@ -2,9 +2,7 @@
 
 Current state of the project. Update a row when it changes; do not let it drift.
 Scheduled-trip gaps live in `TODO.md`; the reasoning behind a state lives in
-`docs/decisions.md`. An untriaged UX review sits in
-`docs/reviews/product-simplicity-review.md` - action its items into decisions
-or `TODO.md` rather than treating it as current guidance.
+`docs/decisions.md`.
 
 | Item | Status |
 |---|---|

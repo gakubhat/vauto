@@ -99,6 +99,15 @@ export default {
             phone: PHONE,
             after: { type: 'number', description: 'Only events with a larger seq' },
             limit: { type: 'number', description: 'Max events (default 200, cap 500)' },
+            thread: {
+              type: 'string',
+              description:
+                "Optional: 'bot' for the bot chat, or the other person's phone for that 1:1 thread",
+            },
+            markRead: {
+              type: 'boolean',
+              description: 'Mark the returned direct messages as read (default false)',
+            },
           },
           required: ['phone'],
           additionalProperties: false,
@@ -108,9 +117,28 @@ export default {
           const query = new URLSearchParams({ phone: input.phone });
           if (input.after !== undefined) query.set('after', String(input.after));
           if (input.limit !== undefined) query.set('limit', String(input.limit));
+          if (input.thread !== undefined) query.set('thread', input.thread);
+          if (input.markRead) query.set('markRead', '1');
           return json(
             await call(ctx, `/emu/api/messages?${query}`, { signal: context?.signal }),
           );
+        },
+      });
+
+      editor.add({
+        name: 'inbox',
+        description:
+          'Unread direct messages for a phone, per 1:1 thread: thread, unread count and the last message. Check it between turns - the bot chat is not included because its replies come back from emu_send.',
+        input: {
+          type: 'object',
+          properties: { phone: PHONE },
+          required: ['phone'],
+          additionalProperties: false,
+        },
+        options: { namespace: 'emu', codemode: true },
+        execute: async (input, context) => {
+          const query = new URLSearchParams({ phone: input.phone });
+          return json(await call(ctx, `/emu/api/inbox?${query}`, { signal: context?.signal }));
         },
       });
 
@@ -165,6 +193,51 @@ export default {
           if (input.limit !== undefined) query.set('limit', String(input.limit));
           return json(
             await call(ctx, `/emu/api/audience?${query}`, { signal: context?.signal }),
+          );
+        },
+      });
+
+      editor.add({
+        name: 'peer',
+        description:
+          'Send a direct message between two simulated people (rider <-> driver) - the chat they have on their own phones once a trip shares both numbers. It appears in both panes and never reaches the bot.',
+        input: {
+          type: 'object',
+          properties: {
+            from: PHONE,
+            to: PHONE,
+            text: { type: 'string', description: 'What the sender says' },
+          },
+          required: ['from', 'to', 'text'],
+          additionalProperties: false,
+        },
+        options: { namespace: 'emu', codemode: true },
+        execute: async (input, context) =>
+          json(
+            await call(ctx, '/emu/api/peer', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(input),
+              signal: context?.signal,
+            }),
+          ),
+      });
+
+      editor.add({
+        name: 'trace',
+        description:
+          'State trace for a phone: every from -> to session state across its turns, for checking which flow paths a run covered. Use after a run, not during it.',
+        input: {
+          type: 'object',
+          properties: { phone: PHONE },
+          required: ['phone'],
+          additionalProperties: false,
+        },
+        options: { namespace: 'emu', codemode: true },
+        execute: async (input, context) => {
+          const query = new URLSearchParams({ phone: input.phone });
+          return json(
+            await call(ctx, `/emu/api/trace?${query}`, { signal: context?.signal }),
           );
         },
       });

@@ -34,13 +34,26 @@ export interface InboundImageMessage {
   filename: string;
 }
 
+/**
+ * A direct message between two simulated people - the chat they would have
+ * once a trip has shared both numbers. It is only ever shown in the panes; it
+ * never reaches the bot.
+ */
+export interface PeerMessage {
+  kind: 'peer';
+  from: string;
+  to: string;
+  body: string;
+}
+
 /** What the emulator UI can render. Outbound is the real OutMessage spec. */
 export type EmulatorMessage =
   | OutMessage
   | TemplateMessage
   | InboundButtonMessage
   | InboundListMessage
-  | InboundImageMessage;
+  | InboundImageMessage
+  | PeerMessage;
 
 export interface EmulatorEvent {
   seq: number;
@@ -124,6 +137,34 @@ export function createHub(limit = HISTORY_LIMIT): EmulatorHub {
 }
 
 export const emulatorHub = createHub();
+
+/**
+ * Which conversation an event belongs to: `bot` for the VAuto chat, or the
+ * other person's phone for a 1:1 thread. Mirrors the pane's thread bar.
+ */
+export function threadOf(event: EmulatorEvent): string {
+  const message = event.message;
+  if (message.kind !== 'peer') return 'bot';
+  return message.from === event.phone ? message.to : message.from;
+}
+
+/**
+ * A direct message between two simulated people. Both panes see it - the
+ * sender as sent, the recipient as received - and the bot is never involved,
+ * because this is the chat they have on their own phones.
+ */
+export function publishPeer(
+  hub: EmulatorHub,
+  from: string,
+  to: string,
+  body: string,
+): { sent: EmulatorEvent; received: EmulatorEvent } {
+  const message: PeerMessage = { kind: 'peer', from, to, body };
+  return {
+    sent: hub.publish(from, 'out', message),
+    received: hub.publish(to, 'in', message),
+  };
+}
 
 /**
  * Accepts what a person types in the launcher: `+91 99990 00001`, `9999000001`

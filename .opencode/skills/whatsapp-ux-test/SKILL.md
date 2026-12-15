@@ -24,7 +24,8 @@ invariants belong in the vitest suites (`docs/testing.md`).
 - You get the emulator (`:3000/emu`), the admin dashboard (`:5173`) and the
   local test database, seeded with **Dharwad**.
 - Use the `emu` tools: `emu_users`, `emu_open`, `emu_send`, `emu_read`,
-  `emu_state`.
+  `emu_state`, `emu_audience`, `emu_peer` (a direct message between two people,
+  in its own 1:1 thread) and `emu_inbox` (unread direct messages).
 - Expectations come from `docs/trip-lifecycle.md` (who is notified when, and
   why), the flow docs, and `emu_audience` for the concrete driver pool.
 - One phone = one persona. Check `emu_state` first: a phone with a live trip or
@@ -88,8 +89,10 @@ Keep entries short. The catalog is for repeatability, not completeness.
 
 ## Recording findings
 
-Write one file per run, for example `docs/reviews/ux-emulator-2026-12-14.md`
-(or wherever the user asks). One entry per finding:
+Keep the raw run in a run folder (`docs/reviews/ux-free-runs/<date>/<persona>/`:
+`journal.md` plus one entry per finding in `findings.md`) and fold every keeper
+into the register `docs/reviews/ux-issues.md` with the next free `UX-###` id.
+One entry per finding:
 
 ```md
 ### <persona> - <short title>

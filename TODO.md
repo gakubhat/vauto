@@ -24,7 +24,12 @@ Known gaps. Split by when they must be fixed.
   with no staging or warm-first ranking, and the quote window / pick deadline /
   driver cap are still the default numbers (D-013, D-015). Use local response
   data to decide whether staging returns and whether the 30-minute window is
-  right for **Book now**. Source: `docs/reviews/product-simplicity-review.md`.
+  right for **Book now**.
+
+- [ ] **Quote messages: one quote, one tap.** With a single quote the rider still
+  has to open a list to accept it, and the whole list is resent on every new
+  quote. Offer a single "Book for ₹X" button when there is exactly one quote,
+  and a short summary instead of a full list for the rest.
 
 ## Future: scheduled trips
 

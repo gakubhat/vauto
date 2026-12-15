@@ -6,7 +6,16 @@ import { handleInboundMessage, type MediaFetcher } from '../../routes/webhook';
 import { getDriverByPhone, getRiderByPhone } from '../../state/queries';
 import { getSession } from '../../state/store';
 import { supabaseAdmin } from '../../supabase/client';
-import { emulatorHub, emulatorPhone, type EmulatorEvent, type EmulatorMessage } from './hub';
+import {
+  emulatorHub,
+  emulatorPhone,
+  publishPeer,
+  threadOf,
+  type EmulatorEvent,
+  type EmulatorMessage,
+} from './hub';
+import { emulatorInbox } from './inbox';
+import { emulatorTrace } from './trace';
 
 const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
 
@@ -52,6 +61,25 @@ export const emulatorMediaFetcher: MediaFetcher = async (message, bucket) => {
 function phoneOf(value: unknown): string {
   const phone = emulatorPhone(String(value ?? ''));
   return /^\+\d{8,15}$/.test(phone) ? phone : '';
+}
+
+/** What the person sent, short enough for a trace line. Button taps keep the id. */
+function actionOf(display: EmulatorMessage): string {
+  switch (display.kind) {
+    case 'text':
+      return display.body.slice(0, 80);
+    case 'button':
+      return display.id;
+    case 'list':
+      // Outbound lists have no id; an inbound list tap carries the row id.
+      return 'id' in display ? display.id : 'list';
+    case 'location':
+      return 'location';
+    case 'image':
+      return 'image';
+    default:
+      return display.kind;
+  }
 }
 
 function sessionJson(session: Awaited<ReturnType<typeof getSession>>): {
@@ -301,6 +329,7 @@ async function runInbound(req: Request, res: Response): Promise<void> {
   const mediaId = (built.message.image as Record<string, unknown> | undefined)?.id as
     | string
     | undefined;
+  const before = await getSession(phone);
   try {
     await handleInboundMessage(built.message);
   } catch (e) {
@@ -312,6 +341,17 @@ async function runInbound(req: Request, res: Response): Promise<void> {
     // path (rider image, flow error, office-number drop) so the map cannot grow.
     if (mediaId) pendingMedia.delete(mediaId);
   }
+
+  // What the flow did, not what the docs say it should: the coverage report
+  // diffs this against docs/flows/transitions.json after a run.
+  const after = await getSession(phone);
+  emulatorTrace.record({
+    phone,
+    role: after?.role ?? before?.role ?? null,
+    from: before?.state ?? null,
+    to: after?.state ?? before?.state ?? 'unknown',
+    action: actionOf(built.display),
+  });
 
   // Everything the bot said in response to this turn, already in order. The
   // UI ignores it and uses the stream; an agent reads it directly.
@@ -329,6 +369,49 @@ emulatorRouter.post('/api/inbound', runInbound);
 emulatorRouter.post('/api/turn', runInbound);
 
 /**
+ * A direct message between two simulated people - the chat they have once a
+ * trip has shared both numbers. It is shown in both panes and never routed to
+ * the bot, because the bot is not part of that conversation.
+ */
+emulatorRouter.post('/api/peer', (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const from = phoneOf(body.from);
+  const to = phoneOf(body.to);
+  const text = String(body.text ?? '').trim();
+  if (!from || !to) {
+    res.status(400).json({ error: 'valid from and to phones are required' });
+    return;
+  }
+  if (from === to) {
+    res.status(400).json({ error: 'from and to must be different people' });
+    return;
+  }
+  if (!text) {
+    res.status(400).json({ error: 'text is required' });
+    return;
+  }
+  res.json({ ok: true, ...publishPeer(emulatorHub, from, to, text) });
+});
+
+/**
+ * State trace for one phone (or all phones): every `from -> to` across turns,
+ * so a run can be checked for path coverage after it ends.
+ */
+emulatorRouter.get('/api/trace', (req: Request, res: Response) => {
+  if (req.query.phone === undefined) {
+    res.json({ entries: emulatorTrace.all() });
+    return;
+  }
+  const phone = phoneOf(req.query.phone);
+  if (!phone) {
+    res.status(400).json({ error: 'a valid phone is required' });
+    return;
+  }
+  const entries = emulatorTrace.forPhone(phone);
+  res.json({ phone, entries, lastSeq: entries[entries.length - 1]?.seq ?? 0 });
+});
+
+/**
  * Transcript for one phone, for agents that need context without the SSE
  * stream. Without `after` the newest `limit` events are returned; with it, the
  * `limit` events after that sequence.
@@ -342,10 +425,38 @@ emulatorRouter.get('/api/messages', (req: Request, res: Response) => {
   const after = Number(req.query.after ?? 0);
   const limitRaw = Number(req.query.limit ?? 200);
   const limit = Math.min(Math.max(Math.floor(Number.isFinite(limitRaw) ? limitRaw : 200), 1), 500);
+
+  // Same split as the pane's thread bar: `bot` is everything that is not a
+  // direct message, a phone is the 1:1 thread with that person.
+  const threadRaw = req.query.thread === undefined ? '' : String(req.query.thread);
+  const thread = threadRaw === 'bot' ? 'bot' : phoneOf(threadRaw);
+
   const events = emulatorHub
     .eventsAfter(phone, Number.isFinite(after) ? after : 0)
+    .filter((event) => !thread || threadOf(event) === thread)
     .slice(-limit);
-  res.json({ phone, events, lastSeq: events[events.length - 1]?.seq ?? 0 });
+
+  // Reading a thread is consuming it, unless the caller only inspects
+  // (markRead=0) - a director may read a persona's thread without answering
+  // for them.
+  if (req.query.markRead === '1' || req.query.markRead === 'true') {
+    for (const event of events) {
+      const threadId = threadOf(event);
+      if (threadId !== 'bot') emulatorInbox.markRead(phone, threadId, event.seq);
+    }
+  }
+
+  res.json({ phone, thread: thread || null, events, lastSeq: events[events.length - 1]?.seq ?? 0 });
+});
+
+/** 1:1 threads with something unread, so an agent knows to go and look. */
+emulatorRouter.get('/api/inbox', (req: Request, res: Response) => {
+  const phone = phoneOf(req.query.phone);
+  if (!phone) {
+    res.status(400).json({ error: 'a valid phone is required' });
+    return;
+  }
+  res.json({ phone, threads: emulatorInbox.unread(emulatorHub.eventsFor(phone)) });
 });
 
 // The UI last: /api/* is matched above, so a stray API path never returns HTML.

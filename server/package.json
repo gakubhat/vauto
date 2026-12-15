@@ -23,7 +23,9 @@
     "check:kyc": "tsx src/dev/check-kyc.ts",
     "db-reset": "echo 'use MCP apply_migration or Supabase SQL editor with supabase/schema.sql'",
     "check:docs": "vitest run tests/docs.test.ts",
-    "prepare": "cd .. && git config core.hooksPath .githooks || true"
+    "prepare": "cd .. && git config core.hooksPath .githooks || true",
+    "ux:coverage": "tsx scripts/ux-coverage.ts",
+    "ux:settings": "NODE_ENV=test tsx scripts/ux-settings.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.47.12",

@@ -15,7 +15,7 @@ export type ApprovalResult =
  * an approved driver with no `area_id` sits in no pool at all: he silently
  * receives nothing and the office is never told a town is missing. Refusing is
  * the only version of this the office cannot forget (S9,
- * docs/reviews/ux-emulator-2026-12-15.md).
+ * docs/reviews/ux-issues.md, UX-029).
  */
 export async function setDriverApproval(
   driverId: string,

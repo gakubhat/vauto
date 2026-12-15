@@ -2,7 +2,7 @@
 
 - Status: active
 - Created: 2026-12-13
-- Related: [launch-simplification](launch-simplification.md), [rider-flow-cuts](../rider/rider-flow-cuts.md), [driver-flow-cuts](../driver/driver-flow-cuts.md), [config-and-matching](../system/config-and-matching.md), TODO.md (Before public launch), docs/reviews/product-simplicity-review.md
+- Related: [launch-simplification](launch-simplification.md), [rider-flow-cuts](../rider/rider-flow-cuts.md), [driver-flow-cuts](../driver/driver-flow-cuts.md), [config-and-matching](../system/config-and-matching.md), TODO.md (Before public launch)
 
 **Goal**: make the things that stop a first-time user from being helped or from trusting the app work before the first town opens.
 

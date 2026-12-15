@@ -2,7 +2,7 @@
 
 - Status: active
 - Created: 2026-12-13
-- Related: [rider-flow-cuts](../rider/rider-flow-cuts.md), [driver-flow-cuts](../driver/driver-flow-cuts.md), [config-and-matching](../system/config-and-matching.md), [cities-and-landmarks](../cities/cities-and-landmarks.md), [launch-readiness](launch-readiness.md), TODO.md, docs/reviews/product-simplicity-review.md
+- Related: [rider-flow-cuts](../rider/rider-flow-cuts.md), [driver-flow-cuts](../driver/driver-flow-cuts.md), [config-and-matching](../system/config-and-matching.md), [cities-and-landmarks](../cities/cities-and-landmarks.md), [launch-readiness](launch-readiness.md), TODO.md
 
 **Goal**: track the topic plans that together make the first town launch simple for a first-time rider and driver.
 
