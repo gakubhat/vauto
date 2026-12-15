@@ -567,8 +567,9 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
       return sendR(phone, tpl.riderPostComplete(lang), 'idle');
     }
     // Rating is optional and must never trap the rider: anything else drops the
-    // prompt and is handled normally below, exactly like the driver's rating.
-    await upsertSession(phone, { state: 'idle' });
+    // prompt and is handled normally below. Full reset, not a merge: the trip is
+    // completed, so an idle session must not keep pointing at it.
+    await resetSession(phone, { state: 'idle', role: 'rider' });
   }
 
   if (state === 'awaiting_cancel_confirm') {

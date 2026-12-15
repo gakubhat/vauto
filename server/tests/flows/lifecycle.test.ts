@@ -238,5 +238,15 @@ describe('dispute safety net', () => {
     await riderStep({ text: 'stop' });
     expect((await stateOf(RIDER_PHONE))?.state).toBe('idle');
     expect((await getTrip(tripId))?.status).toBe('completed');
+
+    // Skipping is a full reset: no stale pointers to the completed trip.
+    const { data } = await supabaseAdmin
+      .from('conversation_sessions')
+      .select('current_trip_id, data')
+      .eq('phone', RIDER_PHONE)
+      .single();
+    const session = data as { current_trip_id: string | null; data: Record<string, unknown> };
+    expect(session.current_trip_id).toBeNull();
+    expect(session.data.pending_trip_id).toBeUndefined();
   }, 60000);
 });
