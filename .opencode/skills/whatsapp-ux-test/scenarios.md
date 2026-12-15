@@ -190,6 +190,23 @@ other scenarios afterwards.
 
 ---
 
+## S10 - Driver cancels after accepting
+
+**Personas**: a rider (any idle rider) and a driver (any approved driver).
+**Goal**: see both sides recover from a driver cancel.
+
+**Steps**
+1. Rider books; driver quotes; rider accepts.
+2. Driver taps Cancel, confirms, picks a reason.
+3. Read the driver's next messages and the rider's.
+
+**Watch**: whether the cancelling driver is offered the same trip again; what
+the rider is told and whether the new message carries a button (quote list or
+Cancel); whether the rider's state goes back to `collecting_quotes` with a
+usable escape.
+
+---
+
 ## After each run
 
 - `emu_state` for every phone used, to compare stored state with the story.
