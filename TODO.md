@@ -15,7 +15,7 @@ Known gaps. Split by when they must be fixed.
   *Seed a driver* form still inserts an approved driver with `area_id` null -
   the office must set **Town** on the detail page before he can receive a lead.
   Decide whether to derive the town from the pin (a driver-town model change)
-  or require it at seeding. Source: `docs/reviews/ux-emulator-2026-12-15.md` (S9).
+  or require it at seeding. Source: the 2026-12-15 emulator UX review (S9).
 
 - [ ] **Native Kannada review.** Have native speakers review the real messages
   with local riders and drivers, including truncation on real devices.
