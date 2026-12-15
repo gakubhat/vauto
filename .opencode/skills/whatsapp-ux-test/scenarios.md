@@ -168,6 +168,28 @@ The 2026-12-14 run found no back and no cancel on the last page.
 
 ---
 
+## S9 - Office approves a new driver, then he gets a lead
+
+**Personas**: the office (admin dashboard), then the driver from S6.
+**Setup**: `npm run local` is up - admin on :5173, API/emulator on :3000.
+
+**Steps**
+1. The new driver signs up (S6) and stays `pending`.
+2. Office: log in to the dashboard → Drivers → filter `pending` → open him.
+3. Approve from the KYC panel. Watch the WhatsApp message he gets.
+4. Assign his **town** in the driver detail. (On 2026-12-14 approval alone left
+   `area_id` null and he never received a lead.)
+5. Rider books a trip near his base.
+6. Driver: read the lead → tap Quote → send an amount.
+7. Rider: the quote list should show him.
+
+**Watch**: whether approval is enough for dispatch (it is not - town is also
+needed); the lead copy; the approval message; whether the office had to do
+anything the dashboard does not make obvious. Do not reuse this driver for
+other scenarios afterwards.
+
+---
+
 ## After each run
 
 - `emu_state` for every phone used, to compare stored state with the story.

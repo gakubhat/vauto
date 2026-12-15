@@ -84,6 +84,17 @@ Scenarios run: S1 (first-time rider, Kannada), S2 (distracted rider), S3
 - State: `idle`, driver `approval_status: pending`
 - Severity: confusing
 
+### S3 rider - rating has no *visible* skip (qualified)
+- Phone: +919980000007
+- Follow-up: `rider.ts` (awaiting_rating) treats anything other than `rate_N` as
+  a skip, so the rider is not trapped - but nothing on the prompt says so. The
+  1/3/5-only scale is deliberate. Re-worded: discoverability, not a dead end.
+
+### S1 / S5 rider - cancel reason after the cancel (qualified)
+- Deliberate per D-017 (cancel is final, the reason is an optional follow-up).
+  Kept as a copy/ordering note only: the "Book again" message arrives before
+  the reason prompt, which reads as two unrelated flows.
+
 ### S1 / S3 driver - the lead template is English whatever the driver's language
 - Phone: +919990000002 (Suresh Patil)
 - Did: received the new-lead template.
@@ -93,6 +104,53 @@ Scenarios run: S1 (first-time rider, Kannada), S2 (distracted rider), S3
   language, so the first thing a Kannada driver sees is mixed.
 - State: n/a
 - Severity: papercut (may be a Meta template-language limit - worth confirming)
+
+### S9 office - approval alone does not put a new driver in the matching pool
+- Driver: +919990000099 (Basavaraj)
+- Did: approved him from the admin API/dashboard, then had a rider book
+  nearby.
+- Expected: an approved driver gets the lead.
+- Got: `approval_status: approved`, trial written, but `area_id` stayed `null`
+  and he was **not** in the trip's dispatches. `emu.audience` without a phone
+  listed him (no town scope), but scoped to the rider's town it did not.
+  After a `PATCH /drivers/:id { area_id }` he was dispatched, quoted and was
+  assigned normally.
+- State: driver `approved`, `area_id` null until set
+- Severity: blocker for the office path (silent - nothing tells the office the
+  driver still needs a town)
+
+### S9 driver - the lead copy has an unclosed marker and an empty distance
+- Driver: +919990000099
+- Did: received his first lead.
+- Expected: "...(approx 1.2 km)" or no parenthetical at all.
+- Got: `_50 m ದೂರದಲ್ಲಿ` (an underscore opened, never closed) and
+  `SDM Hospital (ಸುಮಾರು )` - "(approximately )" with nothing in it, because
+  the drop has no coordinates. The double blank line before the last line also
+  shows.
+- State: n/a
+- Severity: papercut (copy)
+
+## Steps observed after the flow cuts
+
+The run went through the cut flows (commit 372c8ad rider-flow-cuts, ed09fb1
+driver-flow-cuts), not the old ones:
+
+- New rider onboarding: 3 taps (language, role, name) before the menu.
+- Booking: menu row, pickup row, typed destination, Book now - 4 actions; the
+  confirmation card is a single screen.
+- Assignment: one message carries driver name, vehicle, fare, call number and
+  code - no follow-up needed.
+- Ride end: Yes, then rating - 2 taps (the drop-location share and fare check
+  are gone, as intended).
+- New driver onboarding: 3 typed/shared inputs (name, vehicle, base pin) then
+  the welcome message.
+- Driver quoting: bare `70` works with one open trip - 1 action.
+- Driver ride: I am on the way, arrived-via-code, rider dropped - the arrival
+  is the code, no separate arrived status (matches D-020).
+
+Not covered in this run: `DRIVER_SELF_SIGNUP` on vs off (only the default was
+exercised), the 10-minute pick deadline (real time), and a comparison against
+the pre-cut flows.
 
 ---
 
