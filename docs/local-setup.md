@@ -81,6 +81,11 @@ Hot-reload against live data with a single backend.
 cd server && SCHEDULER_ENABLED=false npm run dev
 ```
 
+The **driver PWA** follows the same pattern: `cd driver-app && npm run dev` on
+:5174 with `/api` proxied to :3000. It signs in through WhatsApp, so the server
+must be running and you need a driver WhatsApp number to send `LOGIN <code>`.
+`npm run build:all` builds it into `server/public/driver` (served at `/driver/`).
+
 `SCHEDULER_ENABLED=false` matters. The 60s scheduler runs *inside* the server and
 must run in exactly one place. With the deployed app up, a local server that also
 ticks would run every scheduled dispatch and expiry twice — drivers get duplicate

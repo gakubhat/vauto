@@ -170,6 +170,9 @@ git config core.hooksPath .githooks   # enable the pre-commit docs check (npm in
 cd ../admin && npm run dev    # dashboard on :5173, proxies /api to :3000
                               # (dev alternative to build:all — not both at once)
 
+cd ../driver-app && npm run dev   # driver PWA on :5174, proxies /api to :3000
+                                 # builds into server/public/driver via build:all
+
 node scripts/gen-diagrams.mjs  # regenerate flow diagrams
 npm run check:docs             # docs-vs-code drift guard (also runs in npm test)
 ```

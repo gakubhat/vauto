@@ -158,7 +158,7 @@ Two ways to answer, both valid:
 | 4 | Bare number | Quote when exactly one trip is open; with several, told to tap Quote on the one they mean; with none, the menu (there is nothing to price) |
 | 5 | `radius_{n}` | Set `radius_km`, reply with the update, stay `idle` |
 | 6 | "language" / "ಭಾಷೆ" (case-insensitive) | → `awaiting_language` (menu) |
-| — | "help" / "ಸಹಾಯ" | **Checked before every state branch**, including the approval gate. Queues a help request and replies with the helpline |
+| — | "help" / "ಸಹಾಯ" | **Checked before every state branch**, including the approval gate. Queues a help request and replies with the helpline. When `DRIVER_APP_URL` is set, the reply also links the driver PWA (riders never get the link) |
 | 7 | Greetings ("hi"…) **and anything unrecognised** | **Menu**: *Help* / *Language* |
 
 `arrived_{tripId}`, `DONE`, `rate_{n}` and `base_yes`/`base_no` are handled only in the state that asked for them (active trip, `ride_in_progress`, `awaiting_rider_rating`, `awaiting_base_confirm`), not in `idle`.

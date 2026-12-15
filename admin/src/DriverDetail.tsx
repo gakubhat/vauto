@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { getDriver, getTowns, patchDriver, recordSubscription, requestDriverKyc, setApproval, setDriverRole, uploadDriverKyc } from './api';
+import { compressImage, getDriver, getTowns, patchDriver, recordSubscription, requestDriverKyc, setApproval, setDriverRole, uploadDriverKyc } from './api';
 import { DeleteUserButton } from './DeleteUserButton';
 import { KycImage } from './KycImage';
 import { TownMap } from './Map';
@@ -55,6 +55,7 @@ export function DriverDetail() {
   const [baseText, setBaseText] = useState('');
   const [language, setLanguage] = useState('kannada');
   const [areas, setAreas] = useState<Array<{ id: string; name: string }>>([]);
+  const [uploading, setUploading] = useState<string | null>(null);
 
   async function load() {
     setLoadError(null);
@@ -141,8 +142,16 @@ export function DriverDetail() {
   }
 
   async function uploadKyc(slot: string, file: File | undefined) {
-    if (!file) return;
-    await act(() => uploadDriverKyc(d!.id, slot, file));
+    if (!file || uploading) return;
+    setUploading(slot);
+    try {
+      const prepared = await compressImage(file);
+      await act(() => uploadDriverKyc(d!.id, slot, prepared));
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setUploading(null);
+    }
   }
 
   return (
@@ -240,21 +249,42 @@ export function DriverDetail() {
           )}
         </div>
         <div className="row">
-          <span className="muted">Add or replace a document (image, max 5 MB):</span>
+          <span className="muted">
+            Add or replace a document. Photos are shrunk before upload, so a phone camera
+            picture is fine.
+          </span>
         </div>
-        <div className="row">
-          {KYC_UPLOADS.map(([slot, label]) => (
-            <label key={slot} style={{ marginRight: 16 }}>
-              <span className="muted">{label}</span>
+        {KYC_UPLOADS.map(([slot, label]) => (
+          <div className="upload-slot" key={slot}>
+            <span className="slot-label">{label}</span>
+            <label className="file-btn">
+              Take photo
               <input
                 type="file"
                 accept="image/*"
-                style={{ display: 'block' }}
-                onChange={(e) => void uploadKyc(slot, e.target.files?.[0])}
+                capture="environment"
+                disabled={uploading !== null}
+                onChange={(e) => {
+                  void uploadKyc(slot, e.target.files?.[0]);
+                  e.target.value = '';
+                }}
               />
             </label>
-          ))}
-        </div>
+            <label className="file-btn">
+              Gallery
+              <input
+                type="file"
+                accept="image/*"
+                disabled={uploading !== null}
+                onChange={(e) => {
+                  void uploadKyc(slot, e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            {uploading === slot && <span className="muted">Uploading…</span>}
+          </div>
+        ))}
         {d.approval_status !== 'approved' && (
           <div className="row">
             <button onClick={() => void act(() => requestDriverKyc(d.id))}>

@@ -7,6 +7,7 @@ import { config } from './config';
 import { installEmulator } from './dev/emulator';
 import { AppError } from './lib/errors';
 import { adminRouter } from './routes/admin';
+import { driverAppRouter } from './routes/driver-app';
 import { healthRouter } from './routes/health';
 import { webhookRouter } from './routes/webhook';
 import { startScheduler } from './scheduler';
@@ -30,6 +31,7 @@ app.use(
 app.use('/health', healthRouter);
 app.use('/webhook', webhookRouter);
 app.use('/api/admin', adminRouter);
+app.use('/api/driver-app', driverAppRouter);
 installEmulator(app);
 
 // ── Admin UI ───────────────────────────────────────────────────────────
@@ -41,12 +43,20 @@ installEmulator(app);
 // Ordered after the API mounts on purpose: a mistyped /api path must return
 // JSON from the error handler, not index.html.
 const adminDist = path.resolve(__dirname, '..', 'public');
+const driverDist = path.join(adminDist, 'driver');
 
 if (fs.existsSync(path.join(adminDist, 'index.html'))) {
   app.use(express.static(adminDist));
+  // Deep links under /driver/ belong to the driver app, never to the office
+  // console: without this they fall through to the admin SPA below.
+  if (fs.existsSync(path.join(driverDist, 'index.html'))) {
+    app.get(/^\/driver(\/.*)?$/, (_req: Request, res: Response) => {
+      res.sendFile(path.join(driverDist, 'index.html'));
+    });
+  }
   // SPA fallback. The dashboard has deep links (/recover/:phone, /trips/:id)
   // which 404 on reload without this.
-  app.get(/^\/(?!api\/|webhook|health).*/, (_req: Request, res: Response) => {
+  app.get(/^\/(?!api\/|webhook|health|driver).*/, (_req: Request, res: Response) => {
     res.sendFile(path.join(adminDist, 'index.html'));
   });
 } else {

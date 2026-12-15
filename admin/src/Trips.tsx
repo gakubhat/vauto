@@ -51,6 +51,7 @@ export function Trips() {
       <div className="row">{scopeControl}</div>
       <div className="row">
         <input
+          className="search"
           placeholder="Trip number or rider name/phone"
           value={qInput}
           onChange={(e) => setQInput(e.target.value)}
@@ -73,7 +74,7 @@ export function Trips() {
 
       {rows && (
         <>
-          <table>
+          <table className="mobile-cards">
             <thead>
               <tr>
                 <th>#</th>
@@ -86,13 +87,13 @@ export function Trips() {
             <tbody>
               {rows.map((t) => (
                 <tr key={t.id}>
-                  <td>
+                  <td data-label="#">
                     <Link to={`/trips/${t.id}`}>{t.trip_number}</Link>
                   </td>
-                  <td>{t.status}</td>
-                  <td>{t.distance_km ?? '—'}</td>
-                  <td>{t.quoted_amount_paise ? `₹${Math.round(t.quoted_amount_paise / 100)}` : '—'}</td>
-                  <td>{new Date(t.created_at).toLocaleString()}</td>
+                  <td data-label="Status">{t.status}</td>
+                  <td data-label="Distance">{t.distance_km ?? '—'}</td>
+                  <td data-label="Quoted">{t.quoted_amount_paise ? `₹${Math.round(t.quoted_amount_paise / 100)}` : '—'}</td>
+                  <td data-label="Created">{new Date(t.created_at).toLocaleString()}</td>
                 </tr>
               ))}
               {rows.length === 0 && (

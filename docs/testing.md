@@ -216,6 +216,7 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | `destructive-guard.test.ts` | The test database guard refuses a missing or live URL and needs the explicit opt-in |
 | `places.test.ts` | Town and landmark validation: required name, numeric centre/coordinates, a positive whole radius, whole-number order; the landmark CSV parser (optional header, Kannada column, quoted commas, per-line errors, CRLF) |
 | `settings.test.ts` | The launch defaults of the tuned knobs are accepted unchanged (removing knobs must not change the default case), and a zero quote window or negative dispute clock is still refused |
+| `driver-app.test.ts` | Driver app sign-in rules: `LOGIN <code>` parsing (case, spaces, exactly six digits), code generation keeps leading zeros, token hashing is stable and one-way, and an expiry is live only until it passes or is revoked |
 | `docs.test.ts` | Docs drift guard: states, buttons, admin routes, analytics events and the test-file list all match the code |
 
 ### Flows — real database

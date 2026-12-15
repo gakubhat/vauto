@@ -349,6 +349,33 @@ CREATE TABLE role_overrides (
   set_by VARCHAR(100)
 );
 
+-- Driver app (PWA) sign-in. The browser starts a login and shows a code; the
+-- driver sends `LOGIN <code>` from their own WhatsApp, which proves the number.
+-- driver_id stays NULL until that message claims the code. Only hashes are
+-- stored, so a database leak hands out nothing usable.
+CREATE TABLE driver_login_codes (
+  code_hash TEXT PRIMARY KEY,
+  poll_hash TEXT NOT NULL UNIQUE,
+  driver_id UUID REFERENCES drivers(id) ON DELETE CASCADE,
+  claimed_at TIMESTAMPTZ,
+  used_at TIMESTAMPTZ,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_driver_login_codes_expires ON driver_login_codes(expires_at);
+
+CREATE TABLE driver_app_sessions (
+  token_hash TEXT PRIMARY KEY,
+  driver_id UUID NOT NULL REFERENCES drivers(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ,
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_driver_app_sessions_driver ON driver_app_sessions(driver_id);
+
 CREATE TABLE settings (
   id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
   quote_window_minutes INTEGER NOT NULL DEFAULT 30,

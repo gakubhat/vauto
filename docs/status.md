@@ -11,6 +11,8 @@ or `TODO.md` rather than treating it as current guidance.
 | **RLS** | Enabled on **all application tables** (no policies): 16 as of 2026-09-30, 19 after towns/landmarks/town interest. Add new tables to `scripts/enable-rls.sql` |
 | Webhook signature | `X-Hub-Signature-256` verified on every POST; forged requests get 401. Needs `WHATSAPP_APP_SECRET` |
 | Per-staffer admin logins | Still one `ADMIN_PHONE` + password, one 12h JWT. No audit trail of *which* staffer acted |
+| Admin on a phone | Mobile layout, camera upload and in-browser photo compression are built. Verified by build and typecheck only; not yet tried on a real Android phone. iPhone untested |
+| Driver app (PWA) | Sign-in through WhatsApp is built (server + `driver-app/`), and the two new tables (`driver_login_codes`, `driver_app_sessions`) are live with RLS on. Jobs map, waiting-spot update and drop pin are not built |
 | **`office_alert` template** | Office alerts are still free-form. A rejected alert is now recorded (`alerted_at` stays null, `alert_attempts` counts), retried by the scheduler, and flagged as "not alerted" in the dashboard. A registered template would still be the only way to deliver outside the 24h window |
 | Admin credentials are still the `.env.example` placeholders | Change before any deployment |
 | Kannada copy needs review by a native speaker | Includes the newer `office_cancelled`, `office_expired`, `office_completed`, `office_closed_driver`, `flow_error` and `quote_list_body_more` strings |

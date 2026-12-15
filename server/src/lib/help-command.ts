@@ -1,3 +1,4 @@
+import { config } from '../config';
 import { getSettings } from '../state/queries';
 import * as tpl from '../whatsapp/templates';
 import { openHelpRequest } from './help';
@@ -38,5 +39,7 @@ export async function handleHelpRequest(
 ): Promise<OutMessage> {
   await openHelpRequest({ phone, role, source: 'help', tripId: tripId ?? null, name: name ?? null });
   const settings = await getSettings();
-  return tpl.helpReply(lang, settings.helpline);
+  // Only drivers have the app; riders get the helpline alone.
+  const appUrl = role === 'driver' ? config.driverAppUrl : '';
+  return tpl.helpReply(lang, settings.helpline, appUrl);
 }

@@ -478,10 +478,14 @@ export function disputeResolved(lang: Lang): OutMessage {
 
 /** Answer to "help". Always replies - a helpline that stays silent is worse
  *  than none, so with no number configured it falls back to the chat itself. */
-export function helpReply(lang: Lang, phone: string | null): OutMessage {
-  return phone
-    ? { kind: 'text', body: t('help_reply', lang, { phone }) }
-    : { kind: 'text', body: t('help_no_number', lang) };
+export function helpReply(lang: Lang, phone: string | null, appUrl = ''): OutMessage {
+  const body = phone ? t('help_reply', lang, { phone }) : t('help_no_number', lang);
+  // The driver app link is optional: only drivers get it, and only when
+  // DRIVER_APP_URL is configured.
+  return {
+    kind: 'text',
+    body: appUrl ? `${body}\n\n${t('help_driver_app', lang, { url: appUrl })}` : body,
+  };
 }
 
 export function rateList(lang: Lang, name: string): OutMessage {
@@ -581,6 +585,19 @@ export function cancelConfirm(lang: Lang): OutMessage {
 }
 
 // ─────────────────────────── Driver ───────────────────────────
+
+/** Driver app sign-in: replies to the `LOGIN <code>` message. */
+export function appLoginOk(lang: Lang): OutMessage {
+  return { kind: 'text', body: t('app_login_ok', lang) };
+}
+
+export function appLoginBadCode(lang: Lang): OutMessage {
+  return { kind: 'text', body: t('app_login_bad_code', lang) };
+}
+
+export function appLoginNotDriver(lang: Lang): OutMessage {
+  return { kind: 'text', body: t('app_login_not_driver', lang) };
+}
 
 export function askDriverName(lang: Lang): OutMessage {
   return { kind: 'text', body: t('ask_driver_name', lang) };

@@ -287,6 +287,8 @@ export async function truncateAll(): Promise<void> {
     if (error) throw new Error(`truncateAll failed on ${table}: ${error.message}`);
   };
     await wipe('help_requests', 'id', ZERO);
+    await wipe('driver_app_sessions', 'token_hash', '__dummy__');
+    await wipe('driver_login_codes', 'code_hash', '__dummy__');
     await wipe('role_overrides', 'phone', '__dummy__');
     await wipe('bot_messages', 'id', ZERO);
   await wipe('events', 'id', ZERO);

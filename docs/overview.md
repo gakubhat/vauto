@@ -406,7 +406,7 @@ The point of v1 is to learn, so instrumentation is part of the MVP, not a follow
 
 **One append-only `events` table.** Never `UPDATE`, never `DELETE`. `properties JSONB` means new fields need no migration. Inserts are fire-and-forget and never block the message path.
 
-Event types: `trip_created · lead_sent · lead_batch_sent · lead_dispatch_failed · quote_received · quote_withdrawn · trip_assigned · pickup_started · otp_verified · done_marked · completed · help_requested · cancelled · expired · disputed · dispute_resolved · rated · kyc_uploaded · kyc_requested · user_deleted`
+Event types: `trip_created · lead_sent · lead_batch_sent · lead_dispatch_failed · quote_received · quote_withdrawn · trip_assigned · pickup_started · otp_verified · done_marked · completed · help_requested · cancelled · expired · disputed · dispute_resolved · rated · kyc_uploaded · kyc_requested · driver_app_login · user_deleted`
 
 Timestamps are denormalised onto `trips` so the funnel is a single row scan: `created_at → first_quote_at → assigned_at → arrived_at → started_at → done_at → completed_at`. Delivery/read receipts update `lead_dispatches.delivered_at`/`read_at` instead of writing events.
 
@@ -451,7 +451,7 @@ Documented, deliberately deferred:
 - **Browsable trip board** — v1 is pushed leads only
 - **Nearby-place suggestions** and a curated `places` table — needs trip data first
 - **Daily driver digest nudges** (*"You missed 5 riders yesterday"*) — TODO, not MVP
-- **Native driver app** — the transport-agnostic message layer is the preparation
+- **Native driver app** — a driver PWA exists (`driver-app/`, served at `/driver/`); a store app is deferred until background location is actually needed (D-022)
 - **Radius escalation** when a trip gets no quotes — v1 expires at 30 min and offers Try again
 - **Radius widening / multi-town** — v1 is effectively one locality
 - Voice-note destination, photos, chat relay, in-app payments

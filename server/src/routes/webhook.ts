@@ -2,8 +2,10 @@ import { Request, Response, Router } from 'express';
 import { v4 as uuid } from 'uuid';
 import crypto from 'node:crypto';
 import { config } from '../config';
-import { logMessage } from '../lib/events';
+import { logMessage, recordEvent } from '../lib/events';
 import { send } from '../lib/send';
+import { claimLoginCode } from '../lib/driver-app';
+import { parseLoginCode } from '../lib/driver-app-code';
 import { supabaseAdmin } from '../supabase/client';
 import { handleRiderMessage } from '../state/flows/rider';
 import { handleDriverMessage } from '../state/flows/driver';
@@ -273,6 +275,27 @@ webhookRouter.post('/', async (req: Request, res: Response) => {
   }
 });
 
+/**
+ * `LOGIN <code>` from a driver's own WhatsApp. The code came from a browser
+ * that is polling; claiming it here lets that browser sign in. An unapproved
+ * number, an unknown or expired code all get a plain reply and change nothing.
+ */
+async function handleDriverAppLogin(phone: string, code: string): Promise<void> {
+  const driver = await getDriverByPhone(phone);
+  const lang = langOf(driver?.preferred_language);
+  if (!driver || driver.approval_status !== 'approved') {
+    await send(phone, 'driver', tpl.appLoginNotDriver(lang));
+    return;
+  }
+  const claimed = await claimLoginCode(code, driver.id);
+  if (!claimed) {
+    await send(phone, 'driver', tpl.appLoginBadCode(lang));
+    return;
+  }
+  recordEvent('driver_app_login', { actorRole: 'driver', actorId: driver.id });
+  await send(phone, 'driver', tpl.appLoginOk(lang));
+}
+
 export async function handleInboundMessage(message: Record<string, unknown>): Promise<void> {
   const from = message.from as string | undefined;
   if (!from) return;
@@ -301,6 +324,15 @@ export async function handleInboundMessage(message: Record<string, unknown>): Pr
       body: extractText(message) ?? '(office reply - not processed)',
       rawPayload: message,
     });
+    return;
+  }
+
+  // Driver app sign-in. Handled before role resolution on purpose: it must not
+  // touch the conversation session or open the menu. WhatsApp proves the
+  // sender, so the code alone never decides who is signed in.
+  const loginCode = parseLoginCode(extractText(message) ?? '');
+  if (loginCode) {
+    await handleDriverAppLogin(phone, loginCode);
     return;
   }
 

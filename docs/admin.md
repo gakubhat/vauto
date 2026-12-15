@@ -91,7 +91,20 @@ phone number from a call.
 
 **Seeding a driver** (the cold-start path) is a *Create driver* form here: phone, name, vehicle, base location, radius → inserted with `approval_status = 'approved'`. The driver never signs up and never has to agree to anything. Their first WhatsApp message simply resolves their role from the `drivers` table. The form does not collect a town: set **Town** on the detail page, or the driver sits in no matching pool (D-028).
 
-**If a driver skipped a document** at signup, the KYC panel lets the office **upload** the missing Aadhaar front/back or selfie (stored in the private bucket, ≤5 MB), or **ask the driver** to send it again over WhatsApp. The request only works inside the 24h window — outside it, upload instead or the driver must message first. A re-send never erases a document already on file: the signup write only records the steps that produced an image.
+**If a driver skipped a document** at signup, the KYC panel lets the office **upload** the missing Aadhaar front/back or selfie (stored in the private bucket, ≤6 MB), or **ask the driver** to send it again over WhatsApp. The request only works inside the 24h window — outside it, upload instead or the driver must message first. A re-send never erases a document already on file: the signup write only records the steps that produced an image.
+
+**Uploading from a phone.** Each document slot has two buttons: **Take photo**
+(opens the camera) and **Gallery** (opens the photo picker). The browser shrinks
+the photo to a 1600px longest side and re-encodes it as JPEG at quality 0.8
+before sending, so a full-size camera picture fits well under the server limit.
+A format the browser cannot decode (HEIC outside Apple browsers) shows a plain
+message instead of a failed upload.
+
+**Mobile layout.** The office console works on a phone. Under 640px wide the
+sidebar becomes a bottom bar with Dashboard, Drivers, Trips, Help and a **More**
+tray for the rest, the Drivers and Trips lists render as cards instead of
+tables, and controls are thumb-sized. Android is the tested target; iPhone is
+untested.
 
 **Language** is set per user on both detail pages (ಕನ್ನಡ / English). It is read fresh from the record on every message, so an override takes effect on that user's next message — no session reset needed. Use it when a user chose the wrong option at signup, or when the office knows their preference. A user can also change it themselves by sending "language".
 
@@ -176,7 +189,7 @@ override* returns the phone to automatic resolution.
 | GET | `/drivers/:id` | Detail |
 | PATCH | `/drivers/:id` | Edit name, vehicle, base location, radius, `preferred_language` (`kannada`\|`english`) |
 | POST | `/drivers/:id/approval` | `{ action: approve \| reject \| suspend }`. **Approve requires a town** — 400 with a message while `area_id` is null (D-028) |
-| POST | `/drivers/:id/kyc/:slot` | Upload one KYC image (`slot` = `aadhaar_front` \| `aadhaar_back` \| `selfie`). Raw body, `Content-Type: image/*`, ≤5 MB |
+| POST | `/drivers/:id/kyc/:slot` | Upload one KYC image (`slot` = `aadhaar_front` \| `aadhaar_back` \| `selfie`). Raw body, `Content-Type: image/*`, ≤6 MB (the browser shrinks the photo first) |
 | POST | `/drivers/:id/request-kyc` | Ask the driver to re-send documents on WhatsApp (only inside the 24h window) |
 | POST | `/drivers/:id/subscription` | `{ paid_amount_paise, paid_via, valid_until }` — records offline cash/QR |
 | POST | `/drivers/:id/role` | Office role override (`rider` \| `driver` \| `auto` to clear) |

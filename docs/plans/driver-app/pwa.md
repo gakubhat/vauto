@@ -13,16 +13,18 @@
 ## Steps
 
 ### Phase 0 - Foundations
-- [ ] Choose the URL and build output. Recommended: `/driver/` on the same origin as the API, built into `server/public` like the admin (see open questions).
-- [ ] Scaffold `driver-app/` with React and Vite, plus `vite-plugin-pwa` for the manifest and an app-shell service worker. The worker caches the shell only, never API responses.
-- [ ] Kannada and English strings in the same catalogue style as the server. Missing keys must fail the build, not render the raw id.
-- [ ] Add `driver-app` to `docs/overview.md` routing and `docs/local-setup.md` (how to open it locally through ngrok).
+- [x] Choose the URL and build output: `/driver/` on the same origin as the API, built into `server/public/driver` (`driver-app/vite.config.ts`).
+- [x] Scaffold `driver-app/` with React and Vite. Manifest only for now; the service worker is deferred (see open questions).
+- [x] Kannada and English strings in `driver-app/src/i18n.ts`; a missing key is a TypeScript error.
+- [x] Add the driver app to root `AGENTS.md`, `docs/overview.md` and `docs/local-setup.md`; `scripts/build-and-start.sh` builds both UIs.
 
 ### Phase 1 - WhatsApp sign-in
-- [ ] Schema: `driver_login_codes` (hashed code, driver id, `expires_at` five minutes out, `used_at`) and `driver_app_sessions` (hashed token, driver id, `expires_at` 30 days out, `revoked_at`). Update `server/supabase/schema.sql` and `scripts/enable-rls.sql` (D-002), then apply the delta to the live database.
-- [ ] Webhook: catch `LOGIN <code>` before flow routing (`server/src/whatsapp/` and the inbound handler). Only approved drivers get a session. Anyone else gets a plain reply. The message must not change conversation state or open the menu.
-- [ ] Web page: "Login with WhatsApp" opens `wa.me/<bot>?text=LOGIN <code>`. The page polls until the code is used, then sets an httpOnly session cookie. Log out revokes the session.
-- [ ] Tests first (`server/tests/`): expired code, reused code, unknown number, rider number, and a session that does not survive revoke.
+- [x] Schema in `server/supabase/schema.sql`: `driver_login_codes` (hashed code, hashed poll secret, driver id claimed by the WhatsApp message, `expires_at` five minutes out, `used_at`) and `driver_app_sessions` (hashed token, driver id, `expires_at` 30 days out, `revoked_at`). Added to `scripts/enable-rls.sql` and to `truncateAll()`.
+- [x] Applied the schema delta to the live database (migration `driver_app_login`), RLS enabled and verified.
+- [x] Webhook: `LOGIN <code>` is caught before role resolution (`server/src/routes/webhook.ts`). Only approved drivers can claim a code. Anyone else gets a plain reply. The message never touches the conversation session or the menu.
+- [x] Web page: `driver-app/src/Login.tsx` shows the code and a `wa.me` link, polls until it is claimed, and the server sets an httpOnly `driver_session` cookie. Log out revokes the session.
+- [x] Pure tests (`server/tests/driver-app.test.ts`): parsing, code format, hashing, expiry/revocation.
+- [ ] DB flow tests: expired code, reused code, unknown number, rider number, session does not survive revoke (needs the local stack).
 
 ### Phase 2 - Jobs map and filter (read only)
 - [ ] API `GET /api/driver-app/jobs`: open trips this driver was offered (from `lead_dispatches`), with distance from the driver's base and a radius filter. Pickup is shown as a distance and an area, never raw coordinates (TODO: quote and pickup copy). No rider phone, ever.

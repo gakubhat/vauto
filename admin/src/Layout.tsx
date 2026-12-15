@@ -1,15 +1,20 @@
-import { useState } from 'react';
-import { NavLink, Outlet, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 export function Layout() {
   const [q, setQ] = useState('');
+  const [more, setMore] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   // The town scope lives in the URL. Every sidebar link carries it forward, so
   // choosing a town once applies to every page you move to - and changing it on
   // a page updates the sidebar at once, because this reads the same param.
   const [params] = useSearchParams();
   const area = params.get('area') ?? '';
   const withArea = (path: string): string => (area ? `${path}?area=${encodeURIComponent(area)}` : path);
+
+  // The "More" tray is a phone-only menu; a navigation closes it.
+  useEffect(() => setMore(false), [location.pathname]);
 
   function find(e: React.FormEvent) {
     e.preventDefault();
@@ -19,7 +24,7 @@ export function Layout() {
 
   return (
     <div className="layout">
-      <nav className="sidebar" aria-label="Main">
+      <nav className={`sidebar${more ? ' nav-open' : ''}`} aria-label="Main">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">V</span>
           <div>
@@ -29,13 +34,20 @@ export function Layout() {
         </div>
         <NavLink to={withArea('/')}>Dashboard</NavLink>
         <NavLink to={withArea('/drivers')}>Drivers</NavLink>
-        <NavLink to={withArea('/riders')}>Riders</NavLink>
+        <NavLink className="secondary" to={withArea('/riders')}>Riders</NavLink>
         <NavLink to={withArea('/trips')}>Trips</NavLink>
-        <NavLink to={withArea('/cities')}>Towns</NavLink>
+        <NavLink className="secondary" to={withArea('/cities')}>Towns</NavLink>
         <NavLink to={withArea('/help')}>Help</NavLink>
-        <NavLink to={withArea('/sessions')}>Sessions</NavLink>
-        <NavLink to={withArea('/analytics')}>Analytics</NavLink>
-        <NavLink to={withArea('/settings')}>Settings</NavLink>
+        <NavLink className="secondary" to={withArea('/sessions')}>Sessions</NavLink>
+        <NavLink className="secondary" to={withArea('/analytics')}>Analytics</NavLink>
+        <NavLink className="secondary" to={withArea('/settings')}>Settings</NavLink>
+        <button
+          className="nav-more"
+          aria-expanded={more}
+          onClick={() => setMore((v) => !v)}
+        >
+          {more ? 'Less' : 'More'}
+        </button>
         <button
           className="logout"
           onClick={() => {

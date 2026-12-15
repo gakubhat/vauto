@@ -286,6 +286,24 @@ const T: Record<string, Entry> = {
     en: 'Reply here with your problem and our office will help you.',
     kn: 'ನಿಮ್ಮ ಸಮಸ್ಯೆಯನ್ನು ತಿಳಿಸಿ, ನಮ್ಮ ಕಛೇರಿಯಿಂದ ಸಹಾಯ ನೀಡಲಾಗುತ್ತದೆ.',
   },
+  help_driver_app: {
+    en: 'You can also see nearby jobs in the driver app: {url}',
+    kn: 'ಹತ್ತಿರದ ಕೆಲಸಗಳನ್ನು ಚಾಲಕರ ಆಪ್‌ನಲ್ಲೂ ನೋಡಬಹುದು: {url}',
+  },
+
+  // Driver app sign-in (the `LOGIN <code>` message)
+  app_login_ok: {
+    en: 'You are signed in. Go back to the app.',
+    kn: 'ನೀವು ಒಳಗೆ ಬಂದಿದ್ದೀರಿ. ಆಪ್‌ಗೆ ಹಿಂತಿರುಗಿ.',
+  },
+  app_login_bad_code: {
+    en: 'That login code is not valid or has expired. Open the app and try again.',
+    kn: 'ಈ ಲಾಗಿನ್ ಕೋಡ್ ಸರಿಯಿಲ್ಲ ಅಥವಾ ಅವಧಿ ಮುಗಿದಿದೆ. ಆಪ್ ತೆರೆದು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+  },
+  app_login_not_driver: {
+    en: 'This number is not an approved driver. Call the office for help.',
+    kn: 'ಈ ನಂಬರ್ ಅನುಮೋದಿತ ಚಾಲಕರದ್ದಲ್ಲ. ಸಹಾಯಕ್ಕಾಗಿ ಕಛೇರಿಗೆ ಕರೆ ಮಾಡಿ.',
+  },
 
   // Driver signup
   ask_driver_name: { en: "What's your name?", kn: 'ನಿಮ್ಮ ಹೆಸರು ಏನು?' },

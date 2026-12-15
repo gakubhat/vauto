@@ -152,6 +152,18 @@ describe('whatsapp message labels', () => {
     }
   });
 
+  it('adds the driver app link to help only when one is configured', () => {
+    const APP = 'https://vauto.example/driver/';
+    for (const lang of LANGS) {
+      const withLink = tpl.helpReply(lang, HELPLINE, APP);
+      expect(withLink.body).toContain(APP);
+      expect(withLink.body).toContain(HELPLINE);
+      // Without it the reply is the plain helpline text - no empty line, no dash.
+      expect(tpl.helpReply(lang, HELPLINE).body).not.toContain('http');
+      expect(tpl.helpReply(lang, null, APP).body).toContain(APP);
+    }
+  });
+
   it('never shows "call: -" when the helpline is unset', () => {
     // A dash where a phone number belongs reads as a broken app.
     for (const lang of LANGS) {

@@ -10,7 +10,7 @@ import { el, toast } from './dom.js';
 import { createLocationPicker } from './location.js';
 import { renderEvent } from './render.js';
 
-export function createPane(phone, { onClose, history, subscribe } = {}) {
+export function createPane(phone, { onClose, history, subscribe, initialText = '' } = {}) {
   const chat = el('section', 'wa-chat');
 
   // ── Header ──
@@ -44,6 +44,8 @@ export function createPane(phone, { onClose, history, subscribe } = {}) {
   const text = el('input');
   text.type = 'text';
   text.placeholder = 'Type a message';
+  // Prefilled, never auto-sent: the user still chooses the phone and sends.
+  if (initialText) text.value = initialText;
   const send = el('button', 'wa-send', '➤');
   send.type = 'button';
   composer.append(attach, text, send);

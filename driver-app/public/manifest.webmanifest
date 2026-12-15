@@ -1,0 +1,12 @@
+{
+  "name": "VAuto Driver",
+  "short_name": "VAuto",
+  "start_url": "/driver/",
+  "scope": "/driver/",
+  "display": "standalone",
+  "background_color": "#f5f4ef",
+  "theme_color": "#c75b39",
+  "icons": [
+    { "src": "/driver/vauto_logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

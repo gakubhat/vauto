@@ -92,6 +92,10 @@ export const config = {
   // On: the full self-signup, ending pending after radius and KYC.
   driverSelfSignup: optionalBool('DRIVER_SELF_SIGNUP', false),
 
+  // Public address of the driver PWA (e.g. https://vauto.fly.dev/driver/).
+  // Sent to drivers when they ask for help. Blank = no link in the reply.
+  driverAppUrl: optional('DRIVER_APP_URL', ''),
+
   // Serve the browser WhatsApp emulator at /emu and capture outbound sends
   // instead of calling Meta. Development only - never enable it in production.
   whatsappEmulator: optionalBool('WHATSAPP_EMULATOR', false),

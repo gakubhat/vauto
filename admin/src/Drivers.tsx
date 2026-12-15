@@ -70,6 +70,7 @@ export function Drivers() {
       <div className="row">{scopeControl}</div>
       <div className="row">
         <input
+          className="search"
           placeholder="Search name, phone, vehicle"
           value={qInput}
           onChange={(e) => setQInput(e.target.value)}
@@ -135,7 +136,7 @@ export function Drivers() {
       <Notice error={error} loading={loading} onRetry={reload} />
 
       {rows && (
-        <table>
+        <table className="mobile-cards">
           <thead>
             <tr>
               <th>Name</th>
@@ -150,15 +151,15 @@ export function Drivers() {
           <tbody>
             {rows.map((d) => (
               <tr key={d.id}>
-                <td>
+                <td data-label="Name">
                   <Link to={`/drivers/${d.id}`}>{d.name ?? '—'}</Link>
                 </td>
-                <td>{d.phone}</td>
-                <td>{d.vehicle_no ?? '—'}</td>
-                <td>{d.radius_km} km</td>
-                <td>{d.area_id ? '✓' : <span className="badge warn">none</span>}</td>
-                <td>{badge(d)}</td>
-                <td>{d.rating_avg.toFixed(1)}</td>
+                <td data-label="Phone">{d.phone}</td>
+                <td data-label="Vehicle">{d.vehicle_no ?? '—'}</td>
+                <td data-label="Radius">{d.radius_km} km</td>
+                <td data-label="Town">{d.area_id ? '✓' : <span className="badge warn">none</span>}</td>
+                <td data-label="Status">{badge(d)}</td>
+                <td data-label="Rating">{d.rating_avg.toFixed(1)}</td>
               </tr>
             ))}
             {rows.length === 0 && (

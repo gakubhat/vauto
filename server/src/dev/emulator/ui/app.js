@@ -5,6 +5,8 @@ const RECENT_KEY = 'wa-emulator-instances';
 const MAX_RECENT = 12;
 
 const params = new URLSearchParams(location.search);
+// Prefilled composer text, e.g. the driver app's `LOGIN 482913` handoff.
+const initialText = params.get('text') ?? '';
 const root = document.getElementById('app');
 
 function normalisePhone(raw) {
@@ -40,6 +42,8 @@ function forgetInstance(phone) {
 function boardUrl(phones) {
   const search = new URLSearchParams();
   for (const phone of phones) search.append('phone', phone);
+  // Carried through so choosing a number on the launcher keeps the text.
+  if (initialText) search.set('text', initialText);
   return `/emu?${search.toString()}`;
 }
 
@@ -333,6 +337,7 @@ function renderBoard(initialPhones) {
       onClose: () => removePane(phone),
       history: () => historyFor(phone),
       subscribe: (fn) => subscribePhone(phone, fn),
+      initialText,
     });
     wrapper.append(pane.el);
     grid.append(wrapper);

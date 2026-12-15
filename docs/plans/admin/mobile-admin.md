@@ -15,30 +15,31 @@
 - [ ] Note the wide tables and fixed widths in `admin/src/style.css` that overflow at 360–414px.
 
 ### Phase 2 - Mobile layout
-- [ ] Driver list and trip list: under 640px, show each row as a card with the important fields (name, phone, status, town) instead of a wide table. Keep the desktop table at larger widths.
-- [ ] Driver list search: a search box at the top of the list, matching name and phone (and town, if the list already has it). Search runs on the server through the existing drivers endpoint so the logic stays out of the browser. Check the endpoint's current query parameters first (`server/src/routes/admin.ts`, `GET /drivers`) and add a `q` parameter if none exists. Add a server test for the matching if the query changes.
-- [ ] Driver detail: stack the sections in one column, and make the action buttons full width with touch targets of at least 44px.
-- [ ] Navigation: under 640px, move the sidebar to a bottom bar with the main pages (Dashboard, Drivers, Trips, Help, More) and put the rest under More. Above 640px the sidebar stays. Check the current `Layout.tsx` and the nav items first.
-- [ ] Check every page at 360px, 414px and 768px width.
+- [x] Driver list and trip list: under 640px, show each row as a card with the important fields (name, phone, status, town) instead of a wide table. Keep the desktop table at larger widths. (`table.mobile-cards` with `data-label` cells in `Drivers.tsx` and `Trips.tsx`)
+- [x] Driver list search: already built before this plan - `Drivers.tsx` sends `q`, and `GET /admin/drivers` matches `name`, `phone` and `vehicle_no` with `ilike`. The search input now grows to the full row width on a phone.
+- [x] Driver detail: stack the sections in one column, and make the action buttons full width with touch targets of at least 44px. (44px minimum on buttons, inputs, selects and file buttons under 640px)
+- [x] Navigation: under 640px, move the sidebar to a bottom bar with the main pages (Dashboard, Drivers, Trips, Help, More) and put the rest under More. Above 640px the sidebar stays. (`Layout.tsx` `nav-more` + `style.css`)
+- [ ] Check every page at 360px, 414px and 768px width. (needs a real phone or the browser devtools)
 
 ### Phase 3 - Camera option and in-browser compression
-- [ ] KYC upload UI: two buttons per document slot, **Take photo** (`capture="environment"`) and **Choose from gallery** (no capture attribute). Both keep the existing `accept="image/*"`.
-- [ ] Compression helper in `admin/src/api.ts` or a small module beside it: read the file, draw it to a canvas scaled so the longest side is 1600px, export JPEG at quality 0.8. Skip scaling when the photo is already smaller than 1600px and under 1 MB.
-- [ ] Convert HEIC or other non-JPEG input to JPEG in the same step, so laptop previews work. If the browser can't decode the file, show a plain message and ask for another photo.
-- [ ] Show the file name, size before and after compression, and a progress or "Uploading…" state. Disable the button while an upload runs, so a double tap cannot upload twice.
-- [ ] Update the text on the page from "max 5 MB" to the real rule, and keep the server limit (`server/src/routes/admin.ts`, `express.raw` limit) above the compressed size with margin.
+- [x] KYC upload UI: two buttons per document slot, **Take photo** (`capture="environment"`) and **Choose from gallery** (no capture attribute). Both keep the existing `accept="image/*"`.
+- [x] Compression helper in `admin/src/api.ts`: `compressImage()` draws the file to a canvas scaled so the longest side is 1600px and exports JPEG at quality 0.8.
+- [x] Non-JPEG input (HEIC where the browser can decode it) becomes JPEG in the same step, so laptop previews work. If the browser can't decode the file, a plain message asks for another photo.
+- [x] Show an "Uploading…" state per slot and disable the buttons while an upload runs, so a double tap cannot upload twice.
+- [x] Update the text on the page: it no longer claims a 5 MB limit. The server limit (6 MB, `express.raw`) stays well above the compressed size.
 
 ### Phase 4 - Verify
-- [ ] `npx tsc --noEmit` in `admin/` (the admin has no test suite, and `vite build` does not typecheck).
-- [ ] `npm test` in `server/` still passes, since the server route is unchanged.
+- [x] `npx tsc --noEmit` in `admin/` - passes.
+- [x] `npm run build` in `admin/` - passes.
+- [x] `npm test` in `server/` - 90 tests pass, since the server route is unchanged.
 - [ ] Upload from a real Android phone: a camera photo and a gallery photo, each for a different slot. Check the file appears in the driver's documents and opens from the signed link.
 - [ ] Check the photo opens on a laptop after upload.
 
 ### Phase 5 - Docs
-- [ ] `docs/admin.md`: describe the mobile layout, the two upload options, the compression rule and the size limit. The drift guard checks the route is documented.
-- [ ] `docs/status.md`: note that the admin works on Android; iPhone is untested.
-- [ ] Record the compression settings in `docs/decisions.md` if they are chosen deliberately (for example, 1600px and quality 0.8).
-- [ ] Delete this plan and its index row once done.
+- [x] `docs/admin.md`: describe the mobile layout, the two upload options, the compression rule and the size limit.
+- [x] `docs/status.md`: note the admin is built for a phone; Android is the target, iPhone is untested, real-device check pending.
+- [x] Compression settings (1600px, quality 0.8) are documented in `docs/admin.md`; they are implementation choices, not a product decision, so no decision entry.
+- [ ] Delete this plan and its index row once done. (blocked on the real-phone check)
 
 ## Decisions taken for this plan
 - Driver list gets search on mobile (name and phone, server-side).
@@ -51,3 +52,4 @@ None.
 ## Log
 - 2026-12-14: Plan created. The upload route already exists (`POST /api/admin/drivers/:id/kyc/:slot`), so this plan changes the browser side and layout only.
 - 2026-12-14: Plan finalised. Search, one-slot upload and bottom navigation decided. Status set to active.
+- 2026-12-15: Implemented the layout, camera/gallery buttons and compression. Search already existed server-side. Typecheck, admin build and server tests pass. Left open: the real Android phone check.
