@@ -45,6 +45,11 @@ a check to make it pass - fix the doc, or the code.
   specific broken behaviour (state after an action, message content, DB status).
 - **Run `npm test`** before claiming done. Quote the output. "Should work" is
   not a success claim.
+- **UX issues live in `docs/reviews/ux-issues.md`.** When asked to fix UX
+  issues, work that register (`/fix-ux`): reproduce first, fix test-first, mark
+  a row `in_review` only with evidence, and rerun `npm test` +
+  `npm run check:docs`. Only an independent `/ux-verify` moves it to
+  `resolved` (or back to `open`).
 
 ---
 

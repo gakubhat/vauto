@@ -37,6 +37,9 @@ export function createInbox(): Inbox {
       for (const event of events) {
         const thread = threadOf(event);
         if (thread === 'bot') continue;
+        // Only what the other person sent - your own outgoing messages are
+        // not unread.
+        if (event.direction !== 'in') continue;
         if (event.seq <= (marks.get(keyOf(event.phone, thread)) ?? 0)) continue;
 
         const entry = byThread.get(thread) ?? {

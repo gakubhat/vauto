@@ -79,17 +79,13 @@ describe('emulator inbox', () => {
 
     const events = hub.eventsFor('+919999000001');
     const threads = inbox.unread(events);
-    expect(threads.map((t) => `${t.thread}:${t.unread}`)).toEqual([
-      '+919999000002:2',
-      '+919999000003:1',
-    ]);
-    expect(threads[0].last).toBe('hello?');
+    // Only what arrived: the two messages this phone sent are not unread.
+    expect(threads.map((t) => `${t.thread}:${t.unread}`)).toEqual(['+919999000003:1']);
+    expect(threads[0].last).toBe('hi from 3');
 
-    inbox.markRead('+919999000001', '+919999000002', threads[0].lastSeq);
-    expect(inbox.unread(events).map((t) => `${t.thread}:${t.unread}`)).toEqual([
-      '+919999000003:1',
-    ]);
-    expect(inbox.cursor('+919999000001', '+919999000002')).toBe(threads[0].lastSeq);
+    inbox.markRead('+919999000001', '+919999000003', threads[0].lastSeq);
+    expect(inbox.unread(events)).toEqual([]);
+    expect(inbox.cursor('+919999000001', '+919999000003')).toBe(threads[0].lastSeq);
   });
 
   it('does not leak another phone into the inbox', () => {
@@ -98,11 +94,13 @@ describe('emulator inbox', () => {
     publishPeer(hub, '+919999000001', '+919999000002', 'for one');
     publishPeer(hub, '+919999000003', '+919999000004', 'for three');
 
-    expect(inbox.unread(hub.eventsFor('+919999000001')).map((t) => t.thread)).toEqual([
-      '+919999000002',
+    // The sender has nothing unread; only the recipient does.
+    expect(inbox.unread(hub.eventsFor('+919999000001'))).toEqual([]);
+    expect(inbox.unread(hub.eventsFor('+919999000002')).map((t) => t.thread)).toEqual([
+      '+919999000001',
     ]);
-    expect(inbox.unread(hub.eventsFor('+919999000003')).map((t) => t.thread)).toEqual([
-      '+919999000004',
+    expect(inbox.unread(hub.eventsFor('+919999000004')).map((t) => t.thread)).toEqual([
+      '+919999000003',
     ]);
   });
 });

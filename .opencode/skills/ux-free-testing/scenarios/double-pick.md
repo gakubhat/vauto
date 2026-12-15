@@ -5,6 +5,12 @@ within reach of both pickups.
 
 **Setup**: emulator up, Dharwad seed, default settings.
 
+**Parallel variant**: once both trips have the driver's quote, run rider A and
+rider B as subagents at the same time and have both accept. This is the one
+place where parallel personas are the point: the race itself is what is under
+test. Everything else in a paired run stays sequential, because the two ends
+of one trip depend on each other.
+
 **Beats**
 1. Rider A books; rider B books a different trip (both pickups inside the
    driver's radius).

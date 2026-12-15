@@ -195,6 +195,18 @@ Exploratory, agent-driven journeys. Two commands, both advisory:
 |---|---|---|
 | `/ux-test <S#>` | informed - knows the flow docs | the catalog in `whatsapp-ux-test/scenarios.md` (S1-S10), exact edge paths |
 | `/ux-run <scenario>` | naive - knows only the marketing | the world simulator: `rider`, `driver`, `paired`, or a beat file from `ux-free-testing/scenarios/` |
+| `/ux-triage [IDs]` | UX designer (no user role-play) | diagnose the register: duplicates, root cause, options, sharper Done-when |
+| `/fix-ux [IDs]` | implementer | reproduce, failing test, fix, mark the row `in_review` with evidence, rerun the suites |
+| `/ux-verify [IDs]` | independent verifier | replay the Repro and judge the Done-when: `resolved` on PASS, back to `open` on FAIL |
+| `/ux-cycle [IDs]` | the whole loop | triage, checkpoint for your approval, fix, verify - one batch at a time |
+
+Every command accepts `all` (or no argument) for the whole open set. An issue
+moves `open -> in_review -> resolved` (or back to `open`); only `/ux-verify`
+resolves it, and `/ux-cycle` is the only command that chains the steps.
+
+The loop is **find -> triage -> fix -> verify**: personas only report what they
+experienced, the designer decides what should change, the implementer changes
+it, and a fresh agent checks the result.
 
 The pieces live in `.opencode/`:
 
