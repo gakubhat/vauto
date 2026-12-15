@@ -207,7 +207,7 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 
 | File | Covers |
 |---|---|
-| `whatsapp.test.ts` | Message labels: every button key exists, no label exceeds the WhatsApp caps, list row totals, readable address labels, money formatting, the product name |
+| `whatsapp.test.ts` | Message labels: every button key exists, no label exceeds the WhatsApp caps, list row totals, lead copy (no unclosed marker, no empty parenthetical), readable address labels, money formatting, the product name |
 | `emulator.test.ts` | The web emulator's in-memory hub: per-phone history, replay to a subscriber, the history cap, unsubscribe, and phone normalisation |
 | `schedule.test.ts` | IST scheduling maths: 12-hour labels, rolling slots across days, quiet-window dispatch times, unserviceable slots hidden |
 | `webhook-signature.test.ts` | `X-Hub-Signature-256` accepted when valid; rejected when missing, tampered, wrong-secret, truncated or empty |
@@ -263,6 +263,7 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | `flows/ratings.test.ts` | A trip's rating counts once per side, and a changed rating replaces the earlier one |
 | `flows/flow-error.test.ts` | A flow that throws sends the localized fallback instead of silence |
 | `flows/area-matching.test.ts` | Two towns: a driver is only offered trips in his own town, even when both are within radius |
+| `flows/approval-town.test.ts` | Approval without a town is refused (400) and the driver stays out of the pool; town set, then approved, and he is dispatched |
 | `flows/city-and-landmarks.test.ts` | Rider town step at signup, landmark pickup, a shared pin outside the town re-prompted, a pin in another town offered as a switch, and Not listed recording interest without a trip |
 
 ### Rules

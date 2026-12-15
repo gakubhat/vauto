@@ -127,11 +127,15 @@ stateDiagram-v2
 
 Sent in **one batch** to approved, subscribed drivers whose `radius_km` covers the pickup, capped at `max_drivers_per_lead` (default 25); the nearest pool is shuffled so the same few are not always first. A driver is never offered the same trip twice.
 
-> 🚕 New trip
-> From: Gandhi Circle (400 m away)
-> To: Bus Stand — 1.8 km
-> Pickup: now *(or "Tomorrow 9:00 AM")*
-> **[Quote]** — or just reply with your price, e.g. 70
+> 🚕 **New trip**
+> **From:** Gandhi Circle (400 m away)
+> **To:** Bus Stand (About 1.8 km)
+> **When:** now *(or "Tomorrow 9:00 AM")*
+> Click "Quote" or just reply with your price, like 70
+
+The "(About …)" part is omitted when the trip has no distance - a typed drop
+has no coordinates, so the lead says nothing rather than rendering an empty
+parenthetical.
 
 Two ways to answer, both valid:
 

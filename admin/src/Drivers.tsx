@@ -126,7 +126,8 @@ export function Drivers() {
           </div>
           <p className="muted">
             Base location can be set on the driver detail page, or by the driver sending their
-            location in WhatsApp.
+            location in WhatsApp. Set the town there too: a driver with no town is never offered
+            a trip.
           </p>
         </form>
       )}

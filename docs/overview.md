@@ -197,6 +197,8 @@ WHERE approval_status = 'approved'
 ORDER BY distance ASC LIMIT max_drivers_per_lead;
 ```
 
+The town filter is applied with the same query: a driver is only offered trips whose `area_id` is his own town, so a driver with **no** town is in no pool at all — which is why approval refuses without one (D-028, `docs/decisions.md`).
+
 ## Trip lifecycle
 
 The notification sequence across rider, drivers and office is in

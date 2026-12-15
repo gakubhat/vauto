@@ -159,7 +159,10 @@ describe('docs stay in sync with the code', () => {
     for (const e of fs.readdirSync(path.join(ROOT, rel), { withFileTypes: true })) {
       if (!e.isDirectory() || SKIP_DIRS.has(e.name)) continue;
       const child = rel ? `${rel}/${e.name}` : e.name;
-      if (fs.existsSync(path.join(ROOT, child, 'AGENTS.md'))) boundaries.push(child);
+      // Exact filename: existsSync on a case-insensitive filesystem also
+      // matches a lowercase `agents.md` from an installed third-party skill,
+      // which is not this repo's AGENTS.md convention.
+      if (fs.readdirSync(path.join(ROOT, child)).includes('AGENTS.md')) boundaries.push(child);
       walk(child);
     }
   })('');

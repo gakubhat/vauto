@@ -293,3 +293,12 @@ green.
 **Context**: When the silence rule marked a trip `unconfirmed`, the rider's session could still sit in `awaiting_completion_confirm`. The next message was answered with a menu and then swallowed, so a rider had to send it twice before a new booking started.
 **Decision**: `answerClosedTrip()` resets the session and, unless the trip ended in a terminal state with its own notice (`completed`, `disputed`, `cancelled`, `expired`), runs the same message through `handleRiderMessage()` again.
 **Consequences**: A rider can book again with one message. A late Yes/No still cannot reverse the closed trip, because the re-run happens after the reset and the old trip is no longer in the session.
+
+## D-028 - Approving a driver requires a town
+
+- Status: accepted
+- Date: 2026-12-15
+
+**Context**: The office approved a new driver whose `area_id` was still null (S9, `docs/reviews/ux-emulator-2026-12-14.md`). Dispatch is scoped to the trip's town, so he was `approved`, the trial was written, and he sat in no matching pool: no lead, no message, and nothing telling the office a town was still needed. The alternatives were warning in the dashboard while approving anyway, or deriving the town from the driver's base pin (a change to the driver-town model).
+**Decision**: Approval requires a town. `POST /drivers/:id/approval` with `action: approve` returns 400 until `area_id` is set, and the dashboard says so next to the **Approve** button. A driver still belongs to exactly one town, set by hand on the Coverage panel.
+**Consequences**: An approved driver is always matchable, so the office path can no longer silently produce an unmatched driver. The office must set **Town** first, which is one extra step in onboarding. The *Seed a driver* form still inserts `approval_status = 'approved'` with no town - it now says so in the form, and that gap is tracked in `TODO.md`. Deriving the town from the base pin is deliberately left out; it changes the driver-town model and needs its own decision.

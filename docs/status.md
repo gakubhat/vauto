@@ -16,6 +16,7 @@ or `TODO.md` rather than treating it as current guidance.
 | Kannada copy needs review by a native speaker | Includes the newer `office_cancelled`, `office_expired`, `office_completed`, `office_closed_driver`, `flow_error` and `quote_list_body_more` strings |
 | Utility **template** messages | Built - `lead_template` and `kyc_approved_template` are configured in Admin → Settings. Both must be registered and approved in Meta |
 | **Trial / subscription enforcement** | Deliberately **not enforced**: approved drivers get leads whatever `subscription_until` says. `trial_days`/`trial_min_rides` are stored but never read; approval and seeding write a fixed 30-day reminder expiry |
+| **Driver town at approval** | **Fixed (D-028)**: approval refuses without a town, so an approved driver is always in a matching pool. The town is still assigned by hand, and *Seed a driver* still creates an approved driver with none - tracked in `TODO.md` |
 | **Scheduled trips** | Three known gaps (scheduler ignoring the switch, past-pickup dispatch, 24h session cleanup) block turning `scheduling_enabled` on; the OTP-expiry gap is fixed (D-024). Tracked in `TODO.md` |
 | **Office reopen vs a new booking** | Reopening a trip can still reset a rider who is part-way through a new booking (the DB prevents a clash with another live trip, so the window is narrow) |
 | Tap-to-call button (`tel:` / `voice_call`) | Deferred; number reveal used instead |

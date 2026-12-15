@@ -208,6 +208,34 @@ describe('whatsapp message labels', () => {
   });
 });
 
+/**
+ * The lead shipped with an unclosed `_` before the near distance and, when the
+ * drop has no coordinates, an empty "(approximately )" - both read to the
+ * driver on his first lead (docs/reviews/ux-emulator-2026-12-14.md, S9).
+ */
+describe('lead copy', () => {
+  it('never leaves an unclosed marker or an empty parenthetical', () => {
+    for (const lang of LANGS) {
+      const withDistance = bodyOf(tpl.leadMessage(lang, TRIP, 'F', '500 m', 'T', '1.2 km', 'Now'));
+      expect(withDistance, lang).not.toContain('_');
+      expect(withDistance, lang).toContain(
+        lang === 'kannada' ? '(ಸುಮಾರು 1.2 km)' : '(About 1.2 km)',
+      );
+      expect(withDistance, lang).toContain(lang === 'kannada' ? '500 m ದೂರದಲ್ಲಿ' : '500 m away');
+
+      // No drop coordinates: say nothing about the distance rather than
+      // rendering "(approximately )" with nothing in it.
+      const noDistance = bodyOf(tpl.leadMessage(lang, TRIP, 'F', '500 m', 'T', '', 'Now'));
+      expect(noDistance, lang).not.toContain('_');
+      expect(noDistance, lang).not.toMatch(/\(\s*\)/);
+      expect(noDistance, lang).not.toContain('ಸುಮಾರು');
+      expect(noDistance, lang).not.toContain('About');
+      // One blank line at most between the trip and the quote hint.
+      expect(noDistance, lang).not.toContain('\n\n\n');
+    }
+  });
+});
+
 describe('readable addresses', () => {
   const DISPLAY = '6th Block, Sir MV Layout, Bengaluru, Karnataka 560110, India';
 

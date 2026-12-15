@@ -118,6 +118,9 @@ Scenarios run: S1 (first-time rider, Kannada), S2 (distracted rider), S3
 - State: driver `approved`, `area_id` null until set
 - Severity: blocker for the office path (silent - nothing tells the office the
   driver still needs a town)
+- Status: **fixed 2026-12-15** - approval now refuses without a town (D-028),
+  the dashboard says so next to Approve, regression test
+  `server/tests/flows/approval-town.test.ts`. Re-run S9 to confirm.
 
 ### S9 driver - the lead copy has an unclosed marker and an empty distance
 - Driver: +919990000099
@@ -129,6 +132,9 @@ Scenarios run: S1 (first-time rider, Kannada), S2 (distracted rider), S3
   shows.
 - State: n/a
 - Severity: papercut (copy)
+- Status: **fixed 2026-12-15** - the marker is closed, the distance
+  parenthetical is omitted when the trip has none, and the double blank line is
+  gone (`server/tests/whatsapp.test.ts`, "lead copy").
 
 ## Steps observed after the flow cuts
 

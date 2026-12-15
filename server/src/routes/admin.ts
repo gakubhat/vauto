@@ -20,6 +20,7 @@ import { closeTripByOffice, type OfficeCloseStatus } from '../lib/close-trip';
 import { areaError, landmarkError, parseLandmarkCsv } from '../lib/places';
 import { deleteDriverCompletely, deleteRiderCompletely } from '../lib/delete-user';
 import { notifyDriverOfApproval } from '../lib/notify-driver';
+import { setDriverApproval, type ApprovalAction } from '../lib/approval';
 import { buildSettingsPatch } from '../lib/settings';
 import { signedUrl } from '../lib/storage';
 import { addKycDocument, requestKycDocuments } from '../lib/kyc';
@@ -268,23 +269,10 @@ adminRouter.post('/drivers/:id/approval', authenticate, async (req: Request, res
   if (!['approve', 'reject', 'suspend'].includes(action ?? '')) {
     return res.status(400).json({ error: 'action must be approve, reject or suspend' });
   }
-  const status = action === 'approve' ? 'approved' : action === 'reject' ? 'suspended' : 'suspended';
-  const patch: Record<string, unknown> = { approval_status: status };
-  if (action === 'approve') {
-    patch.kyc_verified_by = config.adminPhone;
-    patch.kyc_verified_at = new Date().toISOString();
-    patch.trial_ends_at = new Date(Date.now() + 30 * 86_400_000).toISOString();
-    patch.subscription_until = new Date(Date.now() + 30 * 86_400_000).toISOString();
-  }
-  const { data, error } = await supabaseAdmin
-    .from('drivers')
-    .update(patch)
-    .eq('id', req.params.id)
-    .select()
-    .single();
-  if (error) return res.status(400).json({ error: error.message });
+  const result = await setDriverApproval(String(req.params.id), action as ApprovalAction);
+  if (!result.ok) return res.status(result.status).json({ error: result.error });
   await notifyDriverOfApproval(String(req.params.id), action as 'approve' | 'reject' | 'suspend');
-  res.json(data);
+  res.json(result.driver);
 });
 
 /**

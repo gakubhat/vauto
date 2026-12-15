@@ -283,6 +283,12 @@ export function DriverDetail() {
               <button className="danger" onClick={() => void act(() => setApproval(d.id, 'reject'))}>
                 Reject
               </button>
+              {!d.area_id && (
+                <span className="muted">
+                  Set a town under Coverage first — approval is refused until he belongs to a
+                  town, because a driver with no town is never offered a trip.
+                </span>
+              )}
             </>
           )}
         </div>

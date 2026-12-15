@@ -9,6 +9,14 @@ Known gaps. Split by when they must be fixed.
   one short welcome message that says what to expect, roughly how many leads to
   expect, and how to quote.
 
+- [ ] **S9: a driver's town is still assigned by hand.** Approval now refuses
+  without one (D-028), so the office path can no longer leave an approved
+  driver unmatched. Nothing derives the town from the base pin, and the
+  *Seed a driver* form still inserts an approved driver with `area_id` null -
+  the office must set **Town** on the detail page before he can receive a lead.
+  Decide whether to derive the town from the pin (a driver-town model change)
+  or require it at seeding. Source: `docs/reviews/ux-emulator-2026-12-14.md` (S9).
+
 - [ ] **Native Kannada review.** Have native speakers review the real messages
   with local riders and drivers, including truncation on real devices.
 

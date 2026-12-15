@@ -328,10 +328,12 @@ const T: Record<string, Entry> = {
 
   // Driver trips
   lead: {
-    en: '*New trip*\n\n*From:* {from}\n_{near} away \n*To:* {to} (About {distance})\n*When:* {when}\n\n',
-    kn: '*ಹೊಸ ಪ್ರಯಾಣ*\n\n*ಎಲ್ಲಿಂದ?:* {from}\n_{near} ದೂರದಲ್ಲಿ \n*ಎಲ್ಲಿಗೆ?:* {to} (ಸುಮಾರು {distance})\n*ಯಾವಾಗ?* {when}\n\n',
+    en: '*New trip*\n\n*From:* {from} ({near} away)\n*To:* {to}{distance}\n*When:* {when}',
+    kn: '*ಹೊಸ ಪ್ರಯಾಣ*\n\n*ಎಲ್ಲಿಂದ?:* {from} ({near} ದೂರದಲ್ಲಿ)\n*ಎಲ್ಲಿಗೆ?:* {to}{distance}\n*ಯಾವಾಗ?* {when}',
   },
-  lead_distance: { en: '\n_{distance}_', kn: '\n_{distance}_' },
+  // Appended to {to} only when the trip has a distance; a typed drop has no
+  // coordinates, and an empty one rendered "(approximately )" with nothing in it.
+  lead_distance: { en: ' (About {distance})', kn: ' (ಸುಮಾರು {distance})' },
   lead_when_now: { en: 'Now', kn: 'ಈಗ' },
   navigate: { en: 'Navigate', kn: 'ದಾರಿ ತೋರಿಸಿ' },
   navigate_pickup: {
