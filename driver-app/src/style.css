@@ -112,6 +112,26 @@ body {
   overflow-y: auto;
 }
 
+/* Install offer - only rendered when the browser supports installing. */
+.install-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: var(--brand-soft);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.install-hint button {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+  width: auto;
+  flex: none;
+}
+
 /* Bottom tab bar, the app's main navigation. */
 .tabs {
   display: flex;

@@ -21,6 +21,11 @@ const T = {
   },
   retry: { en: 'Try again', kn: 'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ' },
   openSimulator: { en: 'Open the simulator', kn: 'ಸಿಮ್ಯುಲೇಟರ್ ತೆರೆಯಿರಿ' },
+  install: { en: 'Install app', kn: 'ಆಪ್ ಸ್ಥಾಪಿಸಿ' },
+  installHint: {
+    en: 'Open it like an app, straight from your home screen.',
+    kn: 'ಹೋಮ್ ಸ್ಕ್ರೀನ್‌ನಿಂದಲೇ ಆಪ್‌ನಂತೆ ತೆರೆಯಿರಿ.',
+  },
   cancel: { en: 'Cancel', kn: 'ರದ್ದುಮಾಡಿ' },
   codeHint: {
     en: 'Send this message on WhatsApp from this phone:',

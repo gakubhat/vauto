@@ -3,6 +3,7 @@ import logo from '../vauto_logo.svg';
 import { getJobs, getMe, logout, type DriverMe, type Job } from './api';
 import { detectLang, t, type Lang } from './i18n';
 import { Account } from './Account';
+import { InstallHint } from './InstallHint';
 import { Jobs } from './Jobs';
 import { JobsMap } from './JobsMap';
 import { Login } from './Login';
@@ -122,6 +123,7 @@ export function App() {
           <img className="brand-mark" src={logo} alt="" />
           <span className="brand-name">VAuto</span>
         </header>
+        <InstallHint lang={lang} />
         <Login lang={lang} onSignedIn={refresh} />
       </main>
     );
@@ -136,6 +138,7 @@ export function App() {
           <div className="brand-sub">{driver.name ?? driver.phone}</div>
         </div>
       </header>
+      <InstallHint lang={lang} />
 
       <section className="body">
         {tab === 'jobs' && (
