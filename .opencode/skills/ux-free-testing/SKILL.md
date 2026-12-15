@@ -36,6 +36,21 @@ read that thread with `markRead: true` once you have handled it. If the channel 
 unavailable, relay through `<run>/timeline.md` and a follow-up message to the
 other persona.
 
+## Keeping the scenarios current
+
+`scenarios/` is a living catalog, not a fixed script:
+
+- After a run, if you found a path it does not cover (a state only reachable
+  after a certain reply, a persona behaviour worth repeating, a message that
+  appears only under a condition), add a beat file or a beat under the closest
+  one.
+- Do not rewrite an existing scenario from a single run; add a variation or a
+  note with the date.
+- If a scenario is no longer possible or was wrong, fix it and say why in the
+  run's findings.
+- Keep entries short and intent-level - the exact rows and ids come back from
+  the bot's replies at run time.
+
 ## Patience budget
 
 Stop the run when either is reached: 20 turns, or the persona has hit 5
