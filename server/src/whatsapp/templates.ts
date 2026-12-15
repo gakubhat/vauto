@@ -166,14 +166,18 @@ export interface LandmarkOption {
 export function landmarkList(
   lang: Lang,
   places: LandmarkOption[],
-  opts: { hasMore: boolean },
+  opts: { hasMore: boolean; hasPrev: boolean },
 ): OutMessage {
   const rows: Array<{ id: string; title: string }> = places.map((p) => ({
     id: `landmark_${p.id}`,
     title: p.name,
   }));
   if (opts.hasMore) rows.push({ id: 'more_places', title: t('more_places', lang) });
+  if (opts.hasPrev) rows.push({ id: 'prev_places', title: t('prev_places', lang) });
   rows.push({ id: 'share_my_location', title: t('share_my_location', lang) });
+  // Always a way out: the list is also what a typed pickup falls back to, and
+  // that path used to carry a Cancel button.
+  rows.push({ id: 'cancel_booking', title: t('cancel_booking', lang) });
   return {
     kind: 'list',
     body: t('choose_place', lang),
@@ -463,8 +467,9 @@ export function completionConfirm(lang: Lang, name: string, farePaise?: number |
     kind: 'buttons',
     body: t('done_confirm', lang, { name }) + fare,
     // A plain "No" was too easy to tap and hid its consequence. "Report a
-    // problem" says what it does. Positive action last, as before.
-    buttons: [btn('report_problem', 'report_problem', lang), btn('yes', 'confirm_yes', lang)],
+    // problem" says what it does. Yes comes first: confirming a normal ride is
+    // the common action, and the first button is the one people reach for.
+    buttons: [btn('yes', 'confirm_yes', lang), btn('report_problem', 'report_problem', lang)],
   };
 }
 
@@ -504,15 +509,6 @@ export function thanksForRating(lang: Lang): OutMessage {
   return { kind: 'text', body: t('thanks_rating', lang) };
 }
 
-export function tripCancelled(lang: Lang): OutMessage {
-  // Give the rider a way forward, not just a dead end: book again, or reach us.
-  return {
-    kind: 'buttons',
-    body: t('cancelled', lang),
-    buttons: [btn('book_again', 'book_auto', lang), btn('menu_help', 'help', lang)],
-  };
-}
-
 /** The office closed the trip from the dashboard. */
 export function officeClosed(
   lang: Lang,
@@ -549,7 +545,7 @@ export function cancelReasonList(lang: Lang, kind: 'rider' | 'driver'): OutMessa
         ];
   return {
     kind: 'list',
-    body: t('cancel_reason_prompt', lang),
+    body: t(kind === 'rider' ? 'cancel_reason_prompt_rider' : 'cancel_reason_prompt', lang),
     button: t('cancel_reason_title', lang),
     sections: [
       {
@@ -565,12 +561,13 @@ export function cancelReasonTyped(lang: Lang): OutMessage {
   return { kind: 'text', body: t('cancel_reason_typed_prompt', lang) };
 }
 
-export function driverDroppedOut(lang: Lang, retryTripId: string | null): OutMessage {
-  if (!retryTripId) return { kind: 'text', body: t('driver_dropped_out', lang) };
+export function driverDroppedOut(lang: Lang, tripId: string): OutMessage {
+  // The rider is put back in the search, so the message must carry its own way
+  // out: the Cancel button on older messages may be pages up.
   return {
     kind: 'buttons',
-    body: t('driver_dropped_out_retry', lang),
-    buttons: [btn('try_again', `retry_${retryTripId}`, lang)],
+    body: t('driver_dropped_out', lang),
+    buttons: [btn('cancel', `cancel_trip_${tripId}`, lang)],
   };
 }
 

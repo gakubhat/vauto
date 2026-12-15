@@ -89,6 +89,20 @@ async function leadPlan(): Promise<LeadPlan> {
 
 
 
+/**
+ * "hi" and friends are advertised as the universal way in, so during the
+ * booking steps (never during a live trip) a greeting drops what was half-built
+ * and shows the menu again.
+ */
+const GREETING_RE = /^(hi|hello|hey|ನಮಸ್ಕಾರ|ಹಾಯ್|ನಮಸ್ತೆ)$/i;
+const BOOKING_STATES = new Set([
+  'awaiting_pickup_location',
+  'awaiting_drop_location',
+  'awaiting_trip_confirm',
+  'awaiting_schedule_slot',
+  'awaiting_schedule_time',
+]);
+
 const RIDER_CANCEL_REASONS: Record<string, string> = {
   creason_got_another_auto: 'Got another auto',
   creason_changed_mind: 'Changed my mind',
@@ -123,12 +137,17 @@ async function finalizeRiderCancel(
     const driver = await getDriverById(trip.driver_id);
     if (driver) {
       await send(driver.phone, 'driver', tpl.text(t('rider_cancelled', lang)), { tripId });
+      // The trip is gone, so the driver must not stay half-way through it
+      // (typically `awaiting_ride_otp`). Otherwise his next message lands in a
+      // state whose trip no longer exists.
+      await resetSession(driver.phone, { state: 'idle', role: 'driver' });
     }
   }
-  await sendR(phone, tpl.tripCancelled(lang), 'idle');
 
-  // Now the optional reason. The session waits here; any other message drops
-  // the prompt and is handled normally (the trip is already cancelled).
+  // The optional reason leads: its prompt says the trip is cancelled, so it is
+  // the confirmation. The menu follows once it is answered or ignored. Sending
+  // the "book again" card first made the reason look like a second, unrelated
+  // flow.
   await upsertSession(phone, { state: 'awaiting_cancel_reason', role: 'rider', data: { pending_trip_id: tripId } });
   await sendR(phone, tpl.cancelReasonList(lang, 'rider'), 'awaiting_cancel_reason', tripId);
 }
@@ -211,6 +230,13 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
     return sendR(phone, reply, state, (data.pending_trip_id as string | undefined) ?? null);
   }
 
+  // A greeting is the advertised way back to the menu. Only the booking steps
+  // obey it - a live trip keeps its status answer, and signup keeps its input.
+  if (BOOKING_STATES.has(state) && GREETING_RE.test(text)) {
+    await resetSession(phone, { state: 'idle', role: 'rider' });
+    return sendR(phone, tpl.riderMenu(lang), 'idle');
+  }
+
   // ── Signup ──────────────────────────────────────────────────────────
   if (state === 'awaiting_name') {
     if (!text) return sendR(phone, tpl.askName(lang), 'awaiting_name');
@@ -260,9 +286,11 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
       }
       return sendPickupOptions(phone, rider, lang, data);
     }
-    if (text === 'more_places') {
-      await upsertSession(phone, { data: { landmark_page: Number(data.landmark_page ?? 0) + 1 } });
-      return sendPickupOptions(phone, rider, lang, { ...data, landmark_page: Number(data.landmark_page ?? 0) + 1 });
+    if (text === 'more_places' || text === 'prev_places') {
+      const delta = text === 'more_places' ? 1 : -1;
+      const page = Math.max(0, Number(data.landmark_page ?? 0) + delta);
+      await upsertSession(phone, { data: { landmark_page: page } });
+      return sendPickupOptions(phone, rider, lang, { ...data, landmark_page: page });
     }
     if (text === 'share_my_location') {
       return sendR(phone, tpl.askPickup(lang), 'awaiting_pickup_location');
@@ -270,8 +298,13 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
     // Pickup must be a real location: matching runs on coordinates, so a typed
     // name would leave the rider invisible to every driver in range.
     if (!input.location) {
-      // Typed instead of tapping the button: say why, and offer a way out.
+      // Typed instead of tapping the button: say why, then put the landmark
+      // list back. Dropping it left the rider with only a map picker and a
+      // cancel, so picking a landmark meant starting over.
       await sendR(phone, tpl.needLocation(lang), 'awaiting_pickup_location');
+      const places = rider.area_id ? await listLandmarks(rider.area_id) : [];
+      if (places.length > 0) return sendPickupOptions(phone, rider, lang, data);
+      // No landmarks to fall back to: keep the explicit way out.
       return sendR(phone, tpl.pickupOptions(lang), 'awaiting_pickup_location');
     }
     // A shared pin must fall in the rider's town: a pickup no driver there can
@@ -609,9 +642,12 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
         .update({ preferred_language: text === 'lang_kannada' ? 'kannada' : 'english' })
         .eq('id', rider.id);
       await resetSession(phone, { state: 'idle', role: 'rider' });
-      // Ack in the language just chosen, not the one in force before the change.
+      // Ack in the language just chosen, not the one in force before the change,
+      // then show the menu again: a bare "Language set." left the rider with
+      // nothing to tap.
       const chosen: Lang = text === 'lang_kannada' ? 'kannada' : 'english';
-      return sendR(phone, tpl.text(t('language_set', chosen)), 'idle');
+      await sendR(phone, tpl.text(t('language_set', chosen)), 'idle');
+      return sendR(phone, tpl.riderMenu(chosen), 'idle');
     }
     return sendR(phone, tpl.languageMenu(lang), 'awaiting_language');
   }
@@ -776,15 +812,18 @@ async function sendPickupOptions(
     await sendR(phone, tpl.text(t('no_landmarks', lang)), 'awaiting_pickup_location');
     return sendR(phone, tpl.askPickup(lang), 'awaiting_pickup_location');
   }
-  // Eight places a page, so More places and Share my location always fit.
-  const PAGE = 8;
-  const page = Math.max(0, Number(data.landmark_page ?? 0));
+  // Six places a page, so More/Previous, Share my location and Cancel always
+  // fit inside WhatsApp's ten-row cap. A stale page is clamped to the last one.
+  const PAGE = 6;
+  const lastPage = Math.max(0, Math.ceil(places.length / PAGE) - 1);
+  const page = Math.min(Math.max(0, Number(data.landmark_page ?? 0)), lastPage);
   const slice = places.slice(page * PAGE, page * PAGE + PAGE);
   await upsertSession(phone, { state: 'awaiting_pickup_location', role: 'rider', data: { landmark_page: page } });
   return sendR(
     phone,
     tpl.landmarkList(lang, slice.map((p) => ({ id: p.id, name: landmarkName(p, lang) })), {
       hasMore: (page + 1) * PAGE < places.length,
+      hasPrev: page > 0,
     }),
     'awaiting_pickup_location',
   );

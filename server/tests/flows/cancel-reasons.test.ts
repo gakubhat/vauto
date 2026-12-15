@@ -85,6 +85,9 @@ describe('cancel reasons', () => {
   it('asks a driver for a reason, and stores it', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+    // A second driver, so the reopened trip has someone to go to: the
+    // cancelling driver is deliberately not offered it again.
+    await seedDriver(DRIVER_B_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
     const tripId = await postTrip();
     await driverStep(DRIVER_A_PHONE, { text: '70' });
     await riderStep({ text: findButtonId('accept_quote_', RIDER_PHONE) as string });
@@ -132,8 +135,45 @@ describe('cancel reasons', () => {
     // Other drivers are told again - the rider is not left waiting in silence.
     expect(findButtonIdSince('quote_', DRIVER_B_PHONE, since)).toBeTruthy();
 
-    // And the rider is told an auto dropped out, staying in the search.
+    // The driver who just cancelled is not offered the same trip back.
+    expect(findButtonIdSince('quote_', DRIVER_A_PHONE, since)).toBeFalsy();
+
+    // And the rider is told an auto dropped out, with a Cancel of her own.
     expect(bodiesTo(RIDER_PHONE).some((b) => b.includes('finding another one'))).toBe(true);
+    expect(findButtonIdSince('cancel_trip_', RIDER_PHONE, since)).toBeTruthy();
     expect((await stateOf(RIDER_PHONE))?.state).toBe('collecting_quotes');
+  }, 60000);
+
+  it('rider cancel returns the assigned driver to idle', async () => {
+    await seedRider();
+    await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+    await postTrip();
+    await driverStep(DRIVER_A_PHONE, { text: '70' });
+    await riderStep({ text: findButtonId('accept_quote_', RIDER_PHONE) as string });
+
+    // The driver is half-way through the trip when the rider cancels.
+    await driverStep(DRIVER_A_PHONE, { text: 'arrived' });
+    expect((await stateOf(DRIVER_A_PHONE))?.state).toBe('awaiting_ride_otp');
+
+    await riderStep({ text: findButtonId('cancel_trip_', RIDER_PHONE) as string });
+    await riderStep({ text: 'cancel_yes' });
+
+    // The trip is gone, so the driver must not stay in a trip state.
+    expect((await stateOf(DRIVER_A_PHONE))?.state).toBe('idle');
+  }, 60000);
+
+  it('sends the reason prompt before offering the menu again', async () => {
+    await seedRider();
+    await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+    await postTrip();
+    await riderStep({ text: findButtonId('cancel_trip_', RIDER_PHONE) as string });
+
+    const since = messageLog.length;
+    await riderStep({ text: 'cancel_yes' });
+
+    // The reason prompt is the confirmation; a Book again card before it read
+    // as a second, unrelated flow.
+    expect(findButtonIdSince('book_auto', RIDER_PHONE, since)).toBeFalsy();
+    expect(findButtonIdSince('creason_', RIDER_PHONE, since)).toBeTruthy();
   }, 60000);
 });

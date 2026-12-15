@@ -302,3 +302,66 @@ green.
 **Context**: The office approved a new driver whose `area_id` was still null (S9, `docs/reviews/ux-emulator-2026-12-15.md`). Dispatch is scoped to the trip's town, so he was `approved`, the trial was written, and he sat in no matching pool: no lead, no message, and nothing telling the office a town was still needed. The alternatives were warning in the dashboard while approving anyway, or deriving the town from the driver's base pin (a change to the driver-town model).
 **Decision**: Approval requires a town. `POST /drivers/:id/approval` with `action: approve` returns 400 until `area_id` is set, and the dashboard says so next to the **Approve** button. A driver still belongs to exactly one town, set by hand on the Coverage panel.
 **Consequences**: An approved driver is always matchable, so the office path can no longer silently produce an unmatched driver. The office must set **Town** first, which is one extra step in onboarding. The *Seed a driver* form still inserts `approval_status = 'approved'` with no town - it now says so in the form, and that gap is tracked in `TODO.md`. Deriving the town from the base pin is deliberately left out; it changes the driver-town model and needs its own decision.
+
+## D-029 - Landmark pickup pages both ways and survives a typed reply
+
+- Status: accepted
+- Date: 2026-12-15
+
+**Context**: On the last landmark page the rider had no More, no back and no cancel, and typing a place name replaced the whole list with a map picker plus Cancel (`docs/reviews/ux-emulator-2026-12-15.md`).
+**Decision**: Six places a page (so More/Previous, Share my location and Cancel always fit WhatsApp's ten-row cap), a **Previous places** row on every page after the first, a **Cancel booking** row on every page, and the page clamped to the last one. A typed pickup still gets the explanatory re-prompt, then the landmark list is sent again when the town has places.
+**Consequences**: Fewer places per page than before. A rider never has to cancel and start over to pick a saved place, and a stale `landmark_page` cannot show an empty page.
+
+## D-030 - A greeting during booking returns to the menu
+
+- Status: accepted
+- Date: 2026-12-15
+
+**Context**: The post-trip copy says "just say Hi", but at the pickup step "hi" was answered with the pickup prompt. It was not a dead end (Cancel worked), but the bot did not do what its own copy promised.
+**Decision**: In the booking steps (`awaiting_pickup_location`, `awaiting_drop_location`, `awaiting_trip_confirm`, `awaiting_schedule_slot`, `awaiting_schedule_time`) a greeting ("hi", "hello", "hey", "ನಮಸ್ಕಾರ", "ಹಾಯ್", "ನಮಸ್ತೆ") resets the session and shows the menu.
+**Consequences**: A greeting discards the half-built booking (pickup/drop already entered). Live-trip states and signup are deliberately excluded: a trip answers with its status, and signup keeps the text as input.
+
+## D-031 - Yes leads the completion prompt
+
+- Status: accepted
+- Date: 2026-12-15
+
+**Context**: The completion prompt put **Report a problem** before **Yes**. The old code comment said positive-action-last was intentional, but the emulator review flagged it: the common action (the ride was fine) was the second button.
+**Decision**: Order the buttons **Yes**, then **Report a problem**.
+**Consequences**: A rider who had a problem needs one more glance to find the dispute path, but the ordinary confirmation is now the first, most reachable tap. The dispute path itself is unchanged.
+
+## D-032 - The rider's cancel reason prompt leads, and the assigned driver is freed
+
+- Status: accepted
+- Date: 2026-12-15
+
+**Context**: After cancelling, the rider got a "Trip cancelled" card with Book again/Help and only then the optional reason prompt, which read as two unrelated flows. The assigned driver was told the rider cancelled but his session stayed in `awaiting_ride_otp`.
+**Decision**: Keep D-017's rule that the cancel is final and the reason optional, but send the reason prompt as the confirmation (its rider copy says the trip is cancelled) and let the menu follow once it is answered or ignored. The assigned driver's session is reset to `idle` after the notice.
+**Consequences**: The rider no longer gets a separate Book again card; the menu after the prompt carries the same actions. The driver cannot be left half-way through a trip that no longer exists.
+
+## D-033 - A cancelling driver is excluded from the trip's re-dispatch
+
+- Status: accepted
+- Date: 2026-12-15
+
+**Context**: A driver who cancelled was immediately offered the same trip again, in the same turn as "Trip cancelled", so a driver who dropped it for a vehicle problem was asked to quote it.
+**Decision**: `dispatchLeads` takes `excludeDriverIds`, and the driver-cancel path passes the cancelling driver. The rider's "we are finding another" message carries its own Cancel button instead of being plain text.
+**Consequences**: With no other driver in range the trip now expires instead of being handed back to the driver who refused it. The rider has a Cancel button on the newest message, not only on older ones.
+
+## D-034 - Typing `arrived` still announces the driver on the way
+
+- Status: accepted
+- Date: 2026-12-15
+
+**Context**: `arrived` is tolerated before "I am on the way" (a hurried driver sends the button id as text), but it moved straight to the OTP prompt. The rider got the arrival notice and never the "started towards you" one.
+**Decision**: When `arrived` arrives while the trip is still `assigned`, record the start and `driver_on_way_at` and send the rider the on-the-way notice before asking for the code.
+**Consequences**: The tolerance stays, and the rider's view of the trip is complete. The driver's next state is still `awaiting_ride_otp`.
+
+## D-035 - Changing language returns to the rider menu
+
+- Status: accepted
+- Date: 2026-12-15
+
+**Context**: Tapping Language → English replied only "Language set." and left the session idle with nothing to tap; a less tech-literate rider had to know to type "hi".
+**Decision**: After the acknowledgement, send the rider menu in the language just chosen.
+**Consequences**: One extra message after a language change. The menu rows are localized by the same choice, so the reply demonstrates the change.

@@ -265,7 +265,8 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | `flows/flow-error.test.ts` | A flow that throws sends the localized fallback instead of silence |
 | `flows/area-matching.test.ts` | Two towns: a driver is only offered trips in his own town, even when both are within radius |
 | `flows/approval-town.test.ts` | Approval without a town is refused (400) and the driver stays out of the pool; town set, then approved, and he is dispatched |
-| `flows/city-and-landmarks.test.ts` | Rider town step at signup, landmark pickup, a shared pin outside the town re-prompted, a pin in another town offered as a switch, and Not listed recording interest without a trip |
+| `flows/city-and-landmarks.test.ts` | Rider town step at signup, landmark pickup (paging forward and back, a typed pickup re-offering the list), a shared pin outside the town re-prompted, a pin in another town offered as a switch, and Not listed recording interest without a trip |
+| `flows/rider-menu.test.ts` | The menu is always reachable: a greeting during booking drops the half-built booking, and changing language shows the menu again in the new language |
 
 ### Rules
 

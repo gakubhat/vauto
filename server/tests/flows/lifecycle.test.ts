@@ -6,9 +6,11 @@ import {
   DRIVER_B_PHONE,
   PICKUP,
   RIDER_PHONE,
+  bodyOf,
   driverStep,
   findButtonId,
   messageLog,
+  messagesSince,
   postTrip,
   renderLog,
   riderStep,
@@ -109,6 +111,26 @@ describe('ride lifecycle', () => {
     expect(ratings?.length).toBe(1);
 
     console.log('\n' + renderLog());
+  }, 60000);
+
+  it('still tells the rider the driver started when `arrived` is typed first', async () => {
+    await seedRider();
+    await seedDriver(DRIVER_A_PHONE, { name: 'Ramesh', lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+
+    await postTrip();
+    await driverStep(DRIVER_A_PHONE, { text: '70' });
+    await riderStep({ text: findButtonId('accept_quote_', RIDER_PHONE) as string });
+
+    // Skipping "I am on the way" is tolerated, but the rider must not get the
+    // arrival notice without ever hearing that the auto was coming.
+    const since = messageLog.length;
+    await driverStep(DRIVER_A_PHONE, { text: 'arrived' });
+
+    expect((await stateOf(DRIVER_A_PHONE))?.state).toBe('awaiting_ride_otp');
+    const riderBodies = messagesSince(since)
+      .filter((m) => m.to === RIDER_PHONE)
+      .map(bodyOf);
+    expect(riderBodies.some((b) => b.includes('started towards you'))).toBe(true);
   }, 60000);
 
   it('rejects an invalid quote and keeps the driver in the same state', async () => {

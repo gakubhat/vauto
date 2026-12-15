@@ -22,7 +22,7 @@ export function Login() {
         <span className="brand-mark" aria-hidden="true">V</span>
         <div>
           <h1>VAuto Admin</h1>
-          <p className="muted">Office console · Hosapete</p>
+          <p className="muted">Office console</p>
         </div>
       </div>
       <form onSubmit={submit} className="panel login-panel">

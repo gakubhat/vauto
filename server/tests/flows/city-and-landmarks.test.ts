@@ -29,6 +29,14 @@ const OTHER = { lat: 15.2, lng: 76.3 }; // inside the second town
 let areaA: string;
 let areaB: string;
 
+/** Row ids of the newest list sent to the rider. */
+function lastListRowIds(): string[] {
+  const lists = messagesTo(RIDER_PHONE).filter((m) => m.msg.kind === 'list');
+  const last = lists[lists.length - 1];
+  if (!last || last.msg.kind !== 'list') return [];
+  return last.msg.sections.flatMap((s) => s.rows.map((r) => r.id));
+}
+
 async function addLandmark(areaId: string, name: string, at: { lat: number; lng: number }, order = 0) {
   const { error } = await supabaseAdmin.from('landmarks').insert({
     id: uuid(),
@@ -119,6 +127,35 @@ describe('landmark pickup', () => {
     const session = await stateOf(RIDER_PHONE);
     expect(session?.data.pickup_text).toBe('Bus Stand');
     expect(session?.data.pickup_lat).toBe(TOWN.lat);
+  });
+
+  it('pages forward and back through landmarks', async () => {
+    await seedRider(RIDER_PHONE, 'Sita', { areaId: areaA });
+    for (let i = 0; i < 9; i++) await addLandmark(areaA, `Place ${i + 1}`, TOWN, i);
+
+    await riderStep({ text: 'auto' });
+    expect(lastListRowIds().some((id) => id === 'prev_places')).toBe(false);
+
+    await riderStep({ text: 'more_places' });
+    expect((await stateOf(RIDER_PHONE))?.data.landmark_page).toBe(1);
+    expect(lastListRowIds()).toContain('prev_places');
+
+    // The last page used to be a dead end: no More, no back, no cancel.
+    await riderStep({ text: 'prev_places' });
+    expect((await stateOf(RIDER_PHONE))?.data.landmark_page).toBe(0);
+    expect(lastListRowIds().some((id) => id === 'prev_places')).toBe(false);
+  });
+
+  it('re-offers the landmark list when the pickup is typed', async () => {
+    await seedRider(RIDER_PHONE, 'Sita', { areaId: areaA });
+    await addLandmark(areaA, 'Bus Stand', TOWN, 1);
+
+    await riderStep({ text: 'auto' });
+    await riderStep({ text: 'Bus Stand' });
+
+    // Still at pickup, and the list is back - not just a map picker + Cancel.
+    expect((await stateOf(RIDER_PHONE))?.state).toBe('awaiting_pickup_location');
+    expect(lastListRowIds().some((id) => id.startsWith('landmark_'))).toBe(true);
   });
 });
 

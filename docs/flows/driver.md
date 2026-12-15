@@ -44,12 +44,12 @@ KYC images go to the restricted **`kyc`** storage bucket (never the public `phot
 | `awaiting_kyc_selfie` | Signup 7 | image or `skip_kyc` → `idle` (pending), docs saved |
 | `idle` | Available, receives leads | see priority table |
 | `awaiting_quote_amount` | Tapped Quote on a lead | valid number → quote created → `idle`; invalid → re-prompt |
-| `trip_assigned` | Won a trip, not yet moving | `start_trip` → `en_route`; `arrived` (skipping the step) → `awaiting_ride_otp`; cancel → `awaiting_cancel_confirm` |
+| `trip_assigned` | Won a trip, not yet moving | `start_trip` → `en_route`; `arrived` (skipping the step) → `awaiting_ride_otp` (the rider is still told the driver is on the way); cancel → `awaiting_cancel_confirm` |
 | `en_route` | Tapped I am on the way, heading to pickup | `arrived` → `awaiting_ride_otp`; cancel → `awaiting_cancel_confirm` |
-| `awaiting_ride_otp` | Entering the rider's code | correct code → `ride_in_progress` (the code is the arrival - there is no separate arrived status); wrong → re-prompt (max 10) |
+| `awaiting_ride_otp` | Entering the rider's code | correct code → `ride_in_progress` (the code is the arrival - there is no separate arrived status); wrong → re-prompt (max 10); the rider cancels → `idle` |
 | `ride_in_progress` | Riding | `DONE` → driver **freed** (leaves every active-trip lookup), dropped to `idle`; trip stays `in_progress` until the rider confirms or disputes |
 | `awaiting_cancel_confirm` | Confirming cancellation | `cancel_yes` → `awaiting_cancel_reason`; `cancel_no` → back |
-| `awaiting_cancel_reason` | Pick a reason for dropping the trip (tap only) | `creason_*` → `idle` (trip reopened) |
+| `awaiting_cancel_reason` | Pick a reason for dropping the trip (tap only) | `creason_*` → `idle` (trip reopened for other drivers; the cancelling driver is not offered it again) |
 | `awaiting_language` | Language picker | `lang_kannada` / `lang_english` → previous state |
 
 There is **no online/offline state.** Drivers are always in the matching pool. If they are not working they simply do not reply; presence is inferred from the driver's own replies (`last_reply_at`), never from a toggle. Delivery/read receipts are only recorded for template leads, so they do not show presence for drivers reached by free-form messages.
@@ -179,7 +179,7 @@ now report the driver's real situation instead.
 
 | State | Accepted input | Anything else |
 |---|---|---|
-| `trip_assigned` | `start_trip`, `arrived_{tripId}`, "arrived", "cancel" | *"Tap when you start towards the rider."* |
+| `trip_assigned` | `start_trip`, `arrived_{tripId}`, "arrived" (still tells the rider on the way), "cancel" | *"Tap when you start towards the rider."* |
 | `en_route` | `arrived_{tripId}`, "arrived", "cancel" | *"Tap when you reach the pickup."* |
 | `awaiting_ride_otp` | 4-digit code | *"Ask the rider for the 4-digit code and send it."* |
 | `ride_in_progress` | `DONE` | *"Send DONE when you drop the rider."* |
@@ -228,7 +228,7 @@ buttons in the same message.
 4. **Driver already has an active trip** — excluded from all matching until the trip closes (`one_active_trip_per_driver`, which also ignores any trip he has already finished). The index releases the driver the moment he sends `DONE` (`done_at` set) and ignores **disputed** trips too: the ride is over and the dispute is between the rider and the office, so holding the driver out of the pool would punish him for a fare the office has not even ruled on. The rider, by contrast, is still blocked by the unconfirmed `in_progress` trip and by `disputed` until the office closes it.
 4b. **Driver sent DONE but the rider has not answered yet** — the driver is already released and rating the rider; waiting for the rider's Yes/No would keep a paying driver idle on a tap he cannot control. The trip stays `in_progress` so the rider cannot start a second booking and the 24h silence still turns it into `disputed`. The rider's Yes then closes it as `completed`; No moves it to `disputed`.
 5. **Wrong OTP** — re-prompt, `otp_attempts` incremented. After 10 wrong codes the driver is told to contact the office and stays **locked**: every later message, including a correct code or a fresh "arrived", is refused until the office resets his session from Recover. The lock is not reset by the driver's own messages. The code does not expire with time: it stays valid while the trip is live (assigned, arrived or in progress) however long pickup takes, and the cleanup job deletes it only once the trip is closed. On lockout the rider is also told and a help request is opened for the office.
-6. **Driver cancels after accepting** — allowed, recorded in `events` as `cancelled` with `cancelled_by = 'driver'`, counts against reliability. Trip returns to `open`; the rider keeps their other quotes and the window is reset. Every ride-run field is cleared (pick deadline, arrival, start, dispute evidence), exactly as for Try again, so the reopened trip cannot expire on a stale deadline.
+6. **Driver cancels after accepting** — allowed, recorded in `events` as `cancelled` with `cancelled_by = 'driver'`, counts against reliability. Trip returns to `open`; the rider keeps their other quotes and the window is reset. Every ride-run field is cleared (pick deadline, arrival, start, dispute evidence), exactly as for Try again, so the reopened trip cannot expire on a stale deadline. The re-dispatch **excludes the driver who just cancelled** - he dropped it for a reason and must not be asked to quote it again - and the rider's "we are finding another" message carries its own Cancel button. If nobody else covers the pickup, the trip expires rather than going back to him.
 7. **Quote arrives after the rider accepted someone else** — the quote is never created; the driver's reply gets *"That trip was taken."*
 7b. **A driver wins one ride while holding quotes on others** — his other pending quotes are set to `withdrawn` and he is told *"your other quotes were withdrawn - you can only be on one ride at a time"*, so the vanished rides are not a mystery.
 7c. **"Will I actually get rides?"** — asked at signup. The pending-approval and verified messages say plainly that leads are shared among drivers nearby, that riders pick on price, rating and reply speed, and that every lead becoming a ride is not guaranteed. Setting this expectation up front is cheaper than a churn conversation later.
@@ -241,6 +241,7 @@ buttons in the same message.
 12. **Newly approved driver says "Hi"** — he is told he is all set and will be messaged when a trip comes up, **not** told to quote. The fall-through used to send *"reply with a number to quote"*, which instructs a driver to act on a trip that was never dispatched to him. A driver with open trips and says "Hi" gets the count and the nudge to price instead.
 13. **Office number messages the bot** — dropped by design, logged as inbound with body `(office reply - not processed)`. The office answers alerts from this number, so without the guard their reply would start a rider/driver signup with staff. **Consequence: the office number cannot test the bot, and cannot itself be a rider or driver.**
 14. **The office closes the trip** — the driver is told it is closed and dropped to `idle` instead of riding to a pickup that no longer exists. Closing a trip he already finished with DONE leaves his rating prompt alone. Deleting his account releases a live trip the same way: an assigned or arrived ride is reopened for the other drivers, and one already `in_progress` is cancelled with the rider told.
+15. **The rider cancels** — the assigned driver is told and his session is reset to `idle`, so his next message does not land in `awaiting_ride_otp` (or another trip state) for a trip that no longer exists.
 
 ## Deferred (documented, not built)
 

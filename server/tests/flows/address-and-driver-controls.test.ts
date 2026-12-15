@@ -4,6 +4,7 @@ import { getTrip } from '../../src/state/queries';
 import { setGeocoder } from '../../src/lib/geocode';
 import {
   DRIVER_A_PHONE,
+  DRIVER_B_PHONE,
   PICKUP,
   RIDER_PHONE,
   TEST_ADDRESS,
@@ -139,6 +140,9 @@ describe('driver trip controls', () => {
   it('reopens the trip when the driver cancels', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+    // The cancelling driver is not offered the trip again, so someone else must
+    // be there for it to reopen.
+    await seedDriver(DRIVER_B_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
     const tripId = await assignedTrip();
 
     await driverStep(DRIVER_A_PHONE, { text: findButtonId('cancel_trip_', DRIVER_A_PHONE) as string });

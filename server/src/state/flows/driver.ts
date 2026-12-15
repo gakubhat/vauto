@@ -388,6 +388,30 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
       // No separate arrived step: entering the rider's code is the arrival.
       // This just asks for it - and repeats the code to the rider, who may have
       // lost the assignment message.
+      // Typing "arrived" before tapping On the way is tolerated, but the rider
+      // must still hear that the auto started - otherwise they get the arrival
+      // notice without ever being told it was coming.
+      if (activeTrip.status === 'assigned') {
+        await recordEvent('pickup_started', {
+          actorRole: 'driver',
+          actorId: driver.id,
+          tripId: activeTrip.id,
+        });
+        await updateTrip(activeTrip.id, { driver_on_way_at: new Date().toISOString() });
+        const rider = await getRiderById(activeTrip.rider_id);
+        if (rider) {
+          await send(
+            rider.phone,
+            'rider',
+            tpl.riderEnRoute(
+              langOf(rider.preferred_language),
+              driver.name ?? 'Driver',
+              driver.vehicle_no ?? '-',
+            ),
+            { tripId: activeTrip.id },
+          );
+        }
+      }
       await upsertSession(phone, { state: 'awaiting_ride_otp' });
       const rider = await getRiderById(activeTrip.rider_id);
       if (rider && activeTrip.code_4digit) {
@@ -534,7 +558,9 @@ async function finalizeDriverCancel(
   const trip = await getTrip(tripId);
   if (trip) {
     const reopened: Trip = { ...trip, status: 'open', leads_dispatched: false };
-    const { notified, failed } = await dispatchLeads(reopened);
+    // Never offer the trip back to the driver who just dropped it: he cancelled
+    // for a reason (vehicle, distance) and asking him to quote again is noise.
+    const { notified, failed } = await dispatchLeads(reopened, { excludeDriverIds: [driverId] });
     if (notified === 0) {
       // A send failure is ours, not "no autos here": leave the trip open so its
       // window closes it with an accurate message.
@@ -545,7 +571,7 @@ async function finalizeDriverCancel(
         await send(
           rider.phone,
           'rider',
-          tpl.driverDroppedOut(langOf(rider.preferred_language), null),
+          tpl.driverDroppedOut(langOf(rider.preferred_language), tripId),
           { tripId },
         );
         await upsertSession(rider.phone, {

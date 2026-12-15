@@ -23,7 +23,6 @@ const T: Record<string, Entry> = {
   report_problem: { en: 'Report a problem', kn: 'ಸಮಸ್ಯೆ ತಿಳಿಸಿ' },
   yes_cancel_trip: { en: 'Yes, cancel trip', kn: 'ಹೌದು, ರದ್ದುಮಾಡಿ' },
   keep_auto: { en: 'Keep my auto', kn: 'ನನ್ನ ಆಟೋ ಇರಲಿ' },
-  book_again: { en: 'Book again', kn: 'ಮತ್ತೆ ಬುಕ್ ಮಾಡಿ' },
   cancel: { en: 'Cancel', kn: 'ರದ್ದುಗೊಳಿಸಿ' },
   // Pickup and a driver's base must be a real location: matching runs on
   // coordinates. No "or type it" here - that is what left riders and drivers
@@ -104,6 +103,7 @@ const T: Record<string, Entry> = {
   choose_place_title: { en: 'Pickup', kn: 'ಪಿಕಪ್' },
   open_places: { en: 'See places', kn: 'ಸ್ಥಳಗಳನ್ನು ನೋಡಿ' },
   more_places: { en: 'More places', kn: 'ಇನ್ನಷ್ಟು ಸ್ಥಳಗಳು' },
+  prev_places: { en: 'Previous places', kn: 'ಹಿಂದಿನ ಸ್ಥಳಗಳು' },
   share_my_location: { en: 'Share my location', kn: 'ನನ್ನ ಲೊಕೇಶನ್ ಹಂಚಿ' },
   no_landmarks: {
     en: 'No saved places in your town yet. Share your location instead.',
@@ -242,9 +242,11 @@ const T: Record<string, Entry> = {
     en: 'Our office closed this trip. You are free for other trips.',
     kn: 'ನಮ್ಮ ಕಛೇರಿ ಈ ಪ್ರಯಾಣವನ್ನು ಮುಚ್ಚಿದೆ. ನೀವು ಬೇರೆ ಪ್ರಯಾಣಗಳಿಗೆ ಲಭ್ಯರಿದ್ದೀರಿ.',
   },
-  rate_prompt: { en: 'Rate {name} - how was the ride?', kn: 'ಪ್ರಯಾಣದ ಅನುಭವದ ಕುರಿತು {name} ಗೆ ರೇಟಿಂಗ್ ಕೊಡಿ' },
+  rate_prompt: {
+    en: 'Rate {name} - how was the ride? Tap a star, or send any message to skip.',
+    kn: 'ಪ್ರಯಾಣದ ಅನುಭವದ ಕುರಿತು {name} ಗೆ ರೇಟಿಂಗ್ ಕೊಡಿ - ನಕ್ಷತ್ರ ಒತ್ತಿ, ಅಥವಾ ಬಿಡಲು ಯಾವುದೇ ಸಂದೇಶ ಕಳುಹಿಸಿ.',
+  },
   thanks_rating: { en: 'Thanks for the rating!', kn: 'ರೇಟಿಂಗ್‌ಗೆ ಧನ್ಯವಾದ!' },
-  cancelled: { en: 'Trip cancelled.', kn: 'ಪ್ರಯಾಣ ರದ್ದಾಗಿದೆ.' },
   cancel_confirm: { en: 'Cancel this trip?', kn: 'ಈ ಪ್ರಯಾಣ ರದ್ದು ಮಾಡುವುದೇ?' },
   cannot_cancel: {
     en: 'The trip has already started, so it cannot be cancelled.',
@@ -363,8 +365,8 @@ const T: Record<string, Entry> = {
     kn: 'ಡ್ರಾಪ್ ಲೊಕೇಶನ್ ಗೆ ದಾರಿ ತೋರಿಸಲು ಒತ್ತಿರಿ.',
   },
   driver_setup_by_office: {
-    en: 'Welcome to VAuto!\n\nOur office will finish your setup and call you. After you are approved, trip requests arrive here on WhatsApp:\n• Expect a few a day at first, more as riders join.\n• To quote, tap *Quote* on a request or just reply with your price, like 70.\n• The rider picks one driver. If it is you, you get the pickup code and the rider\'s number.\n\nKeep this chat open - it is how we reach you.',
-    kn: 'ವಿಆಟೋಗೆ ಸ್ವಾಗತ!\n\nನಿಮ್ಮ ಸೆಟಪ್ ಪೂರ್ಣಗೊಳಿಸಲು ನಮ್ಮ ಕಛೇರಿ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತದೆ. ಅನುಮೋದನೆಯ ನಂತರ ಪ್ರಯಾಣ ವಿನಂತಿಗಳು ಇಲ್ಲಿಗೆ ಬರುತ್ತವೆ:\n• ಆರಂಭದಲ್ಲಿ ದಿನಕ್ಕೆ ಕೆಲವು; ಪ್ರಯಾಣಿಕರು ಹೆಚ್ಚಾದಂತೆ ಹೆಚ್ಚು.\n• ಬೆಲೆ ಹೇಳಲು ವಿನಂತಿಯ ಮೇಲೆ *ಬೆಲೆ ಹೇಳಿ* ಒತ್ತಿ ಅಥವಾ 70 ಎಂಬಂತೆ ನಿಮ್ಮ ಬೆಲೆ ಕಳುಹಿಸಿ.\n• ಪ್ರಯಾಣಿಕರು ಒಬ್ಬ ಚಾಲಕನನ್ನು ಆರಿಸುತ್ತಾರೆ. ನೀವು ಆಯ್ಕೆಯಾದರೆ ಪಿಕಪ್ ಕೋಡ್ ಮತ್ತು ಪ್ರಯಾಣಿಕರ ಫೋನ್ ಸಂಖ್ಯೆ ಸಿಗುತ್ತದೆ.\n\nಈ ಚಾಟ್ ತೆರೆದಿಡಿ - ನಾವು ನಿಮ್ಮನ್ನು ಇಲ್ಲಿಯೇ ಸಂಪರ್ಕಿಸುತ್ತೇವೆ.',
+    en: 'Welcome to VAuto!\n\nOur office will finish your setup and call you. After you are approved, trip requests arrive here on WhatsApp:\n• Expect a few a day at first, more as riders join.\n• To quote, tap *Quote* on a request or just reply with your price, like 70.\n• The rider picks one driver. If it is you, you get the trip, the pickup and the rider\'s number. The rider has a 4-digit code - ask for it and send it here to start the ride.\n\nKeep this chat open - it is how we reach you.',
+    kn: 'ವಿಆಟೋಗೆ ಸ್ವಾಗತ!\n\nನಿಮ್ಮ ಸೆಟಪ್ ಪೂರ್ಣಗೊಳಿಸಲು ನಮ್ಮ ಕಛೇರಿ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತದೆ. ಅನುಮೋದನೆಯ ನಂತರ ಪ್ರಯಾಣ ವಿನಂತಿಗಳು ಇಲ್ಲಿಗೆ ಬರುತ್ತವೆ:\n• ಆರಂಭದಲ್ಲಿ ದಿನಕ್ಕೆ ಕೆಲವು; ಪ್ರಯಾಣಿಕರು ಹೆಚ್ಚಾದಂತೆ ಹೆಚ್ಚು.\n• ಬೆಲೆ ಹೇಳಲು ವಿನಂತಿಯ ಮೇಲೆ *ಬೆಲೆ ಹೇಳಿ* ಒತ್ತಿ ಅಥವಾ 70 ಎಂಬಂತೆ ನಿಮ್ಮ ಬೆಲೆ ಕಳುಹಿಸಿ.\n• ಪ್ರಯಾಣಿಕರು ಒಬ್ಬ ಚಾಲಕನನ್ನು ಆರಿಸುತ್ತಾರೆ. ನೀವು ಆಯ್ಕೆಯಾದರೆ ಪ್ರಯಾಣ, ಪಿಕಪ್ ಸ್ಥಳ ಮತ್ತು ಪ್ರಯಾಣಿಕರ ಫೋನ್ ಸಂಖ್ಯೆ ಸಿಗುತ್ತದೆ. 4 ಅಂಕಿಯ ಕೋಡ್ ಪ್ರಯಾಣಿಕರ ಬಳಿ ಇರುತ್ತದೆ - ಅದನ್ನು ಕೇಳಿ ಇಲ್ಲಿ ಕಳುಹಿಸಿದರೆ ಪ್ರಯಾಣ ಆರಂಭವಾಗುತ್ತದೆ.\n\nಈ ಚಾಟ್ ತೆರೆದಿಡಿ - ನಾವು ನಿಮ್ಮನ್ನು ಇಲ್ಲಿಯೇ ಸಂಪರ್ಕಿಸುತ್ತೇವೆ.',
   },
   quote_btn: { en: 'Quote', kn: 'ಬೆಲೆ ಹೇಳಿ' },
   quote_hint: { en: 'Click "Quote" or just reply with your price, like 70.', kn: '"ಬೆಲೆ ಹೇಳಿ" ಒತ್ತಿ ಅಥವಾ ನಿಮ್ಮ ಬೆಲೆಯನ್ನೇ ಕಳುಹಿಸಿ, ಉದಾ 70.' },
@@ -430,6 +432,10 @@ const T: Record<string, Entry> = {
     en: 'Sorry about that. Why are you cancelling?',
     kn: 'ಕ್ಷಮಿಸಿ. ಏಕೆ ರದ್ದು ಮಾಡುತ್ತಿದ್ದೀರಿ?',
   },
+  cancel_reason_prompt_rider: {
+    en: 'Your trip is cancelled. If you want, tell us why - or ignore this message.',
+    kn: 'ನಿಮ್ಮ ಪ್ರಯಾಣ ರದ್ದಾಗಿದೆ. ಇಚ್ಛೆಯಿದ್ದರೆ ಕಾರಣ ತಿಳಿಸಿ - ಇಲ್ಲದಿದ್ದರೆ ಈ ಸಂದೇಶ ಬಿಡಿ.',
+  },
   // WhatsApp caps a list section title at 24 chars and its open button at 20.
   cancel_reason_title: { en: 'Why?', kn: 'ಏಕೆ?' },
   trip_done: { en: 'Rider dropped', kn: 'ಪ್ರಯಾಣಿಕರನ್ನು ಬಿಟ್ಟೆ' },
@@ -459,10 +465,6 @@ const T: Record<string, Entry> = {
   driver_dropped_out: {
     en: 'The auto cancelled. We are finding another one for you.',
     kn: 'ಆಟೋ ರದ್ದಾಯಿತು. ನಿಮಗೆ ಇನ್ನೊಂದು ಹುಡುಕುತ್ತಿದ್ದೇವೆ.',
-  },
-  driver_dropped_out_retry: {
-    en: 'The auto cancelled. Tap below to look again.',
-    kn: 'ಆಟೋ ರದ್ದಾಯಿತು. ಮತ್ತೆ ಹುಡುಕಲು ಕೆಳಗೆ ಒತ್ತಿರಿ.',
   },
   update_base: { en: 'Update where you wait to this location?', kn: 'ನೀವು ಕಾಯುವ ಸ್ಥಳವನ್ನು ಇಲ್ಲಿಗೆ ಬದಲಿಸುವುದೇ?' },
   base_updated: { en: 'Location updated.', kn: 'ಲೊಕೇಶನ್ ಬದಲಾಗಿದೆ.' },

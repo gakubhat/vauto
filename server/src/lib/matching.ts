@@ -197,9 +197,13 @@ function istTime(iso: string): string {
  * "every send broke" (failed > 0); the latter stays retryable and is never
  * reported to the rider as no coverage.
  */
-export async function dispatchLeads(trip: Trip): Promise<DispatchResult> {
+export async function dispatchLeads(
+  trip: Trip,
+  opts: { excludeDriverIds?: string[] } = {},
+): Promise<DispatchResult> {
   const settings = await getSettings();
   const rider = await getRiderById(trip.rider_id);
+  const excluded = new Set(opts.excludeDriverIds ?? []);
 
   const { data: existing } = await supabaseAdmin
     .from('lead_dispatches')
@@ -221,7 +225,9 @@ export async function dispatchLeads(trip: Trip): Promise<DispatchResult> {
     p_area_id: trip.area_id,
     p_limit: settings.max_drivers_per_lead,
   });
-  let candidates = ((drivers ?? []) as LeadCandidate[]).filter((d) => !already.has(d.id));
+  let candidates = ((drivers ?? []) as LeadCandidate[]).filter(
+    (d) => !already.has(d.id) && !excluded.has(d.id),
+  );
 
   if (candidates.length === 0) {
     await updateTrip(trip.id, { next_lead_batch_at: null });

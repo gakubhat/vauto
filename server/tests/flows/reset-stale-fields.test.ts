@@ -5,6 +5,7 @@ import { runSchedulerTick } from '../../src/scheduler';
 import { getTrip, type Trip } from '../../src/state/queries';
 import {
   DRIVER_A_PHONE,
+  DRIVER_B_PHONE,
   PICKUP,
   RIDER_PHONE,
   driverStep,
@@ -34,6 +35,9 @@ describe('a driver dropping out leaves no stale deadline behind', () => {
   it('is not expired by the old pick deadline on the next scheduler pass', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+    // The cancelling driver is excluded from the re-dispatch, so the trip needs
+    // another driver to stay open and be checked for the stale deadline.
+    await seedDriver(DRIVER_B_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
     const tripId = await postTrip();
     await driverStep(DRIVER_A_PHONE, { text: '70' });
     await riderStep({ text: findButtonId('accept_quote_', RIDER_PHONE) as string });
