@@ -190,6 +190,10 @@ other scenarios afterwards.
 
 ---
 
+### Note under S10 (2026-12-16)
+A driver who wants to cancel but finds none of the four reasons fitting is stuck
+holding the trip - the trip is only reopened once a reason is tapped (UX-045).
+
 ## S10 - Driver cancels after accepting
 
 **Personas**: a rider (any idle rider) and a driver (any approved driver).
@@ -212,3 +216,20 @@ usable escape.
 - `emu_state` for every phone used, to compare stored state with the story.
 - Finish or cancel any live trip before reusing that phone.
 - Write the findings file (see `SKILL.md`), including what went well.
+
+---
+
+## S11 - Area-only drop and a typed place
+
+**Persona**: any rider. **Phone**: any idle rider.
+**Goal**: drop at a whole area, and use the did-you-mean suggestion.
+
+**Steps**
+1. Book an auto -> a pickup place -> Choose area -> an area -> Use <area> (area only) -> Book now.
+2. Start again, type a known place name at drop, tap Yes once (then finish or cancel)
+   and No once.
+
+**Watch**: whether the area-only drop is clear on the confirm card and the lead
+(it has no pin and no distance); whether the suggested name is in the rider's
+language; whether No keeps exactly what was typed; whether the pickup place is
+offered again as a drop (UX-046).

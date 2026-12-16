@@ -6,10 +6,12 @@ import {
   DRIVER_B_PHONE,
   PICKUP,
   RIDER_PHONE,
+  bodyOf,
   driverStep,
   findButtonId,
   findButtonIdSince,
   messageLog,
+  messagesTo,
   postTrip,
   riderStep,
   seedDriver,
@@ -96,12 +98,33 @@ describe('cancel reasons', () => {
     await driverStep(DRIVER_A_PHONE, { text: 'cancel_yes' });
 
     expect((await stateOf(DRIVER_A_PHONE))?.state).toBe('awaiting_cancel_reason');
+    // UX-045: the cancel is final before the reason is asked - the trip is
+    // already reopened and the rider already told.
+    expect((await getTrip(tripId))?.status).toBe('open');
+    expect(messagesTo(RIDER_PHONE).map(bodyOf).join('\n')).toContain('finding another');
 
     await driverStep(DRIVER_A_PHONE, { text: 'creason_vehicle_problem' });
 
     const trip = await getTrip(tripId);
     expect(trip?.status).toBe('open');
     expect(trip?.cancel_reason).toBe('Vehicle problem');
+    expect((await stateOf(DRIVER_A_PHONE))?.state).toBe('idle');
+  }, 60000);
+
+  it('a driver can ignore the reason prompt - the cancel already happened', async () => {
+    await seedRider();
+    await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+    await seedDriver(DRIVER_B_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+    const tripId = await postTrip();
+    await driverStep(DRIVER_A_PHONE, { text: '70' });
+    await riderStep({ text: findButtonId('accept_quote_', RIDER_PHONE) as string });
+    await driverStep(DRIVER_A_PHONE, { text: findButtonId('cancel_trip_', DRIVER_A_PHONE) as string });
+    await driverStep(DRIVER_A_PHONE, { text: 'cancel_yes' });
+
+    await driverStep(DRIVER_A_PHONE, { text: 'hi' });
+
+    expect((await stateOf(DRIVER_A_PHONE))?.state).toBe('idle');
+    expect((await getTrip(tripId))?.status).toBe('open');
   }, 60000);
 
   it('offers a driver only tap reasons - no typed "Other"', async () => {

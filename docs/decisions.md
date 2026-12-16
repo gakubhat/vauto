@@ -419,3 +419,12 @@ green.
 **Context**: The dev number needs a webhook host, and `.env` already pointed at the live Supabase project - so a real test ride would have written riders, trips and lead dispatches into production data. Separating by app name only (two Fly apps, one database) would not fix that.
 **Decision**: Staging gets its own Supabase project (`vauto-staging`, ap-south-1, schema + RLS + private `kyc` bucket applied from the repo's own files) and its own Fly app (`vauto-staging`, same image and `fly.toml`, secrets set per app). The scheduler runs on staging because it has its own database. Deploys are `npm run deploy:staging` and `npm run deploy:prod`, both thin wrappers over `scripts/deploy.sh --app <name>` so the preflight cannot be skipped by habit.
 **Consequences**: Nothing in the repo has to know about environments: the image is identical and Fly secrets carry the difference, so a staging deploy cannot accidentally ship production credentials. The two Supabase projects are billed and paused independently, and a staging bug cannot corrupt live data. The cost is drift - `schema.sql` must be applied to both by hand, which is already the rule for the live project.
+
+## D-042 - The rating prompt offers 1, 3 and 5 stars, and text skips
+
+- Status: accepted
+- Date: 2026-12-16
+
+**Context**: A rating is optional after a ride, and a WhatsApp reply message allows at most three buttons. Every UX run re-finds that 2 and 4 are missing, so it needs a decision instead of being rediscovered.
+**Decision**: Keep the three star buttons (1, 3, 5) and say in the prompt that tapping a star rates and any message skips. There is no Skip button because it would cost one of the three stars.
+**Consequences**: A rider who wants 2 or 4 picks a neighbouring star or skips, so the average is coarse. If ratings ever drive a real decision, replace the buttons with a list (a WhatsApp list holds 10 rows, so all five stars plus Skip fit) rather than widening this one. Do not re-file this as a new issue - it is accepted as is.

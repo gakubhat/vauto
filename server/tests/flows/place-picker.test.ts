@@ -64,8 +64,12 @@ function lastList(): SentList | null {
   const lists = messagesTo(RIDER_PHONE).filter((m) => m.msg.kind === 'list');
   const last = lists[lists.length - 1];
   if (!last || last.msg.kind !== 'list') return null;
-  const section = last.msg.sections[0];
-  return { body: last.msg.body, title: section.title, rows: section.rows };
+  return {
+    body: last.msg.body,
+    title: last.msg.sections[0].title,
+    // Places and actions are two sections now; a row id may be in either.
+    rows: last.msg.sections.flatMap((s) => s.rows),
+  };
 }
 
 const rowIds = (): string[] => lastList()?.rows.map((r) => r.id) ?? [];
@@ -109,12 +113,24 @@ describe('picker views', () => {
 
     await riderStep({ text: `area_${loc}` });
     expect(rowIds()).toContain(`landmark_${place}`);
-    expect(rowIds()).toContain('back_to_areas');
+    expect(rowIds()).toContain('back_to_town');
 
-    await riderStep({ text: 'back_to_areas' });
-    expect(rowIds()).toContain(`area_${loc}`);
+    // One tap out of an area, not two.
     await riderStep({ text: 'back_to_town' });
     expect((await stateOf(RIDER_PHONE))?.data.place_view).toBe('town');
+  });
+
+  it('calls the pickup escape Menu and the drop escape Cancel', async () => {
+    await seedRider(RIDER_PHONE, 'Sita', { areaId });
+    const place = await addPlace('Bus Stand', TOWN);
+
+    await riderStep({ text: 'auto' });
+    // Nothing is booked at pickup, so the row is an honest Menu.
+    expect(lastList()?.rows.find((r) => r.id === 'cancel_booking')?.title).toContain('Menu');
+
+    await riderStep({ text: `landmark_${place}` });
+    // At drop there is something to cancel.
+    expect(lastList()?.rows.find((r) => r.id === 'cancel_booking')?.title).toContain('Cancel');
   });
 
   it('pages five at a time, forwards and back', async () => {
@@ -182,6 +198,27 @@ describe('drop step', () => {
     expect(session?.data.drop_text).toBe('somewhere far');
     expect(session?.data.drop_lat ?? null).toBeNull();
     expect(session?.data.drop_landmark_id ?? null).toBeNull();
+  });
+
+  it('the drop list marks the step and leaves out the pickup place', async () => {
+    await seedRider(RIDER_PHONE, 'Sita', { areaId });
+    const loc = await addLocality('Kalyan Nagar');
+    const alpha = await addPlace('Alpha', TOWN, { localityId: loc });
+    const beta = await addPlace('Beta', TOWN, { localityId: loc });
+
+    await riderStep({ text: 'auto' });
+    await riderStep({ text: 'choose_area' });
+    await riderStep({ text: `area_${loc}` });
+    await riderStep({ text: `landmark_${alpha}` });
+
+    // The same list is re-sent for drop - it must say so, and not re-offer the pickup.
+    expect(lastList()?.body).toContain('Destination');
+    expect(rowIds()).not.toContain(`landmark_${alpha}`);
+    expect(rowIds()).toContain(`landmark_${beta}`);
+
+    // A stale tap on the pickup row cannot make a zero-length trip.
+    await riderStep({ text: `landmark_${alpha}` });
+    expect((await stateOf(RIDER_PHONE))?.state).toBe('awaiting_drop_location');
   });
 
   it('an empty area still offers Use area, and books an area-only drop', async () => {

@@ -42,6 +42,8 @@ the driver directly."
 You do not know about menus, buttons, languages, states or codes. If something
 is unclear, you are allowed to be unsure - that is the test.
 
+Even when you get through, note any screen you had to read twice, or a row you almost tapped by mistake - ambiguity that does not block you is still a finding.
+
 ## Setup
 
 - The director gives you, in its message, your phone number and your run

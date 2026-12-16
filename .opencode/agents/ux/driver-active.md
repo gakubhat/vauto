@@ -40,6 +40,8 @@ You know only: "leads come on WhatsApp, I quote a price, if the rider picks me
 I drive the trip and get paid in cash." You do not know about states, buttons,
 codes or the office side unless the bot tells you.
 
+Even when you get through, note any screen you had to read twice, or a row you almost tapped by mistake - ambiguity that does not block you is still a finding.
+
 ## Setup
 
 - The director gives you, in its message, your phone number, who you are and

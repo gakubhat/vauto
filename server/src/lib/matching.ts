@@ -144,6 +144,32 @@ interface Named {
   active?: boolean;
 }
 
+/** The same name, with an "(area)" suffix when the drop is a locality alone. */
+export function composePlaceName(
+  lang: Lang,
+  place: Named | null,
+  locality: Named | null,
+  snapshot: string | null,
+  areaOnly = false,
+  fallback = '?',
+): string {
+  const name = nameFor(lang, place, locality, snapshot) || fallback;
+  return areaOnly ? name + t('area_suffix', lang) : name;
+}
+
+/**
+ * The destination as a driver should read it, outside dispatch too (the started
+ * message). Null when there is nothing to name.
+ */
+export async function dropLabelFor(trip: Trip, lang: Lang): Promise<string | null> {
+  const [place, locality] = await Promise.all([
+    trip.drop_landmark_id ? getLandmark(trip.drop_landmark_id) : null,
+    trip.drop_locality_id ? getLocality(trip.drop_locality_id) : null,
+  ]);
+  const areaOnly = Boolean(trip.drop_locality_id) && trip.drop_lat == null && trip.drop_lng == null;
+  return composePlaceName(lang, place, locality, trip.drop_text, areaOnly, '') || null;
+}
+
 /**
  * A place's name for this reader: their language, then the other language,
  * then the snapshot the rider chose at booking. A hidden place is skipped, so
@@ -355,13 +381,22 @@ export async function dispatchLeads(
     const lang = langOf(info.get(d.id)?.preferred_language);
     const whenText = when || t('lead_when_now', lang);
     const nearText = formatDistance(d.distance_km);
-    const fromLabel =
-      nameFor(lang, pickupPlace, pickupLocality, trip.pickup_text) ||
-      placeLabel(trip.pickup_lat, trip.pickup_lng, trip.pickup_text);
-    let toLabel =
-      nameFor(lang, dropPlace, dropLocality, trip.drop_text) ||
-      placeLabel(trip.drop_lat, trip.drop_lng, trip.drop_text, 'Destination');
-    if (areaOnlyDrop) toLabel += t('area_suffix', lang);
+    const fromLabel = composePlaceName(
+      lang,
+      pickupPlace,
+      pickupLocality,
+      trip.pickup_text,
+      false,
+      placeLabel(trip.pickup_lat, trip.pickup_lng, trip.pickup_text),
+    );
+    const toLabel = composePlaceName(
+      lang,
+      dropPlace,
+      dropLocality,
+      trip.drop_text,
+      areaOnlyDrop,
+      placeLabel(trip.drop_lat, trip.drop_lng, trip.drop_text, 'Destination'),
+    );
 
     try {
       if (warm) {
@@ -590,9 +625,16 @@ export async function acceptQuote(quoteId: string): Promise<AssignResult> {
         quote.amount_paise as number,
         rider?.name ?? 'Rider',
         rider?.phone ?? '-',
-        nameFor(lang, pickupPlace, pickupLocality, trip.pickup_text) ||
+        composePlaceName(
+          lang,
+          pickupPlace,
+          pickupLocality,
+          trip.pickup_text,
+          false,
           placeLabel(trip.pickup_lat, trip.pickup_lng, trip.pickup_text),
+        ),
         trip.id,
+        await dropLabelFor(trip, lang),
       ),
       { sessionState: 'trip_assigned', tripId: trip.id },
     );

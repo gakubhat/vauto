@@ -888,7 +888,10 @@ async function sendPlacePicker(
     return sendR(phone, tpl.askPickup(lang), state);
   }
 
-  const ordered = orderRecent(places, recent);
+  // The place already chosen as pickup is not a destination (UX-046/049).
+  const pickupPlaceId =
+    step === 'drop' && typeof data.pickup_landmark_id === 'string' ? data.pickup_landmark_id : null;
+  const ordered = orderRecent(places, recent).filter((p) => p.id !== pickupPlaceId);
   let view: PickerView =
     data.place_view === 'areas' ? 'areas' : data.place_view === 'area' ? 'area' : 'town';
   let localityId = typeof data.area_id === 'string' ? data.area_id : null;
@@ -1050,6 +1053,11 @@ async function pickPlace(
     await sendR(phone, tpl.text(t('place_removed', lang)), pickerState(step));
     return sendPlacePicker(phone, rider, lang, data, step);
   }
+  // A stale list could still carry the pickup as a drop: never a zero-length trip.
+  if (step === 'drop' && place.id === data.pickup_landmark_id) {
+    await sendR(phone, tpl.text(t('same_as_pickup', lang)), 'awaiting_drop_location');
+    return sendPlacePicker(phone, rider, lang, data, step);
+  }
   const name = placeName(place, lang);
   if (step === 'pickup') {
     const next = {
@@ -1101,7 +1109,9 @@ async function offerTypedMatch(
     step === 'drop' ? listLocalities(rider.area_id) : Promise.resolve([]),
   ]);
   const matches = matchPlaces(text, [
-    ...places.map((p) => ({ id: p.id, name: p.name, name_kn: p.name_kn, kind: 'place' })),
+    ...places
+      .filter((p) => !(step === 'drop' && p.id === data.pickup_landmark_id))
+      .map((p) => ({ id: p.id, name: p.name, name_kn: p.name_kn, kind: 'place' })),
     ...localities.map((l) => ({ id: l.id, name: l.name, name_kn: l.name_kn, kind: 'area' })),
   ]);
   if (matches.length === 0) return false;

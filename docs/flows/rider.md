@@ -192,7 +192,7 @@ Rating, Try again / Change details, completion Yes/No, the fare check and Cancel
 | `city_{areaId}` / `city_not_listed` | Town picker: a town, or record interest |
 | `skip_town_name` | Not listed: skip the optional town name |
 | `landmark_{id}` / `more_places` / `prev_places` / `share_my_location` | The place picker: a saved place (re-checked when tapped), the next or previous page, or the location request (pickup only) |
-| `choose_area` / `back_to_town` / `back_to_areas` | The picker's views: open the area list, go back to town level, go back to the area list |
+| `choose_area` / `back_to_town` | The picker's views: open the area list, go back to town level (one tap from an area too). `back_to_areas` is still accepted from an old message |
 | `area_{localityId}` | An area in the area list - opens its places |
 | `use_area` | Drop only: use the area itself, with no pin |
 | `place_yes_{id}` / `area_yes_{id}` / `place_no` | Did-you-mean for one strong match: use that place or area, or keep the typed text |

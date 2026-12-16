@@ -8,6 +8,7 @@ import { resolveAddress } from '../../lib/geocode';
 import {
   RIDE_RUN_RESET,
   dispatchLeads,
+  dropLabelFor,
   noCoverExpire,
   quoteWindowClosed,
   sendRiderQuoteList,
@@ -272,7 +273,7 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
       });
       await upsertSession(rider.phone, { state: 'ride_in_progress' });
     }
-    return sendD(phone, tpl.otpOk(lang), 'ride_in_progress', trip.id);
+    return sendD(phone, tpl.otpOk(lang, await dropLabelFor(trip, lang)), 'ride_in_progress', trip.id);
   }
 
   if (state === 'ride_in_progress') {
@@ -321,7 +322,11 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
   if (state === 'awaiting_cancel_confirm') {
     const trip = await getActiveTripForDriver(driver.id);
     if (text === 'cancel_yes' && trip) {
-      await upsertSession(phone, { state: 'awaiting_cancel_reason' });
+      // The cancel is final first, exactly like the rider's (D-017): a driver
+      // who wants out is not held hostage by a reason list. The reason is an
+      // optional follow-up that only annotates the reopened trip.
+      await finalizeDriverCancel(phone, driver.id, trip.id, null, null, lang);
+      await upsertSession(phone, { state: 'awaiting_cancel_reason', data: { cancel_trip_id: trip.id } });
       return sendD(phone, tpl.cancelReasonList(lang, 'driver'), 'awaiting_cancel_reason', trip.id);
     }
     if (text === 'cancel_no' && trip) {
@@ -332,16 +337,20 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
   }
 
   if (state === 'awaiting_cancel_reason') {
-    const trip = await getActiveTripForDriver(driver.id);
-    if (!trip) {
-      await resetSession(phone, { state: 'idle', role: 'driver' });
-      return sendD(phone, tpl.driverHelp(lang), 'idle');
-    }
+    // The trip is already cancelled and reopened by now - this only records
+    // why. Any other message drops the prompt and is handled normally.
+    const tripId = (data.cancel_trip_id as string | undefined) ?? null;
     const label = DRIVER_CANCEL_REASONS[text];
-    if (!label) {
-      return sendD(phone, tpl.cancelReasonList(lang, 'driver'), 'awaiting_cancel_reason', trip.id);
+    if (label && tripId) {
+      await updateTrip(tripId, { cancel_reason: label });
+      recordEvent('cancelled', {
+        actorRole: 'driver',
+        actorId: driver.id,
+        tripId,
+        properties: { reason_id: text, reason: label, stage: 'driver_cancel_reason' },
+      });
     }
-    return finalizeDriverCancel(phone, driver.id, trip.id, label, text, lang);
+    await upsertSession(phone, { state: 'idle' });
   }
 
   if (state === 'awaiting_language') {
@@ -529,8 +538,8 @@ async function finalizeDriverCancel(
   phone: string,
   driverId: string,
   tripId: string,
-  reasonLabel: string,
-  reasonId: string,
+  reasonLabel: string | null,
+  reasonId: string | null,
   lang: Lang,
 ): Promise<void> {
   const settings = await getSettings();
@@ -539,7 +548,7 @@ async function finalizeDriverCancel(
     status: 'open',
     leads_dispatched: false,
     // Why the driver dropped out - kept even though the trip is reopened.
-    cancel_reason: reasonLabel,
+    ...(reasonLabel ? { cancel_reason: reasonLabel } : {}),
     quote_window_closes_at: new Date(
       Date.now() + settings.quote_window_minutes * 60_000,
     ).toISOString(),
@@ -554,7 +563,11 @@ async function finalizeDriverCancel(
     actorRole: 'driver',
     actorId: driverId,
     tripId,
-    properties: { reopened: true, reason_id: reasonId, reason: reasonLabel, stage: 'driver_cancelled' },
+    properties: {
+      reopened: true,
+      ...(reasonId ? { reason_id: reasonId, reason: reasonLabel } : {}),
+      stage: 'driver_cancelled',
+    },
   });
 
   const trip = await getTrip(tripId);

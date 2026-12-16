@@ -554,6 +554,11 @@ input {
   padding-right: 2px;
 }
 
+.wa-text code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
 .wa-msg-header {
   font-weight: 600;
   font-size: 14.5px;

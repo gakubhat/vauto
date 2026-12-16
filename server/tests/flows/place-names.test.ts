@@ -7,6 +7,8 @@ import {
   seedRider,
   seedDriver,
   riderStep,
+  driverStep,
+  findButtonId,
   messagesTo,
   bodyOf,
   RIDER_PHONE,
@@ -135,6 +137,34 @@ describe('names in the reader language', () => {
     const lead = messagesTo(DRIVER_A_PHONE).map(bodyOf).join('\n');
     expect(lead).toContain('Jubilee Circle');
     expect(lead).toContain('Bus Stand');
+  });
+});
+
+describe('destination after the lead', () => {
+  it('names the drop on the trip card and when the ride starts', async () => {
+    await seedRider(RIDER_PHONE, 'Sita', { areaId });
+    await seedDriver(DRIVER_A_PHONE, {
+      lat: TOWN.lat,
+      lng: TOWN.lng,
+      radiusKm: 10,
+      areaId,
+      language: 'english',
+    });
+    const pickup = await addPlace('Jubilee Circle', null, TOWN);
+    const drop = await addPlace('Bus Stand', null, { lat: TOWN.lat + 0.01, lng: TOWN.lng });
+
+    await book(pickup, { placeId: drop });
+    await driverStep(DRIVER_A_PHONE, { text: '70' });
+    await riderStep({ text: findButtonId('accept_quote_', RIDER_PHONE) as string });
+
+    const card = messagesTo(DRIVER_A_PHONE).map(bodyOf).join('\n');
+    expect(card).toContain('Bus Stand');
+
+    const code = /Code:\s*(\d{4})/.exec(messagesTo(RIDER_PHONE).map(bodyOf).join('\n'))?.[1];
+    expect(code).toBeTruthy();
+    await driverStep(DRIVER_A_PHONE, { text: code as string });
+    const started = messagesTo(DRIVER_A_PHONE).map(bodyOf).join('\n');
+    expect(started).toContain('Bus Stand');
   });
 });
 

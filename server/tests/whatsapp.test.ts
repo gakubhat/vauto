@@ -194,7 +194,9 @@ describe('whatsapp message labels', () => {
 
   it('tells the driver what happens after a quote', () => {
     const body = bodyOf(tpl.quoteSent('english', 7000));
-    expect(body).toContain('you will be told either way');
+    // UX-054: what the price does next, and what it cannot do.
+    expect(body).toContain('stands until');
+    expect(body).toContain('cannot change it');
     expect(body).toContain('other trips');
   });
 
@@ -243,8 +245,9 @@ describe('lead copy', () => {
     for (const lang of LANGS) {
       const withDistance = bodyOf(tpl.leadMessage(lang, TRIP, 'F', '500 m', 'T', '1.2 km', 'Now'));
       expect(withDistance, lang).not.toContain('_');
+      // UX-052: the To distance is the ride length, and says so.
       expect(withDistance, lang).toContain(
-        lang === 'kannada' ? '(ಸುಮಾರು 1.2 km)' : '(About 1.2 km)',
+        lang === 'kannada' ? '(ಸುಮಾರು 1.2 km ಪ್ರಯಾಣ)' : '(About 1.2 km ride)',
       );
       expect(withDistance, lang).toContain(lang === 'kannada' ? 'ನಿಮ್ಮಿಂದ 500 m ದೂರ' : '500 m from you');
 
@@ -257,6 +260,87 @@ describe('lead copy', () => {
       expect(noDistance, lang).not.toContain('About');
       // One blank line at most between the trip and the quote hint.
       expect(noDistance, lang).not.toContain('\n\n\n');
+    }
+  });
+});
+
+describe('place picker copy', () => {
+  const list = (msg: ReturnType<typeof tpl.placeList>) => {
+    if (msg.kind !== 'list') throw new Error('expected a list');
+    return { body: msg.body, rows: msg.sections.flatMap((s) => s.rows) };
+  };
+
+  it('describes what Choose area does', () => {
+    for (const lang of LANGS) {
+      const { rows } = list(
+        tpl.placeList(lang, {
+          step: 'pickup',
+          view: 'town',
+          places: [],
+          hasAreas: true,
+          hasMore: false,
+          hasPrev: false,
+        }),
+      );
+      const row = rows.find((r) => r.id === 'choose_area');
+      expect(row?.description, lang).toBeTruthy();
+      expect(row?.description, lang).toMatch(lang === 'kannada' ? /ಪ್ರದೇಶ/ : /area/i);
+    }
+  });
+
+  it('never promises Use area at pickup', () => {
+    for (const lang of LANGS) {
+      const { body, rows } = list(
+        tpl.placeList(lang, {
+          step: 'pickup',
+          view: 'area',
+          places: [],
+          hasAreas: true,
+          hasMore: false,
+          hasPrev: false,
+          localityName: 'City Centre',
+        }),
+      );
+      expect(rows.some((r) => r.id === 'use_area'), lang).toBe(false);
+      expect(body, lang).not.toContain(t('use_area', lang, { area: 'City Centre' }));
+    }
+  });
+
+  it('tells the rider the driver will ask for the code', () => {
+    for (const lang of LANGS) {
+      const body = bodyOf(tpl.assignedRider(lang, 'Ramesh', 'KA-01', '+919876543210', '1234', TRIP, 7000));
+      expect(body, lang).toMatch(lang === 'kannada' ? /ಕೇಳುತ್ತಾರೆ/ : /will ask/);
+      expect(body, lang).toContain('1234');
+    }
+  });
+
+  it('names the drop on the trip card and when the ride starts, and omits it cleanly', () => {
+    for (const lang of LANGS) {
+      const card = bodyOf(tpl.youGotTrip(lang, 7000, 'Sita', '+919876543210', 'Bus Stand', TRIP, 'Jubilee Circle'));
+      expect(card, lang).toContain('Jubilee Circle');
+      const started = bodyOf(tpl.otpOk(lang, 'Jubilee Circle'));
+      expect(started, lang).toContain('Jubilee Circle');
+      expect(bodyOf(tpl.otpOk(lang)), lang).not.toContain(t('drop_label', lang));
+    }
+  });
+});
+
+describe('driver welcome and suggestions', () => {
+  it('keeps a new driver welcome short', () => {
+    for (const lang of LANGS) {
+      const body = bodyOf(tpl.driverSetupByOffice(lang));
+      // A wall of text before he has done anything is the issue (UX-047).
+      expect(body.split('\n').filter((l) => l.trim()).length, lang).toBeLessThanOrEqual(6);
+      expect(body.length, lang).toBeLessThan(320);
+      expect(body, lang).toMatch(lang === 'kannada' ? /ಬೆಲೆ ಹೇಳಿ/ : /Quote/);
+    }
+  });
+
+  it('opens a suggestion list with a pick-one button, not "see places"', () => {
+    for (const lang of LANGS) {
+      const msg = tpl.placeSuggestions(lang, [{ id: 'p1', kind: 'place', name: 'Bus Stand' }]);
+      if (msg.kind !== 'list') throw new Error('expected a list');
+      expect(msg.button, lang).toBe(t('pick_one', lang));
     }
   });
 });

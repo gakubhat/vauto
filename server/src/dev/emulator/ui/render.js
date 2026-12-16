@@ -8,6 +8,7 @@
  */
 
 import { el } from './dom.js';
+import { waText } from './format.js';
 import { createLocationPicker } from './location.js';
 
 function timeOf(iso) {
@@ -22,7 +23,9 @@ function meta(event) {
 }
 
 function bodyText(value) {
-  return el('div', 'wa-text', value);
+  const node = el('div', 'wa-text');
+  node.append(waText(value));
+  return node;
 }
 
 function replyButton(label, onClick) {

@@ -41,6 +41,8 @@ the rider picks you, you drive the trip."
 You have never heard of approvals, towns, coverage or KYC unless the bot
 tells you. You expect jobs to start arriving.
 
+Even when you get through, note any screen you had to read twice, or a row you almost tapped by mistake - ambiguity that does not block you is still a finding.
+
 ## Setup
 
 - Your phone number in the emulator is `+919990000101`.

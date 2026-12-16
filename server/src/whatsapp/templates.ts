@@ -10,7 +10,7 @@ import {
   type Ymd,
 } from '../lib/schedule';
 import { callSuffix, t, type Lang } from './i18n';
-import type { Button, OutMessage } from './spec';
+import type { Button, ListRow, ListSection, OutMessage } from './spec';
 
 function btn(key: string, id: string, lang: Lang): Button {
   return { id, title: t(key, lang) };
@@ -176,7 +176,18 @@ export interface PlacePickerOptions {
  * Choose area (or Back), Share my location (pickup only), Cancel.
  */
 export function placeList(lang: Lang, opts: PlacePickerOptions): OutMessage {
-  const rows: Array<{ id: string; title: string; description?: string }> = [];
+  const places: ListRow[] = opts.places.map((p) =>
+    opts.view === 'areas'
+      ? { id: `area_${p.id}`, title: p.name }
+      : { id: `landmark_${p.id}`, title: `📍 ${p.name}`, description: p.description },
+  );
+  // Actions are their own section, so "where can I go" never mixes with
+  // "what else can I do". WhatsApp rows have no icon field; the emoji in the
+  // title is the only visual marker there is.
+  const actions: ListRow[] = [];
+  const push = (id: string, title: string, description?: string): void => {
+    actions.push({ id, title, ...(description ? { description } : {}) });
+  };
   let body: string;
   let button = t('open_places', lang);
   let title: string;
@@ -185,37 +196,51 @@ export function placeList(lang: Lang, opts: PlacePickerOptions): OutMessage {
     body = t('choose_area', lang);
     button = t('open_areas', lang);
     title = t('choose_area_title', lang);
-    rows.push(...opts.places.map((a) => ({ id: `area_${a.id}`, title: a.name })));
-    if (opts.hasMore) rows.push({ id: 'more_places', title: t('more_places', lang) });
-    if (opts.hasPrev) rows.push({ id: 'prev_places', title: t('prev_places', lang) });
-    rows.push({ id: 'back_to_town', title: t('back', lang) });
+    if (opts.hasMore) push('more_places', `➡️ ${t('more_places', lang)}`);
+    if (opts.hasPrev) push('prev_places', `⬅️ ${t('prev_places', lang)}`);
+    push('back_to_town', `⬅️ ${t('back', lang)}`);
   } else if (opts.view === 'area') {
     const area = opts.localityName ?? '';
-    body = t('places_in_area', lang, { area });
+    // The same list is sent for pickup and drop; say which step it is, or a
+    // second tap on the same row silently becomes the destination (UX-049).
+    body = opts.places.length
+      ? t(opts.step === 'drop' ? 'places_in_area_drop' : 'places_in_area', lang, { area })
+      : t(opts.step === 'drop' ? 'no_places_here' : 'no_places_here_pickup', lang);
     title = area;
-    rows.push(...opts.places.map((p) => ({ id: `landmark_${p.id}`, title: p.name, description: p.description })));
-    if (opts.hasMore) rows.push({ id: 'more_places', title: t('more_places', lang) });
-    if (opts.hasPrev) rows.push({ id: 'prev_places', title: t('prev_places', lang) });
-    rows.push({ id: 'back_to_areas', title: t('back_to_areas', lang) });
+    if (opts.hasMore) push('more_places', `➡️ ${t('more_places', lang)}`);
+    if (opts.hasPrev) push('prev_places', `⬅️ ${t('prev_places', lang)}`);
+    // Straight to town, not one level up: the list is at the 10-row cap and
+    // Choose area from town re-opens this list in one tap anyway.
+    push('back_to_town', `⬅️ ${t('back_to_town', lang)}`);
     if (opts.step === 'drop') {
-      rows.push({ id: 'use_area', title: t('use_area', lang, { area }).slice(0, 24) });
+      // The description carries "(area only)": at 24 chars the full label used
+      // to be cut mid-word, leaving a dangling "(".
+      push('use_area', `✅ ${t('use_area', lang, { area })}`.slice(0, 24), t('area_only_desc', lang));
     }
   } else {
     body = opts.step === 'pickup' ? t('choose_place', lang) : t('choose_drop_place', lang);
     title = opts.step === 'pickup' ? t('choose_place_title', lang) : t('choose_drop_title', lang);
-    rows.push(...opts.places.map((p) => ({ id: `landmark_${p.id}`, title: p.name, description: p.description })));
-    if (opts.hasMore) rows.push({ id: 'more_places', title: t('more_places', lang) });
-    if (opts.hasPrev) rows.push({ id: 'prev_places', title: t('prev_places', lang) });
-    if (opts.hasAreas) rows.push({ id: 'choose_area', title: t('choose_area', lang) });
-    if (opts.step === 'pickup') rows.push({ id: 'share_my_location', title: t('share_my_location', lang) });
+    if (opts.hasMore) push('more_places', `➡️ ${t('more_places', lang)}`);
+    if (opts.hasPrev) push('prev_places', `⬅️ ${t('prev_places', lang)}`);
+    if (opts.hasAreas) {
+      push('choose_area', `🏘️ ${t('choose_area', lang)}`, t('choose_area_desc', lang));
+    }
+    if (opts.step === 'pickup') push('share_my_location', `📡 ${t('share_my_location', lang)}`);
   }
-  // Always a way out: the list is also what a typed step falls back to.
-  rows.push({ id: 'cancel_booking', title: t('cancel_booking', lang) });
+  // Always a way out. At pickup nothing is booked yet, so it says what it
+  // does - goes to the menu (UX-033) - while drop/confirm keep Cancel.
+  push(
+    'cancel_booking',
+    opts.step === 'pickup' ? `☰ ${t('menu_row', lang)}` : `✖️ ${t('cancel_booking', lang)}`,
+  );
+
+  const sections: ListSection[] = [{ title, rows: places }];
+  if (actions.length) sections.push({ title: t('actions', lang), rows: actions });
   return {
     kind: 'list',
     body,
     button,
-    sections: [{ title, rows: rows.slice(0, 10) }],
+    sections,
   };
 }
 
@@ -287,7 +312,7 @@ export function placeSuggestions(
   return {
     kind: 'list',
     body: t('which_place', lang),
-    button: t('open_places', lang),
+    button: t('pick_one', lang),
     sections: [
       {
         title: t('pick_one', lang),
@@ -823,15 +848,18 @@ export function youGotTrip(
   phone: string,
   pickup: string,
   tripId: string,
+  drop?: string | null,
 ): OutMessage {
+  const dropLine = drop ? `\n\n*${t('drop_label', lang)}*\n${drop}` : '';
   return {
     kind: 'buttons',
-    body: t('you_got_trip', lang, {
-      amount: formatRupees(amountPaise),
-      rider,
-      phone,
-      pickup,
-    }),
+    body:
+      t('you_got_trip', lang, {
+        amount: formatRupees(amountPaise),
+        rider,
+        phone,
+        pickup,
+      }) + dropLine,
     footer: t('start_hint', lang),
     buttons: [
       btn('start_btn', 'start_trip', lang),
@@ -902,10 +930,10 @@ export function driverComplete(lang: Lang, farePaise?: number | null): OutMessag
 
 /** Carries the DONE button: the driver must be able to end the trip
  *  without knowing to type DONE. */
-export function otpOk(lang: Lang): OutMessage {
+export function otpOk(lang: Lang, drop?: string | null): OutMessage {
   return {
     kind: 'buttons',
-    body: t('otp_ok', lang),
+    body: t('otp_ok', lang) + (drop ? `\n\n*${t('drop_label', lang)}:* ${drop}` : ''),
     buttons: [btn('trip_done', 'trip_done', lang)],
   };
 }

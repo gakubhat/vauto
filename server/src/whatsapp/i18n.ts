@@ -129,24 +129,42 @@ const T: Record<string, Entry> = {
   },
   choose_drop_title: { en: 'Destination', kn: 'ಗಮ್ಯಸ್ಥಾನ' },
   choose_area: { en: 'Choose area', kn: 'ಪ್ರದೇಶ ಆರಿಸಿ' },
+  choose_area_desc: { en: 'Places grouped by area', kn: 'ಪ್ರದೇಶದ ಪ್ರಕಾರ ಸ್ಥಳಗಳು' },
+  actions: { en: 'Actions', kn: 'ಕ್ರಿಯೆಗಳು' },
   choose_area_title: { en: 'Areas', kn: 'ಪ್ರದೇಶಗಳು' },
   open_areas: { en: 'See areas', kn: 'ಪ್ರದೇಶಗಳನ್ನು ನೋಡಿ' },
   back: { en: 'Back', kn: 'ಹಿಂದೆ' },
+  back_to_town: { en: 'Back to town', kn: 'ಪಟ್ಟಣಕ್ಕೆ ಹಿಂದೆ' },
   back_to_areas: { en: 'Back to areas', kn: 'ಪ್ರದೇಶಗಳಿಗೆ ಹಿಂದೆ' },
-  places_in_area: { en: 'Places in {area}', kn: '{area} ನಲ್ಲಿನ ಸ್ಥಳಗಳು' },
-  use_area: { en: 'Use {area} (area only)', kn: '{area} ಬಳಸಿ (ಪ್ರದೇಶ ಮಾತ್ರ)' },
+  places_in_area: { en: 'Pickup - places in {area}', kn: 'ಪಿಕಪ್ - {area} ನಲ್ಲಿನ ಸ್ಥಳಗಳು' },
+  places_in_area_drop: {
+    en: 'Destination - places in {area}',
+    kn: 'ಗಮ್ಯಸ್ಥಾನ - {area} ನಲ್ಲಿನ ಸ್ಥಳಗಳು',
+  },
+  use_area: { en: 'Use {area}', kn: '{area} ಬಳಸಿ' },
+  area_only_desc: { en: 'Area only - no pin', kn: 'ಪ್ರದೇಶ ಮಾತ್ರ - ಪಿನ್ ಇಲ್ಲ' },
   town_level: { en: 'Town', kn: 'ಪಟ್ಟಣ' },
   no_places_here: {
     en: 'No places here yet. You can still use the area.',
     kn: 'ಇಲ್ಲಿ ಇನ್ನೂ ಸ್ಥಳಗಳಿಲ್ಲ. ಪ್ರದೇಶವನ್ನು ಬಳಸಬಹುದು.',
   },
+  // At pickup the area itself is not a valid answer, so do not promise it.
+  no_places_here_pickup: {
+    en: 'No places here yet. Try another area, or go back.',
+    kn: 'ಇಲ್ಲಿ ಇನ್ನೂ ಸ್ಥಳಗಳಿಲ್ಲ. ಬೇರೆ ಪ್ರದೇಶ ನೋಡಿ ಅಥವಾ ಹಿಂದೆ ಹೋಗಿ.',
+  },
   near_place: { en: 'near {place}', kn: '{place} ಹತ್ತಿರ' },
   near_place_area: { en: 'near {place}, {area}', kn: '{place}, {area} ಹತ್ತಿರ' },
+  same_as_pickup: {
+    en: 'That is your pickup - choose a different destination.',
+    kn: 'ಅದು ನಿಮ್ಮ ಪಿಕಪ್ - ಬೇರೆ ಗಮ್ಯಸ್ಥಾನ ಆರಿಸಿ.',
+  },
   place_removed: {
     en: 'That place was removed - pick another.',
     kn: 'ಆ ಸ್ಥಳ ತೆಗೆದುಹಾಕಲಾಗಿದೆ - ಬೇರೆ ಆರಿಸಿ.',
   },
-  did_you_mean: { en: 'Did you mean *{name}*?', kn: 'ನೀವು ಅಂದರೆ *{name}*ನಾ?' },
+  // The closing * must not touch a letter, or WhatsApp shows the asterisks.
+  did_you_mean: { en: 'Did you mean *{name}*?', kn: 'ನೀವು *{name}* ಎಂದು ಅಂದಿದ್ದೀರಾ?' },
   which_place: { en: 'Which one did you mean?', kn: 'ನೀವು ಯಾವುದನ್ನು ಅಂದಿದ್ದೀರಿ?' },
   pick_one: { en: 'Pick one', kn: 'ಒಂದನ್ನು ಆರಿಸಿ' },
   keep_typed: { en: 'Keep what I typed', kn: 'ನಾನು ಬರೆದದ್ದೇ ಇರಲಿ' },
@@ -167,6 +185,8 @@ const T: Record<string, Entry> = {
   },
   book_now: { en: 'Book now', kn: 'ಈಗಲೇ ಬುಕ್ ಮಾಡಿ' },
   cancel_booking: { en: 'Cancel booking', kn: 'ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಿ' },
+  // At pickup nothing is booked yet, so the same action is honestly a menu.
+  menu_row: { en: 'Menu', kn: 'ಮೆನು' },
   schedule: { en: 'Schedule', kn: 'ಮುಂಗಡವಾಗಿ ಬುಕ್ ಮಾಡಿ' },
   change_pickup: { en: 'Change pickup', kn: 'ಪಿಕಪ್ ಬದಲಿಸಿ' },
   change_drop: { en: 'Change drop', kn: 'ಗಮ್ಯ ಬದಲಿಸಿ' },
@@ -252,8 +272,8 @@ const T: Record<string, Entry> = {
     // "Booked", not "on the way": the driver has not tapped On the way yet.
     // The number sits alone on its line in E.164: WhatsApp clients auto-link
     // that, and there is no tel: button on an interactive message (UX-035).
-    en: '*Auto booked* - {name}\nAuto *{vehicle}*\n\n*Agreed fare:* {fare} - pay the driver directly\n*Call*\n{phone}\n\nGive this code when the auto arrives\n*Code: {code}*',
-    kn: '*ಆಟೋ ಬುಕ್ ಆಗಿದೆ* - {name}\nಆಟೋ *{vehicle}*\n\n*ಒಪ್ಪಿದ ಬಾಡಿಗೆ:* {fare} - ನೇರವಾಗಿ ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿ\n*ಕರೆ*\n{phone}\n\nಆಟೋ ಬಂದಾಗ ಈ ಕೋಡ್ ಹೇಳಿ\n*ಕೋಡ್: {code}*',
+    en: '*Auto booked* - {name}\nAuto *{vehicle}*\n\n*Agreed fare:* {fare} - pay the driver directly\n*Call*\n{phone}\n\nThe driver will ask for this code - give it only to him\n*Code: {code}*',
+    kn: '*ಆಟೋ ಬುಕ್ ಆಗಿದೆ* - {name}\nಆಟೋ *{vehicle}*\n\n*ಒಪ್ಪಿದ ಬಾಡಿಗೆ:* {fare} - ನೇರವಾಗಿ ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿ\n*ಕರೆ*\n{phone}\n\nಚಾಲಕರು ಈ ಕೋಡ್ ಕೇಳುತ್ತಾರೆ - ಅವರಿಗೆ ಮಾತ್ರ ಹೇಳಿ\n*ಕೋಡ್: {code}*',
   },
   agreed_fare: { en: 'Agreed fare: {fare} - pay the driver directly.', kn: 'ಒಪ್ಪಿದ ಬಾಡಿಗೆ: {fare} - ನೇರವಾಗಿ ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿ.' },
   driver_arrived: { en: '{name} has arrived.', kn: '{name} ಬಂದಿದ್ದಾರೆ.' },
@@ -406,7 +426,9 @@ const T: Record<string, Entry> = {
   },
   // Appended to {to} only when the trip has a distance; a typed drop has no
   // coordinates, and an empty one rendered "(approximately )" with nothing in it.
-  lead_distance: { en: ' (About {distance})', kn: ' (ಸುಮಾರು {distance})' },
+  // Every number in the lead says what it measures: the pickup distance is
+  // "from you", this one is the length of the ride (UX-052).
+  lead_distance: { en: ' (About {distance} ride)', kn: ' (ಸುಮಾರು {distance} ಪ್ರಯಾಣ)' },
   area_suffix: { en: ' (area)', kn: ' (ಪ್ರದೇಶ)' },
   lead_when_now: { en: 'Now', kn: 'ಈಗ' },
   navigate: { en: 'Navigate', kn: 'ದಾರಿ ತೋರಿಸಿ' },
@@ -419,9 +441,10 @@ const T: Record<string, Entry> = {
     kn: 'ಡ್ರಾಪ್ ಲೊಕೇಶನ್ ಗೆ ದಾರಿ ತೋರಿಸಲು ಒತ್ತಿರಿ.',
   },
   driver_setup_by_office: {
-    en: 'Welcome to VAuto!\n\nOur office will finish your setup and call you. After you are approved, trip requests arrive here on WhatsApp:\n• Expect a few a day at first, more as riders join.\n• To quote, tap *Quote* on a request or just reply with your price, like 70.\n• The rider picks one driver. If it is you, you get the trip, the pickup and the rider\'s number. The rider has a 4-digit code - ask for it and send it here to start the ride.\n\nKeep this chat open - it is how we reach you.',
-    kn: 'ವಿಆಟೋಗೆ ಸ್ವಾಗತ!\n\nನಿಮ್ಮ ಸೆಟಪ್ ಪೂರ್ಣಗೊಳಿಸಲು ನಮ್ಮ ಕಛೇರಿ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತದೆ. ಅನುಮೋದನೆಯ ನಂತರ ಪ್ರಯಾಣ ವಿನಂತಿಗಳು ಇಲ್ಲಿಗೆ ಬರುತ್ತವೆ:\n• ಆರಂಭದಲ್ಲಿ ದಿನಕ್ಕೆ ಕೆಲವು; ಪ್ರಯಾಣಿಕರು ಹೆಚ್ಚಾದಂತೆ ಹೆಚ್ಚು.\n• ಬೆಲೆ ಹೇಳಲು ವಿನಂತಿಯ ಮೇಲೆ *ಬೆಲೆ ಹೇಳಿ* ಒತ್ತಿ ಅಥವಾ 70 ಎಂಬಂತೆ ನಿಮ್ಮ ಬೆಲೆ ಕಳುಹಿಸಿ.\n• ಪ್ರಯಾಣಿಕರು ಒಬ್ಬ ಚಾಲಕನನ್ನು ಆರಿಸುತ್ತಾರೆ. ನೀವು ಆಯ್ಕೆಯಾದರೆ ಪ್ರಯಾಣ, ಪಿಕಪ್ ಸ್ಥಳ ಮತ್ತು ಪ್ರಯಾಣಿಕರ ಫೋನ್ ಸಂಖ್ಯೆ ಸಿಗುತ್ತದೆ. 4 ಅಂಕಿಯ ಕೋಡ್ ಪ್ರಯಾಣಿಕರ ಬಳಿ ಇರುತ್ತದೆ - ಅದನ್ನು ಕೇಳಿ ಇಲ್ಲಿ ಕಳುಹಿಸಿದರೆ ಪ್ರಯಾಣ ಆರಂಭವಾಗುತ್ತದೆ.\n\nಈ ಚಾಟ್ ತೆರೆದಿಡಿ - ನಾವು ನಿಮ್ಮನ್ನು ಇಲ್ಲಿಯೇ ಸಂಪರ್ಕಿಸುತ್ತೇವೆ.',
+    en: 'Welcome to VAuto!\n\nOur office will finish your setup and call you. Once approved, trip requests arrive here: tap *Quote*, or reply with your price, like 70.\n\nWe reach you in this chat.',
+    kn: 'ವಿಆಟೋಗೆ ಸ್ವಾಗತ!\n\nನಮ್ಮ ಕಛೇರಿ ನಿಮ್ಮ ಸೆಟಪ್ ಪೂರ್ಣಗೊಳಿಸಿ ಕರೆ ಮಾಡುತ್ತದೆ. ಅನುಮೋದನೆಯ ನಂತರ ಪ್ರಯಾಣ ವಿನಂತಿಗಳು ಇಲ್ಲಿಗೆ ಬರುತ್ತವೆ: *ಬೆಲೆ ಹೇಳಿ* ಒತ್ತಿ ಅಥವಾ 70 ಎಂಬಂತೆ ನಿಮ್ಮ ಬೆಲೆ ಉತ್ತರಿಸಿ.\n\nನಾವು ನಿಮ್ಮನ್ನು ಈ ಚಾಟ್‌ನಲ್ಲೇ ಸಂಪರ್ಕಿಸುತ್ತೇವೆ.',
   },
+
   quote_btn: { en: 'Quote', kn: 'ಬೆಲೆ ಹೇಳಿ' },
   // Names the button's effect (it asks for an amount) and the shortcut, so the
   // two paths do not read as two different things (UX-037).
@@ -435,8 +458,8 @@ const T: Record<string, Entry> = {
   },
   quote_invalid: { en: 'Just send the amount in rupees, like 70.', kn: 'ರೂಪಾಯಿಯಲ್ಲಿ ಮೊತ್ತ ಕಳುಹಿಸಿ, ಉದಾ 70.' },
   quote_sent: {
-    en: 'Your quote of {amount} was sent to the rider. The rider picks one driver - you will be told either way. Keep quoting other trips meanwhile.',
-    kn: 'ನಿಮ್ಮ {amount} ಬೆಲೆ ಪ್ರಯಾಣಿಕರಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ. ಪ್ರಯಾಣಿಕರು ಒಬ್ಬ ಚಾಲಕನನ್ನು ಆರಿಸುತ್ತಾರೆ - ಆಯ್ಕೆಯಾದರೂ ಆಗದಿದ್ದರೂ ನಿಮಗೆ ತಿಳಿಸುತ್ತೇವೆ. ಇದರ ಮಧ್ಯೆ ಇತರ ಪ್ರಯಾಣಗಳಿಗೆ ಬೆಲೆ ಹೇಳಬಹುದು.',
+    en: 'Your quote of {amount} was sent to the rider. It stands until the rider picks or the request closes - you cannot change it. Keep quoting other trips meanwhile.',
+    kn: 'ನಿಮ್ಮ {amount} ಬೆಲೆ ಪ್ರಯಾಣಿಕರಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ. ಪ್ರಯಾಣಿಕರು ಆರಿಸುವವರೆಗೂ ಅಥವಾ ವಿನಂತಿ ಮುಗಿಯುವವರೆಗೂ ಇದು ಇರುತ್ತದೆ - ಇದನ್ನು ಬದಲಿಸಲಾಗದು. ಇದರ ಮಧ್ಯೆ ಇತರ ಪ್ರಯಾಣಗಳಿಗೆ ಬೆಲೆ ಹೇಳಬಹುದು.',
   },
   already_quoted: {
     en: 'You already quoted {amount} for this trip.',
@@ -492,6 +515,7 @@ const T: Record<string, Entry> = {
     kn: 'ಉತ್ತರ ಬಾರದಿದ್ದರೆ ಕರೆ ಮಾಡಿ:\n{phone}',
   },
   otp_ok: { en: 'Trip started.', kn: 'ಪ್ರಯಾಣ ಆರಂಭವಾಗಿದೆ.' },
+  drop_label: { en: 'Drop', kn: 'ಗಮ್ಯ' },
   otp_wrong: { en: 'Wrong code. Try again.', kn: 'ತಪ್ಪಾದ ಕೋಡ್. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' },
   otp_blocked: {
     en: 'Too many wrong codes. Please call the office.',
