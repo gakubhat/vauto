@@ -77,7 +77,7 @@ driverAppRouter.get('/login/status', async (req: Request, res: Response) => {
 driverAppRouter.get('/me', authenticate, async (req: AuthedRequest, res: Response) => {
   const { data } = await supabaseAdmin
     .from('drivers')
-    .select('id, name, phone, approval_status, preferred_language, base_lat, base_lng, radius_km, area_id')
+    .select('id, name, phone, approval_status, preferred_language, base_lat, base_lng, base_text, radius_km, area_id')
     .eq('id', req.driverId)
     .single();
   if (!data) return res.status(401).json({ error: 'Sign in again' });
@@ -169,6 +169,77 @@ driverAppRouter.get('/jobs/:id', authenticate, async (req: AuthedRequest, res: R
     sent_at: dispatch.sent_at,
     my_quote_paise: quote?.amount_paise ?? null,
   });
+});
+
+/**
+ * What a driver may set as his waiting spot: his own town's places. The picker
+ * mirrors the rider's (town level, then each area), but a driver never chooses
+ * a pickup or drop - only where he waits.
+ */
+driverAppRouter.get('/places', authenticate, async (req: AuthedRequest, res: Response) => {
+  const { data: driver } = await supabaseAdmin
+    .from('drivers')
+    .select('area_id, base_lat, base_lng, base_text')
+    .eq('id', req.driverId)
+    .single();
+  if (!driver?.area_id) {
+    return res.status(400).json({ error: 'Your town is not set yet - please call the office.' });
+  }
+  const [{ data: town }, { data: localities }, { data: places }] = await Promise.all([
+    supabaseAdmin.from('service_areas').select('id, name, name_kn').eq('id', driver.area_id).maybeSingle(),
+    supabaseAdmin
+      .from('localities')
+      .select('id, name, name_kn, sort_order')
+      .eq('area_id', driver.area_id)
+      .eq('active', true)
+      .order('sort_order')
+      .order('name'),
+    supabaseAdmin
+      .from('landmarks')
+      .select('id, locality_id, name, name_kn, lat, lng, sort_order')
+      .eq('area_id', driver.area_id)
+      .eq('active', true)
+      .order('sort_order')
+      .order('name'),
+  ]);
+  res.json({
+    town: town ?? null,
+    localities: localities ?? [],
+    places: places ?? [],
+    waiting: { lat: driver.base_lat, lng: driver.base_lng, text: driver.base_text },
+  });
+});
+
+/**
+ * Set the waiting spot from one of those places. The place must be active and
+ * in the driver's own town - an id from another town is never trusted. The
+ * radius stays the office's (D-021 stays for everything but this spot).
+ */
+driverAppRouter.post('/waiting-spot', authenticate, async (req: AuthedRequest, res: Response) => {
+  const landmarkId = String((req.body as { landmark_id?: unknown }).landmark_id ?? '');
+  if (!landmarkId) return res.status(400).json({ error: 'landmark_id is required' });
+  const { data: driver } = await supabaseAdmin
+    .from('drivers')
+    .select('id, area_id')
+    .eq('id', req.driverId)
+    .single();
+  if (!driver?.area_id) {
+    return res.status(400).json({ error: 'Your town is not set yet - please call the office.' });
+  }
+  const { data: place } = await supabaseAdmin
+    .from('landmarks')
+    .select('id, area_id, active, name, lat, lng')
+    .eq('id', landmarkId)
+    .maybeSingle();
+  if (!place || !place.active || place.area_id !== driver.area_id) {
+    return res.status(404).json({ error: 'That place is not available in your town' });
+  }
+  const { error } = await supabaseAdmin
+    .from('drivers')
+    .update({ base_lat: place.lat, base_lng: place.lng, base_text: place.name })
+    .eq('id', driver.id);
+  if (error) return res.status(400).json({ error: error.message });
+  res.json({ ok: true, base_lat: place.lat, base_lng: place.lng, base_text: place.name });
 });
 
 /**

@@ -428,3 +428,12 @@ green.
 **Context**: A rating is optional after a ride, and a WhatsApp reply message allows at most three buttons. Every UX run re-finds that 2 and 4 are missing, so it needs a decision instead of being rediscovered.
 **Decision**: Keep the three star buttons (1, 3, 5) and say in the prompt that tapping a star rates and any message skips. There is no Skip button because it would cost one of the three stars.
 **Consequences**: A rider who wants 2 or 4 picks a neighbouring star or skips, so the average is coarse. If ratings ever drive a real decision, replace the buttons with a list (a WhatsApp list holds 10 rows, so all five stars plus Skip fit) rather than widening this one. Do not re-file this as a new issue - it is accepted as is.
+
+## D-043 - A driver sets his waiting spot from the driver app
+
+- Status: accepted
+- Date: 2026-12-16
+
+**Context**: D-021 gave a driver's base location to the office, because on WhatsApp a location message was the only way to move it and a driver could do it by accident. The driver PWA (D-022) added a screen where the driver, not the office, is the one who knows where he is waiting - and the office no longer has to take a call to move a pin. The app's plan already listed a waiting-spot update as not built.
+**Decision**: The driver app may set the waiting spot from the office's own places (town -> area -> place), via `POST /api/driver-app/waiting-spot`. The place must be active and in the driver's town; the server resolves its coordinates, never trusting a client-sent pin. This supersedes the base-location part of D-021 for the app only: the radius, approval and the WhatsApp flow are unchanged, and the office dashboard can still edit the base.
+**Consequences**: A driver can correct a wrong or stale spot himself, and matching uses a place the office mapped rather than a free pin. A driver with no town cannot set one (D-028 already requires a town at approval). Free-pin waiting spots and a drop pin remain unbuilt.

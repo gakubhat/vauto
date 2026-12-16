@@ -12,11 +12,13 @@ export function Account({
   driver,
   lang,
   onLang,
+  onWaitingSpot,
   onLogout,
 }: {
   driver: DriverMe;
   lang: Lang;
   onLang: (lang: Lang) => void;
+  onWaitingSpot: () => void;
   onLogout: () => void;
 }) {
   const [stats, setStats] = useState<DriverStats | null>(null);
@@ -94,6 +96,11 @@ export function Account({
           )}
         </>
       )}
+
+      <button className="primary" onClick={onWaitingSpot}>
+        {t('changeSpot', lang)}
+        {driver.base_text ? ` · ${driver.base_text}` : ''}
+      </button>
 
       <label className="lang-row">
         <span className="muted">{t('language', lang)}</span>

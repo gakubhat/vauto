@@ -8,6 +8,7 @@ export interface DriverMe {
   preferred_language: string;
   base_lat: number | null;
   base_lng: number | null;
+  base_text: string | null;
   radius_km: number;
   area_id: string | null;
 }
@@ -86,3 +87,35 @@ export const pollLogin = (pollToken: string) =>
   request<LoginStatus>(`/login/status?poll=${encodeURIComponent(pollToken)}`);
 
 export const logout = () => request<{ ok: true }>('/logout', { method: 'POST', body: '{}' });
+
+export interface WaitingArea {
+  id: string;
+  name: string;
+  name_kn: string | null;
+  sort_order: number;
+}
+
+export interface WaitingPlace {
+  id: string;
+  locality_id: string | null;
+  name: string;
+  name_kn: string | null;
+  lat: number;
+  lng: number;
+  sort_order: number;
+}
+
+export interface WaitingData {
+  town: { id: string; name: string; name_kn: string | null } | null;
+  localities: WaitingArea[];
+  places: WaitingPlace[];
+  waiting: { lat: number | null; lng: number | null; text: string | null };
+}
+
+export const getPlaces = () => request<WaitingData>('/places');
+
+export const setWaitingSpot = (landmarkId: string) =>
+  request<{ ok: boolean; base_lat: number; base_lng: number; base_text: string }>('/waiting-spot', {
+    method: 'POST',
+    body: JSON.stringify({ landmark_id: landmarkId }),
+  });

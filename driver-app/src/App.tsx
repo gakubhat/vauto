@@ -7,6 +7,7 @@ import { InstallHint } from './InstallHint';
 import { Jobs } from './Jobs';
 import { JobsMap } from './JobsMap';
 import { Login } from './Login';
+import { WaitingSpot } from './WaitingSpot';
 
 /** Line icons, drawn inline: no icon font, no extra request. */
 function TabIcon({ name }: { name: Tab }) {
@@ -59,6 +60,8 @@ export function App() {
   const [driver, setDriver] = useState<DriverMe | null | undefined>(undefined);
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [tab, setTab] = useState<Tab>('jobs');
+  // The waiting-spot picker opens inside the Account tab, like a detail page.
+  const [spotOpen, setSpotOpen] = useState(false);
   // Shared between the Jobs list and the map, so a pin opens the same detail.
   // `from` remembers the tab it was opened on, so Back returns there.
   const [openJob, setOpenJob] = useState<{ id: string; from: Tab } | null>(null);
@@ -158,11 +161,19 @@ export function App() {
             onOpen={(id) => openJobFrom(id, 'map')}
           />
         )}
-        {tab === 'account' && (
+        {tab === 'account' && spotOpen && (
+          <WaitingSpot
+            lang={lang}
+            onBack={() => setSpotOpen(false)}
+            onSaved={refresh}
+          />
+        )}
+        {tab === 'account' && !spotOpen && (
           <Account
             driver={driver}
             lang={lang}
             onLang={setChosen}
+            onWaitingSpot={() => setSpotOpen(true)}
             onLogout={() => {
               void logout().finally(() => {
                 setJobs(null);
@@ -182,6 +193,7 @@ export function App() {
             onClick={() => {
               // Leaving a detail by tab drops it; Back afterwards is a no-op.
               setOpenJob(null);
+              setSpotOpen(false);
               setTab(key);
             }}
           >

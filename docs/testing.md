@@ -338,6 +338,7 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | `flows/approval-town.test.ts` | Approval without a town is refused (400) and the driver stays out of the pool; town set, then approved, and he is dispatched |
 | `flows/city-and-landmarks.test.ts` | Rider town step at signup, place pickup (paging forward and back, a typed pickup re-offering the list), a shared pin outside the town re-prompted, a pin in another town offered as a switch, and Not listed recording interest without a trip |
 | `flows/place-picker.test.ts` | The picker at both steps: town level vs an area, walking town -> areas -> area -> back, five a page, no Send Location at drop, an empty area still usable at drop (area-only trip), a stale tap refused, recent-first order, a session reset mid-picker, and a did-you-mean Yes/No |
+| `flows/driver-app-waiting.test.ts` | The driver app waiting spot through its router: only his town's active places are listed, setting one updates his base but not his radius, and a foreign, hidden or unknown place id is refused |
 | `flows/place-names.test.ts` | A lead names places in the driver's language, falls back to the snapshot when a place is hidden, an area-only lead says "(area)" with no distance, and the driver app lists it without a drop pin |
 | `flows/rider-menu.test.ts` | The menu is always reachable: a greeting during booking drops the half-built booking, and changing language shows the menu again in the new language |
 
