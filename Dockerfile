@@ -17,6 +17,16 @@ RUN npm ci
 COPY admin/ ./
 RUN npm run build
 
+# ── 1b. Driver PWA ─────────────────────────────────────────────────────
+# Its own vite config writes to ../server/public/driver, which is a repo path,
+# not an image path - so build to dist here and copy it under /app/public.
+FROM node:22-bookworm-slim AS driver
+WORKDIR /driver
+COPY driver-app/package.json driver-app/package-lock.json ./
+RUN npm ci
+COPY driver-app/ ./
+RUN npx vite build --outDir dist
+
 # ── 2. Server build ────────────────────────────────────────────────────
 FROM node:22-bookworm-slim AS server
 WORKDIR /server
@@ -34,10 +44,11 @@ WORKDIR /app
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
-# dist, plus the dashboard. src/index.ts serves the UI from ../public, which
-# resolves to /app/public here (__dirname is /app/dist).
+# dist, plus the dashboard (/) and the driver PWA (/driver/). src/index.ts
+# serves the UI from ../public, which resolves to /app/public here.
 COPY --from=server /server/dist ./dist
 COPY --from=admin /admin/dist ./public
+COPY --from=driver /driver/dist ./public/driver
 
 # config.ts loads ../.env relative to the working directory (the repo root in
 # development). In the image the working directory is /app, so no .env exists
