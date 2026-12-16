@@ -3,7 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { compressImage, getDriver, getTowns, patchDriver, recordSubscription, requestDriverKyc, setApproval, setDriverRole, uploadDriverKyc } from './api';
 import { DeleteUserButton } from './DeleteUserButton';
 import { KycImage } from './KycImage';
-import { TownMap } from './Map';
+import { TownMapV2 as TownMap } from './MapV2';
 import { RecoverPanel } from './RecoverPanel';
 
 interface DriverDetailData {

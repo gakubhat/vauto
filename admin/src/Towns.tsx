@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createTown, getTownInterest, getTowns, patchTown } from './api';
 import { ActionNote, Notice, useApi } from './ui';
-import { TownMap } from './Map';
+import { TownMapV2 as TownMap } from './MapV2';
 
 interface Town {
   id: string;

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { getAreas, getDriverStats, getFunnel, getTowns } from './api';
 import { Notice, useApi, useAreaScope, type Town } from './ui';
-import { SupplyDemandMap } from './Map';
+import { SupplyDemandMapV2 as SupplyDemandMap } from './MapV2';
 
 interface Funnel {
   trips: number;

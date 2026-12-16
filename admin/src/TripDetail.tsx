@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { getTrip, setTripStatus } from './api';
 import { Notice, useApi } from './ui';
-import { CoverageMap, type ExtraPin } from './Map';
+import { CoverageMapV2 as CoverageMap, type ExtraPinV2 as ExtraPin } from './MapV2';
 
 interface TripDetailData {
   id: string;

@@ -3,6 +3,11 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  // MapLibre loads its worker as a module worker; Vite's default IIFE worker
+  // output broke under minification ("e is not defined").
+  worker: { format: 'es' },
+  // esbuild's minifier broke the MapLibre worker ("e is not defined"); terser does not.
+  build: { minify: 'terser' },
   server: {
     port: 5173,
     // /api is proxied to the API server. Point it at the deployed app to work

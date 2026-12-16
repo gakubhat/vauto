@@ -16,7 +16,7 @@ import {
   patchTown,
   type TownFileSummary,
 } from './api';
-import { TownMap, TownPlacesMap } from './Map';
+import { TownMapV2 as TownMap, TownPlacesMapV2 as TownPlacesMap } from './MapV2';
 import { ActionNote, Notice, useApi } from './ui';
 
 interface Town {
