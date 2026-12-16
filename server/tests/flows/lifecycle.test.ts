@@ -11,6 +11,7 @@ import {
   findButtonId,
   messageLog,
   messagesSince,
+  messagesTo,
   postTrip,
   renderLog,
   riderStep,
@@ -81,6 +82,9 @@ describe('ride lifecycle', () => {
 
     // Driver arrives and enters the OTP.
     await driverStep(DRIVER_B_PHONE, { text: 'arrived' });
+    // UX-040: the code prompt repeats the rider's number, alone on its line.
+    const arrivedPrompt = messagesTo(DRIVER_B_PHONE).slice(-1)[0];
+    expect(bodyOf(arrivedPrompt).split('\n')).toContain(RIDER_PHONE);
     const { data: otp } = await supabaseAdmin
       .from('trip_otps')
       .select('code')
@@ -98,6 +102,12 @@ describe('ride lifecycle', () => {
     // Driver marks done, rider confirms.
     await driverStep(DRIVER_B_PHONE, { text: 'DONE' });
     expect((await stateOf(RIDER_PHONE))?.state).toBe('awaiting_completion_confirm');
+    // UX-039: the driver hears the trip is over and what he is owed - not the
+    // rider-facing "say Hi" card, and no rating prompt.
+    const driverDone = messagesTo(DRIVER_B_PHONE).slice(-1)[0];
+    expect(bodyOf(driverDone)).toContain('₹70');
+    expect(bodyOf(driverDone)).not.toMatch(/rate|star/i);
+    expect((await stateOf(DRIVER_B_PHONE))?.state).toBe('idle');
 
     await riderStep({ text: 'confirm_yes' });
     expect((await getTrip(tripId))?.status).toBe('completed');

@@ -9,7 +9,7 @@ A number that exists in neither `riders` nor `drivers` gets role-selection butto
 | Step | State | Prompt | Stored |
 |---|---|---|---|
 | 1 | `awaiting_name` | "What's your name?" | `riders.name` |
-| 2 | `awaiting_city` | "Which town are you in?" - a list of active towns, **Not listed** last. **Only when there are two or more**: one active town is assigned silently, none skips the step | `riders.area_id` |
+| 2 | `awaiting_city` | "Which town are you in?" - a list of active towns, **Not listed** last. **Only when there are two or more**: with one active town it is assigned silently and with none the step is skipped, both going straight to `idle` | `riders.area_id` |
 | 3 | `idle` | Menu: Book an auto / Change city / Help / Language | — |
 
 Step 3 is skippable. Tapping **Not listed** on step 2 records a `town_interest` row before asking for an optional town name, and never starts a booking. Home location later enables a one-tap booking (*"auto to home"* / *"auto from home"*).
@@ -19,7 +19,7 @@ Step 3 is skippable. Tapping **Not listed** on step 2 records a `town_interest` 
 | State | Meaning | Exits |
 |---|---|---|
 | `awaiting_role` | New number, no role yet | `role_rider` → `awaiting_name` |
-| `awaiting_name` | Signup step 1 | any text → `awaiting_city` |
+| `awaiting_name` | Signup step 1 | any text → `awaiting_city` when there is a town to choose; `idle` when one town is assigned silently or none is configured (D-010) |
 | `awaiting_city` | Signup step 2 / Change city — pick a town, or Not listed | `city_{areaId}` → `idle` (stored on the rider); `city_not_listed` → `awaiting_town_name` (interest stored first); anything else → re-prompt |
 | `awaiting_town_name` | Not listed: optional town name | any text or `skip_town_name` → `idle`. Stored for planning only, never routed |
 | `awaiting_city_switch` | A shared pin fell in another town | `switch_city_yes` → `awaiting_drop_location` (town changed, pin kept); `switch_city_no` or anything else → `awaiting_pickup_location` |
@@ -71,7 +71,8 @@ stateDiagram-v2
     awaiting_language --> awaiting_language : anything else - re-prompt
     awaiting_role --> awaiting_name : taps Rider
     awaiting_role --> awaiting_role : anything else - re-prompt
-    awaiting_name --> awaiting_city : types a name
+    awaiting_name --> awaiting_city : types a name - when there is a town to choose
+    awaiting_name --> idle : types a name - one town is assigned silently, or none is configured D-010
     awaiting_city --> idle : picks a town - stored on the rider
     awaiting_city --> awaiting_town_name : taps Not listed - interest recorded first
     awaiting_city --> awaiting_city : unknown or stale town - re-prompt

@@ -278,6 +278,35 @@ describe('callable numbers', () => {
   });
 });
 
+describe('driver copy', () => {
+  it('the quote hint names what the Quote button does', () => {
+    for (const lang of LANGS) {
+      const hint = t('quote_hint', lang);
+      expect(hint, lang).toContain(t('quote_btn', lang));
+      expect(hint, lang).toContain(lang === 'kannada' ? 'ಮೊತ್ತ' : 'amount');
+      expect(hint, lang).toContain('70');
+    }
+  });
+
+  it('the code prompt repeats the rider number alone on its line, and omits it cleanly', () => {
+    const PHONE = '+919876543210';
+    for (const lang of LANGS) {
+      expect(bodyOf(tpl.askOtp(lang, PHONE)).split('\n'), lang).toContain(PHONE);
+      expect(bodyOf(tpl.askOtp(lang)), lang).not.toMatch(/call:/i);
+    }
+  });
+
+  it('the driver completion names the fare and never the rider post-trip copy', () => {
+    for (const lang of LANGS) {
+      const withFare = bodyOf(tpl.driverComplete(lang, 7000));
+      expect(withFare, lang).toContain(formatRupees(7000));
+      expect(withFare, lang).not.toBe(bodyOf(tpl.postComplete(lang)));
+      // No fare at hand: no dangling "Collect  from the rider."
+      expect(bodyOf(tpl.driverComplete(lang, null)), lang).not.toContain('  ');
+    }
+  });
+});
+
 describe('readable addresses', () => {
   const DISPLAY = '6th Block, Sir MV Layout, Bengaluru, Karnataka 560110, India';
 

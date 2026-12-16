@@ -384,6 +384,16 @@ const T: Record<string, Entry> = {
     en: 'Your documents were not approved. Please contact the office.',
     kn: 'ನಿಮ್ಮ ದಾಖಲೆಗಳು ಅನುಮೋದನೆ ಆಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಕಛೇರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ.',
   },
+  // The driver just dropped a rider - not a new customer. Name the fare he is
+  // owed (offline, rider -> driver) and stay short (UX-039).
+  driver_trip_done: {
+    en: '*Trip finished* - thanks!\n\nYou can take new trips.',
+    kn: '*ಪ್ರಯಾಣ ಮುಗಿಯಿತು* - ಧನ್ಯವಾದ!\n\nನೀವು ಹೊಸ ಪ್ರಯಾಣ ತೆಗೆದುಕೊಳ್ಳಬಹುದು.',
+  },
+  collect_fare: {
+    en: 'Collect {fare} from the rider.',
+    kn: 'ಪ್ರಯಾಣಿಕರಿಂದ {fare} ಸಂಗ್ರಹಿಸಿ.',
+  },
   post_complete: {
     en: 'Thanks for using VAuto! Just say Hi when you need another auto. Or say Language / ಭಾಷೆ to switch.',
     kn: 'ವಿಆಟೋ ಬಳಸಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದ! ಮತ್ತೆ ಆಟೋ ಬೇಕಾದಾಗ "ಹಾಯ್" ಅಥವಾ "Hi" ಎಂದು ಕಳುಹಿಸಿ. ಭಾಷೆ ಬದಲಾಯಿಸಲು "ಭಾಷೆ" ಎಂದು ಕಳುಹಿಸಿ.',
@@ -413,7 +423,12 @@ const T: Record<string, Entry> = {
     kn: 'ವಿಆಟೋಗೆ ಸ್ವಾಗತ!\n\nನಿಮ್ಮ ಸೆಟಪ್ ಪೂರ್ಣಗೊಳಿಸಲು ನಮ್ಮ ಕಛೇರಿ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತದೆ. ಅನುಮೋದನೆಯ ನಂತರ ಪ್ರಯಾಣ ವಿನಂತಿಗಳು ಇಲ್ಲಿಗೆ ಬರುತ್ತವೆ:\n• ಆರಂಭದಲ್ಲಿ ದಿನಕ್ಕೆ ಕೆಲವು; ಪ್ರಯಾಣಿಕರು ಹೆಚ್ಚಾದಂತೆ ಹೆಚ್ಚು.\n• ಬೆಲೆ ಹೇಳಲು ವಿನಂತಿಯ ಮೇಲೆ *ಬೆಲೆ ಹೇಳಿ* ಒತ್ತಿ ಅಥವಾ 70 ಎಂಬಂತೆ ನಿಮ್ಮ ಬೆಲೆ ಕಳುಹಿಸಿ.\n• ಪ್ರಯಾಣಿಕರು ಒಬ್ಬ ಚಾಲಕನನ್ನು ಆರಿಸುತ್ತಾರೆ. ನೀವು ಆಯ್ಕೆಯಾದರೆ ಪ್ರಯಾಣ, ಪಿಕಪ್ ಸ್ಥಳ ಮತ್ತು ಪ್ರಯಾಣಿಕರ ಫೋನ್ ಸಂಖ್ಯೆ ಸಿಗುತ್ತದೆ. 4 ಅಂಕಿಯ ಕೋಡ್ ಪ್ರಯಾಣಿಕರ ಬಳಿ ಇರುತ್ತದೆ - ಅದನ್ನು ಕೇಳಿ ಇಲ್ಲಿ ಕಳುಹಿಸಿದರೆ ಪ್ರಯಾಣ ಆರಂಭವಾಗುತ್ತದೆ.\n\nಈ ಚಾಟ್ ತೆರೆದಿಡಿ - ನಾವು ನಿಮ್ಮನ್ನು ಇಲ್ಲಿಯೇ ಸಂಪರ್ಕಿಸುತ್ತೇವೆ.',
   },
   quote_btn: { en: 'Quote', kn: 'ಬೆಲೆ ಹೇಳಿ' },
-  quote_hint: { en: 'Click "Quote" or just reply with your price, like 70.', kn: '"ಬೆಲೆ ಹೇಳಿ" ಒತ್ತಿ ಅಥವಾ ನಿಮ್ಮ ಬೆಲೆಯನ್ನೇ ಕಳುಹಿಸಿ, ಉದಾ 70.' },
+  // Names the button's effect (it asks for an amount) and the shortcut, so the
+  // two paths do not read as two different things (UX-037).
+  quote_hint: {
+    en: 'Tap Quote and send your amount - or just reply with your price, like 70.',
+    kn: '"ಬೆಲೆ ಹೇಳಿ" ಒತ್ತಿ ನಿಮ್ಮ ಮೊತ್ತ ಕಳುಹಿಸಿ - ಅಥವಾ ನಿಮ್ಮ ಬೆಲೆಯನ್ನೇ ಉತ್ತರಿಸಿ, ಉದಾ 70.',
+  },
   quote_tap_button: {
     en: 'You have more than one trip waiting - tap Quote on the one you want.',
     kn: 'ಒಂದಕ್ಕಿಂತ ಹೆಚ್ಚು ಪ್ರಯಾಣ ಕಾಯುತ್ತಿವೆ - ಯಾವುದಕ್ಕೆ ಬೆಲೆ ಹೇಳಬೇಕೋ ಅದರ ಮೇಲೆ "ಬೆಲೆ ಹೇಳಿ" ಒತ್ತಿ.',
@@ -466,7 +481,16 @@ const T: Record<string, Entry> = {
     kn: '*{name}* ನಿಮ್ಮ ಕಡೆ ಹೊರಟಿದ್ದಾರೆ.\nಆಟೋ *{vehicle}*',
   },
   arrived_btn: { en: "I've arrived", kn: 'ನಾನು ಬಂದಿದ್ದೇನೆ' },
-  ask_otp: { en: 'Ask the rider for the 4-digit code and send it.', kn: 'ಪ್ರಯಾಣಿಕರಿಂದ 4 ಅಂಕಿಯ ಕೋಡ್ ಕೇಳಿ ಕಳುಹಿಸಿ.' },
+  // The rider was sent the code too, and the driver may be standing at the
+  // pickup with an unresponsive rider - say both (UX-040).
+  ask_otp: {
+    en: 'Ask the rider for the 4-digit code and send it. We sent the code to her too.',
+    kn: 'ಪ್ರಯಾಣಿಕರಿಂದ 4 ಅಂಕಿಯ ಕೋಡ್ ಕೇಳಿ ಕಳುಹಿಸಿ. ಕೋಡ್ ಅವರಿಗೂ ಕಳುಹಿಸಿದ್ದೇವೆ.',
+  },
+  ask_otp_call: {
+    en: 'If she does not reply, call:\n{phone}',
+    kn: 'ಉತ್ತರ ಬಾರದಿದ್ದರೆ ಕರೆ ಮಾಡಿ:\n{phone}',
+  },
   otp_ok: { en: 'Trip started.', kn: 'ಪ್ರಯಾಣ ಆರಂಭವಾಗಿದೆ.' },
   otp_wrong: { en: 'Wrong code. Try again.', kn: 'ತಪ್ಪಾದ ಕೋಡ್. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' },
   otp_blocked: {

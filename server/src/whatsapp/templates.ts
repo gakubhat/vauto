@@ -883,8 +883,21 @@ export function driverNoShow(lang: Lang): OutMessage {
   };
 }
 
-export function askOtp(lang: Lang): OutMessage {
-  return { kind: 'text', body: t('ask_otp', lang) };
+/**
+ * The code prompt. With the rider's number it repeats it alone on its own line
+ * (clients auto-link that) so a driver at the pickup can call her - never as an
+ * empty "call:" line when there is no number.
+ */
+export function askOtp(lang: Lang, riderPhone?: string | null): OutMessage {
+  const call = riderPhone ? `\n\n${t('ask_otp_call', lang, { phone: riderPhone })}` : '';
+  return { kind: 'text', body: t('ask_otp', lang) + call };
+}
+
+/** What a driver reads after dropping the rider: the trip is over, this is owed. */
+export function driverComplete(lang: Lang, farePaise?: number | null): OutMessage {
+  const fare =
+    farePaise != null ? `\n\n${t('collect_fare', lang, { fare: formatRupees(farePaise as Paise) })}` : '';
+  return { kind: 'text', body: t('driver_trip_done', lang) + fare };
 }
 
 /** Carries the DONE button: the driver must be able to end the trip

@@ -53,7 +53,12 @@
       {
         "from": "awaiting_name",
         "to": "awaiting_city",
-        "action": "types a name"
+        "action": "types a name - when there is a town to choose"
+      },
+      {
+        "from": "awaiting_name",
+        "to": "idle",
+        "action": "types a name - one town is assigned silently, or none is configured (D-010)"
       },
       {
         "from": "awaiting_city",
@@ -523,6 +528,26 @@
         "from": "idle",
         "to": "awaiting_cancel_confirm",
         "action": "types cancel with an active trip"
+      },
+      {
+        "from": "idle",
+        "to": "en_route",
+        "action": "taps On the way on an assigned trip"
+      },
+      {
+        "from": "idle",
+        "to": "awaiting_ride_otp",
+        "action": "taps I have arrived, or sends the code"
+      },
+      {
+        "from": "idle",
+        "to": "trip_assigned",
+        "action": "anything else on an assigned trip - shows the start prompt"
+      },
+      {
+        "from": "idle",
+        "to": "ride_in_progress",
+        "action": "anything else on a started trip - shows the DONE prompt"
       },
       {
         "from": "awaiting_cancel_confirm",

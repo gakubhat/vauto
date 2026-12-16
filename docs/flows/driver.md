@@ -104,6 +104,10 @@ stateDiagram-v2
     awaiting_ride_otp --> awaiting_ride_otp : ten wrong attempts - locked every message is refused until the office resets the session
     ride_in_progress --> ride_in_progress : anything else - send DONE
     idle --> awaiting_cancel_confirm : types cancel with an active trip
+    idle --> en_route : taps On the way on an assigned trip
+    idle --> awaiting_ride_otp : taps I have arrived, or sends the code
+    idle --> trip_assigned : anything else on an assigned trip - shows the start prompt
+    idle --> ride_in_progress : anything else on a started trip - shows the DONE prompt
     awaiting_cancel_confirm --> awaiting_cancel_reason : taps Yes - asked for a reason
     awaiting_cancel_confirm --> trip_assigned : taps No
     idle --> awaiting_language : types language

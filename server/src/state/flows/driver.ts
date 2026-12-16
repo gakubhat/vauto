@@ -236,7 +236,7 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
       return sendD(phone, tpl.otpBlocked(lang, (await getSettings()).helpline), state, trip.id);
     }
     const m = OTP_RE.exec(text);
-    if (!m) return sendD(phone, tpl.askOtp(lang), state, trip.id);
+    if (!m) return askRiderCode(phone, lang, state, trip);
     const { data: otp } = await supabaseAdmin
       .from('trip_otps')
       .select('code')
@@ -296,7 +296,7 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
       // Drop his session out of the trip states so new leads reach him
       // immediately. No rating of the rider: nothing reads a rider's rating.
       await resetSession(phone, { state: 'idle', role: 'driver' });
-      await sendD(phone, tpl.postComplete(lang), 'idle', trip.id);
+      await sendD(phone, tpl.driverComplete(lang, trip.quoted_amount_paise), 'idle', trip.id);
 
       // Tell the rider the ride ended; the completion prompt carries both the
       // rating path (Yes) and the dispute path (No).
@@ -326,7 +326,7 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
     }
     if (text === 'cancel_no' && trip) {
       await upsertSession(phone, { state: 'trip_assigned' });
-      return sendD(phone, tpl.askOtp(lang), 'trip_assigned', trip.id);
+      return askRiderCode(phone, lang, 'trip_assigned', trip);
     }
     return sendD(phone, tpl.cancelConfirm(lang), state, trip?.id ?? null);
   }
@@ -381,7 +381,7 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
         await upsertSession(phone, { state: 'en_route' });
         return sendD(phone, tpl.askArrived(lang, activeTrip.id), 'en_route', activeTrip.id);
       }
-      return sendD(phone, tpl.askOtp(lang), state, activeTrip.id);
+      return askRiderCode(phone, lang, state, activeTrip);
     }
 
     if (text.startsWith('arrived_') || text === 'arrived') {
@@ -429,7 +429,7 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
           { tripId: activeTrip.id },
         );
       }
-      return sendD(phone, tpl.askOtp(lang), 'awaiting_ride_otp', activeTrip.id);
+      return askRiderCode(phone, lang, 'awaiting_ride_otp', activeTrip);
     }
     if (text === 'cancel' || text.startsWith('cancel_trip_')) {
       await upsertSession(phone, { state: 'awaiting_cancel_confirm' });
@@ -590,6 +590,12 @@ async function finalizeDriverCancel(
   await sendD(phone, tpl.driverCancelled(lang), 'idle');
 }
 
+
+/** The code prompt, with the rider's number when we have it (UX-040). */
+async function askRiderCode(phone: string, lang: Lang, state: string, trip: Trip): Promise<void> {
+  const rider = await getRiderById(trip.rider_id);
+  await sendD(phone, tpl.askOtp(lang, rider?.phone), state, trip.id);
+}
 
 /** A separate message: a URL button cannot share a message with reply buttons. */
 async function sendNavigation(
