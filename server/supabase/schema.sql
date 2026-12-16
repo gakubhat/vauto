@@ -30,6 +30,7 @@ CREATE TYPE cancelled_by_type AS ENUM ('rider', 'driver', 'office', 'system');
 -- last. Every table created below MUST be listed here, or a re-run collides.
 DROP TABLE IF EXISTS town_interest CASCADE;
 DROP TABLE IF EXISTS landmarks CASCADE;
+DROP TABLE IF EXISTS localities CASCADE;
 DROP TABLE IF EXISTS service_areas CASCADE;
 DROP TABLE IF EXISTS bot_messages CASCADE;
 DROP TABLE IF EXISTS events CASCADE;
@@ -67,6 +68,22 @@ CREATE TABLE service_areas (
 
 CREATE INDEX idx_areas_active ON service_areas(active);
 
+-- A named part of a town ("Kalyan Nagar"), used to group landmarks and to give
+-- a pin a human name. No boundary: it is a label, not a shape, so a locality
+-- can never disagree with the town circle. Landmarks may sit directly under the
+-- town (locality_id null) or under one of these.
+CREATE TABLE localities (
+  id UUID PRIMARY KEY,
+  area_id UUID NOT NULL REFERENCES service_areas(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  name_kn TEXT,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_localities_area ON localities(area_id) WHERE active;
+
 CREATE TABLE riders (
   id UUID PRIMARY KEY,
   phone VARCHAR(20) NOT NULL UNIQUE,
@@ -87,6 +104,8 @@ CREATE TABLE riders (
 CREATE TABLE landmarks (
   id UUID PRIMARY KEY,
   area_id UUID NOT NULL REFERENCES service_areas(id) ON DELETE CASCADE,
+  -- null = a town-level place, shown without choosing a locality
+  locality_id UUID REFERENCES localities(id) ON DELETE SET NULL,
   name TEXT NOT NULL,
   name_kn TEXT,
   lat DOUBLE PRECISION NOT NULL,
@@ -97,6 +116,7 @@ CREATE TABLE landmarks (
 );
 
 CREATE INDEX idx_landmarks_area ON landmarks(area_id) WHERE active;
+CREATE INDEX idx_landmarks_locality ON landmarks(locality_id) WHERE active;
 
 -- Demand for towns not yet launched. A rider tapping "Not listed" writes a row
 -- before typing anything; the optional town name is kept for planning only and
