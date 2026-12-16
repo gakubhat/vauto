@@ -152,37 +152,70 @@ export function outsideCity(lang: Lang, city: string): OutMessage {
   return { kind: 'text', body: t('outside_city', lang, { city }) };
 }
 
-export interface LandmarkOption {
+export interface PlaceOption {
   id: string;
   name: string;
+  description?: string;
+}
+
+export interface PlacePickerOptions {
+  step: 'pickup' | 'drop';
+  view: 'town' | 'areas' | 'area';
+  places: PlaceOption[];
+  /** Town-level page only: the town has localities, so "Choose area" is shown. */
+  hasAreas: boolean;
+  hasMore: boolean;
+  hasPrev: boolean;
+  /** Area view: the locality being browsed. */
+  localityName?: string;
 }
 
 /**
- * Pickup choices for a town. WhatsApp caps a list at 10 rows, so the last two
- * rows are reserved for More places (when there is another page) and Share my
- * location - which opens the native location picker as a second bubble,
- * because a location request cannot carry buttons.
+ * The rider's place picker, one list per question. WhatsApp caps a list at 10
+ * rows, so a page is 5 places and the rest are navigation: More/Previous,
+ * Choose area (or Back), Share my location (pickup only), Cancel.
  */
-export function landmarkList(
-  lang: Lang,
-  places: LandmarkOption[],
-  opts: { hasMore: boolean; hasPrev: boolean },
-): OutMessage {
-  const rows: Array<{ id: string; title: string }> = places.map((p) => ({
-    id: `landmark_${p.id}`,
-    title: p.name,
-  }));
-  if (opts.hasMore) rows.push({ id: 'more_places', title: t('more_places', lang) });
-  if (opts.hasPrev) rows.push({ id: 'prev_places', title: t('prev_places', lang) });
-  rows.push({ id: 'share_my_location', title: t('share_my_location', lang) });
-  // Always a way out: the list is also what a typed pickup falls back to, and
-  // that path used to carry a Cancel button.
+export function placeList(lang: Lang, opts: PlacePickerOptions): OutMessage {
+  const rows: Array<{ id: string; title: string; description?: string }> = [];
+  let body: string;
+  let button = t('open_places', lang);
+  let title: string;
+
+  if (opts.view === 'areas') {
+    body = t('choose_area', lang);
+    button = t('open_areas', lang);
+    title = t('choose_area_title', lang);
+    rows.push(...opts.places.map((a) => ({ id: `area_${a.id}`, title: a.name })));
+    if (opts.hasMore) rows.push({ id: 'more_places', title: t('more_places', lang) });
+    if (opts.hasPrev) rows.push({ id: 'prev_places', title: t('prev_places', lang) });
+    rows.push({ id: 'back_to_town', title: t('back', lang) });
+  } else if (opts.view === 'area') {
+    const area = opts.localityName ?? '';
+    body = t('places_in_area', lang, { area });
+    title = area;
+    rows.push(...opts.places.map((p) => ({ id: `landmark_${p.id}`, title: p.name, description: p.description })));
+    if (opts.hasMore) rows.push({ id: 'more_places', title: t('more_places', lang) });
+    if (opts.hasPrev) rows.push({ id: 'prev_places', title: t('prev_places', lang) });
+    rows.push({ id: 'back_to_areas', title: t('back_to_areas', lang) });
+    if (opts.step === 'drop') {
+      rows.push({ id: 'use_area', title: t('use_area', lang, { area }).slice(0, 24) });
+    }
+  } else {
+    body = opts.step === 'pickup' ? t('choose_place', lang) : t('choose_drop_place', lang);
+    title = opts.step === 'pickup' ? t('choose_place_title', lang) : t('choose_drop_title', lang);
+    rows.push(...opts.places.map((p) => ({ id: `landmark_${p.id}`, title: p.name, description: p.description })));
+    if (opts.hasMore) rows.push({ id: 'more_places', title: t('more_places', lang) });
+    if (opts.hasPrev) rows.push({ id: 'prev_places', title: t('prev_places', lang) });
+    if (opts.hasAreas) rows.push({ id: 'choose_area', title: t('choose_area', lang) });
+    if (opts.step === 'pickup') rows.push({ id: 'share_my_location', title: t('share_my_location', lang) });
+  }
+  // Always a way out: the list is also what a typed step falls back to.
   rows.push({ id: 'cancel_booking', title: t('cancel_booking', lang) });
   return {
     kind: 'list',
-    body: t('choose_place', lang),
-    button: t('open_places', lang),
-    sections: [{ title: t('choose_place_title', lang), rows: rows.slice(0, 10) }],
+    body,
+    button,
+    sections: [{ title, rows: rows.slice(0, 10) }],
   };
 }
 
@@ -225,9 +258,56 @@ export function needLocation(lang: Lang): OutMessage {
   return { kind: 'location_request', body: t('need_location', lang) };
 }
 
+/**
+ * "Did you mean X?" for one strong match. The id is carried on the button, so
+ * the rider's tap resolves the same place without another lookup key; the
+ * name shown is already in the rider's language.
+ */
+export function didYouMean(
+  lang: Lang,
+  kind: 'place' | 'area',
+  id: string,
+  name: string,
+): OutMessage {
+  return {
+    kind: 'buttons',
+    body: t('did_you_mean', lang, { name }),
+    buttons: [
+      { id: `${kind}_yes_${id}`, title: t('yes_that_one', lang).slice(0, 20) },
+      { id: 'place_no', title: t('no_keep_typing', lang).slice(0, 20) },
+    ],
+  };
+}
+
+/** Several plausible matches: a short list plus "keep what I typed". */
+export function placeSuggestions(
+  lang: Lang,
+  rows: Array<{ id: string; kind: string; name: string }>,
+): OutMessage {
+  return {
+    kind: 'list',
+    body: t('which_place', lang),
+    button: t('open_places', lang),
+    sections: [
+      {
+        title: t('pick_one', lang),
+        rows: [
+          ...rows.map((r) => ({ id: `${r.kind}_pick_${r.id}`, title: r.name })),
+          { id: 'place_no', title: t('keep_typed', lang) },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * The drop step's text prompt. It is not a location request: the drop may be a
+ * place, an area or typed text, and Send Location was removed from this step
+ * (D6). A rider who sends a location anyway is still accepted.
+ */
 export function askDrop(lang: Lang): OutMessage {
   return {
-    kind: 'location_request',
+    kind: 'text',
     body: `${t('ask_drop', lang)}\n\n${t('location_hint_type', lang)}`,
   };
 }

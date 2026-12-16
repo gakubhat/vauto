@@ -67,8 +67,8 @@ Build and run everything with `npm run build:all` (see `docs/local-setup.md`).
 | Help | `/help` | Open help requests, oldest first — phone, waiting time, last messages, **Mark handled**. "Open only" toggle |
 | Sessions | `/sessions` | Live `conversation_sessions` — **the state-machine debugger**. Filter, see stuck rows badged, and **Reset** any one of them inline |
 | Recover | `/recover/:phone` | Diagnosis for one phone in plain language, plus reset / delete-session. Linked from Sessions and both detail pages |
-| Towns | `/cities` | Each town (name, Kannada name, centre, radius, active), and the towns riders asked for that we do not serve yet. **Edit** opens the town's centre and radius on a map - click to move the centre, drag the circle's edge to resize - with the number fields kept in sync for exact entry |
-| Landmarks | `/cities/:id/landmarks` | One town's landmarks: the list (and CSV import) on the left, every landmark plotted on the map on the right. Click the map to drop a new pin, or a pin/list row to rename, reorder, hide or delete it |
+| Towns | `/cities` | Each town (name, Kannada name, centre, radius, active), and the towns riders asked for that we do not serve yet. **Edit** opens the town's centre and radius on a map - click to move the centre, drag the circle's edge to resize - with the number fields kept in sync for exact entry. **Manage** opens the town page |
+| Town page | `/cities/:id` | One town, five sections: **Overview** (names, active, `place_snap_km`, the circle on a map), **Localities** (add/edit/hide/delete; a delete asks twice and states how many places move to town level; *Set pin* takes the next map click), **Places** (grouped town level first, then each locality; move a place with its group dropdown; hide a place used by trips, delete an unused one), **Map** (circle, locality centres, places coloured by group, a filter, click to drop a pin) and **Data** (export, templates, import - one file at a time). `/cities/:id/landmarks` redirects here |
 | Analytics | `/analytics` | Funnel (7 days), driver leaderboard and area demand (30 days) |
 | Settings | `/settings` | Editable configuration |
 
@@ -209,14 +209,20 @@ override* returns the phone to automatic resolution.
 | POST | `/help/:id/reopen` | Re-open a handled request |
 | GET | `/messages` | Chat history for a phone (`?phone=`) |
 | GET / PUT | `/settings` | Read and edit configuration |
-| GET | `/areas` | Towns (active and inactive) |
-| POST | `/areas` | Create a town: `{ name, name_kn?, centre_lat, centre_lng, radius_km, active? }` |
-| PATCH | `/areas/:id` | Edit a town's name, centre, radius or `active` |
-| GET | `/areas/:id/landmarks` | A town's landmarks, in display order |
-| POST | `/areas/:id/landmarks` | Add a landmark: `{ name, name_kn?, lat, lng, active?, sort_order? }` |
-| POST | `/areas/:id/landmarks/import` | Bulk-add from CSV: `{ csv }` with `name,name_kn,lat,lng,sort_order` (header optional, UTF-8 for Kannada). Returns `{ added, skipped, errors: [{ line, reason }] }` |
-| PATCH | `/landmarks/:id` | Edit a landmark |
-| DELETE | `/landmarks/:id` | Delete a landmark |
+| GET | `/areas` | Towns (active and inactive), each with `place_snap_km` |
+| POST | `/areas` | Create a town: `{ name, name_kn?, centre_lat, centre_lng, radius_km, place_snap_km?, active? }` |
+| PATCH | `/areas/:id` | Edit a town's name, centre, radius, `place_snap_km` or `active` |
+| GET | `/areas/:id/localities` | A town's localities (active and hidden), in display order |
+| POST | `/areas/:id/localities` | Add a locality: `{ name, name_kn?, centre_lat?, centre_lng?, active?, sort_order? }` - the pin is both or neither |
+| PATCH | `/localities/:id` | Edit a locality (same fields) |
+| DELETE | `/localities/:id` | Delete a locality. Its places move to town level (FK `SET NULL`); returns `{ ok, moved_places }` - the page asks a second time with that count |
+| GET | `/areas/:id/places` | Every place in the town with its `locality_id` and `trip_count` (the hide-or-delete signal) |
+| POST | `/areas/:id/places` | Add a place: `{ name, name_kn?, lat, lng, locality_id?, active?, sort_order? }` |
+| PATCH | `/landmarks/:id` | Edit a place, including `locality_id` (move group) and `active` (hide) |
+| DELETE | `/landmarks/:id` | Delete an unused place. `409 { error, trip_count }` when trips reference it - hide it instead |
+| GET | `/areas/:id/export` | `?file=towns\|localities\|places` - one CSV, id first, UTF-8 with a BOM |
+| GET | `/areas/:id/templates` | `?file=towns\|localities\|places\|readme` - a header-only template, or the shared README |
+| POST | `/areas/:id/import` | `{ file, csv }` - one file. Validated whole: `400 { error, errors: [{ line, reason }] }` writes nothing. Returns `{ file, added, updated, skipped, warnings, no_kannada }` |
 | GET | `/town-interest` | Towns riders asked for that we do not serve, with counts |
 | GET | `/analytics/funnel` | Stage-by-stage conversion |
 | GET | `/analytics/drivers` | Response-rate leaderboard (each row carries base location, radius and town for the supply map) |

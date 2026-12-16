@@ -84,9 +84,12 @@ export interface Trip {
   area_id: string | null;
   status: 'open' | 'assigned' | 'arrived' | 'in_progress' | 'completed' | 'cancelled' | 'expired' | 'disputed' | 'unconfirmed';
   pickup_landmark_id: string | null;
+  pickup_locality_id: string | null;
   pickup_lat: number | null;
   pickup_lng: number | null;
   pickup_text: string | null;
+  drop_landmark_id: string | null;
+  drop_locality_id: string | null;
   drop_lat: number | null;
   drop_lng: number | null;
   drop_text: string | null;
@@ -326,18 +329,64 @@ export interface ServiceArea {
   centre_lat: number;
   centre_lng: number;
   radius_km: number;
+  /** Numeric comes back as a string from PostgREST; always Number() it. */
+  place_snap_km: number | string;
   active: boolean;
+}
+
+export interface Locality {
+  id: string;
+  area_id: string;
+  name: string;
+  name_kn: string | null;
+  centre_lat: number | null;
+  centre_lng: number | null;
+  active: boolean;
+  sort_order: number;
 }
 
 export interface Landmark {
   id: string;
   area_id: string;
+  locality_id: string | null;
   name: string;
   name_kn: string | null;
   lat: number;
   lng: number;
   active: boolean;
   sort_order: number;
+}
+
+/** A town's localities the rider may pick from, in display order. */
+export async function listLocalities(areaId: string): Promise<Locality[]> {
+  const { data } = await supabaseAdmin
+    .from('localities')
+    .select('*')
+    .eq('area_id', areaId)
+    .eq('active', true)
+    .order('sort_order')
+    .order('name');
+  return (data ?? []) as Locality[];
+}
+
+/**
+ * Place ids this rider used recently, newest first. Recent-first ordering is
+ * derived from her own trips, so it needs no extra table or column.
+ */
+export async function recentPlaceIds(riderId: string, trips = 8): Promise<string[]> {
+  const { data } = await supabaseAdmin
+    .from('trips')
+    .select('pickup_landmark_id, drop_landmark_id, created_at')
+    .eq('rider_id', riderId)
+    .order('created_at', { ascending: false })
+    .limit(trips);
+  const seen: string[] = [];
+  for (const row of (data ?? []) as Array<{ pickup_landmark_id: string | null; drop_landmark_id: string | null }>) {
+    for (const id of [row.drop_landmark_id, row.pickup_landmark_id]) {
+      if (id && !seen.includes(id)) seen.push(id);
+    }
+  }
+  return seen;
 }
 
 /** Areas a rider may pick from. `includeId` keeps a rider's own town in the
@@ -385,6 +434,16 @@ export async function areaAtPoint(lat: number, lng: number): Promise<string | nu
     return null;
   }
   return (data as string | null) ?? null;
+}
+
+export async function getLandmark(id: string): Promise<Landmark | null> {
+  const { data } = await supabaseAdmin.from('landmarks').select('*').eq('id', id).maybeSingle();
+  return (data as Landmark | null) ?? null;
+}
+
+export async function getLocality(id: string): Promise<Locality | null> {
+  const { data } = await supabaseAdmin.from('localities').select('*').eq('id', id).maybeSingle();
+  return (data as Locality | null) ?? null;
 }
 
 export async function listLandmarks(areaId: string): Promise<Landmark[]> {

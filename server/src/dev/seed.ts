@@ -28,7 +28,33 @@ const TOWN = {
   centre_lat: 15.452222,
   centre_lng: 74.998856,
   radius_km: 4,
+  place_snap_km: 1.5,
 };
+
+// ── Localities ──
+//
+// A locality is a named label with an optional centre pin, not a boundary.
+// Each hotspot joins the nearest locality's centre, so the groups stay sane
+// when the CSV changes; the three outermost places stay at town level.
+
+interface LocalitySeed {
+  name: string;
+  nameKn: string | null;
+  lat: number;
+  lng: number;
+}
+
+const LOCALITIES: LocalitySeed[] = [
+  { name: 'City Centre', nameKn: 'ನಗರ ಮಧ್ಯ', lat: 15.458088, lng: 75.007578 },
+  { name: 'Kalyan Nagar', nameKn: 'ಕಲ್ಯಾಣ ನಗರ', lat: 15.440138, lng: 74.995516 },
+  { name: 'Vidyagiri', nameKn: 'ವಿದ್ಯಾಗಿರಿ', lat: 15.440813, lng: 75.016859 },
+  { name: 'Saptapur', nameKn: 'ಸಪ್ತಾಪುರ', lat: 15.451562, lng: 74.993234 },
+  { name: 'Gandhinagar', nameKn: 'ಗಾಂಧಿನಗರ', lat: 15.434663, lng: 75.017734 },
+  { name: 'Hosayellapur', nameKn: 'ಹೊಸಯಲ್ಲಾಪುರ', lat: 15.449788, lng: 75.011234 },
+];
+
+// Outlying places riders still recognise by name alone.
+const TOWN_LEVEL = new Set(['Railway Station', 'New Bus Stand', 'IIT Dharwad']);
 
 // ── Pickup hotspots ──
 
@@ -156,6 +182,7 @@ async function wipe(): Promise<void> {
   const tables: Array<[string, string, string]> = [
     ['town_interest', 'id', '00000000-0000-0000-0000-000000000000'],
     ['landmarks', 'id', '00000000-0000-0000-0000-000000000000'],
+    ['localities', 'id', '00000000-0000-0000-0000-000000000000'],
     ['help_requests', 'id', '00000000-0000-0000-0000-000000000000'],
     ['role_overrides', 'phone', '__none__'],
     ['bot_messages', 'id', '00000000-0000-0000-0000-000000000000'],
@@ -197,12 +224,44 @@ async function main(): Promise<void> {
     .insert({ id: areaId, ...TOWN, active: true });
   if (areaErr) throw new Error(areaErr.message);
 
-  // Every pickup hotspot is a landmark in the town.
+  // Localities, each with its centre pin. Places join one by proximity.
+  const localityIds = LOCALITIES.map(() => uuid());
+  const { error: locErr } = await supabaseAdmin.from('localities').insert(
+    LOCALITIES.map((l, i) => ({
+      id: localityIds[i],
+      area_id: areaId,
+      name: l.name,
+      name_kn: l.nameKn,
+      centre_lat: l.lat,
+      centre_lng: l.lng,
+      sort_order: i + 1,
+    })),
+  );
+  if (locErr) throw new Error(locErr.message);
+
+  const nearestLocality = (lat: number, lng: number): string => {
+    let best = 0;
+    let bestD = Infinity;
+    LOCALITIES.forEach((l, i) => {
+      const d = (l.lat - lat) ** 2 + (l.lng - lng) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    });
+    return localityIds[best];
+  };
+
+  // Every pickup hotspot is a landmark in the town or one of its localities.
   const landmarkIds = HOTSPOTS.map(() => uuid());
+  const landmarkLocality = HOTSPOTS.map((spot) =>
+    TOWN_LEVEL.has(spot.name) ? null : nearestLocality(spot.lat, spot.lng),
+  );
   const { error: lmErr } = await supabaseAdmin.from('landmarks').insert(
     HOTSPOTS.map((spot, i) => ({
       id: landmarkIds[i],
       area_id: areaId,
+      locality_id: landmarkLocality[i],
       name: spot.name,
       name_kn: spot.nameKn,
       lat: spot.lat,
@@ -277,6 +336,13 @@ async function main(): Promise<void> {
             lat: TOWN.centre_lat + (i % 5) * 0.002,
             lng: TOWN.centre_lng - (i % 4) * 0.002,
           };
+    // One area-only drop (a locality, no pin) and one typed drop, so the
+    // dashboard, analytics and lead rendering all see each shape.
+    const areaOnly = i === 5;
+    const typedDrop = i === 7;
+    const dropLandmark = (i * 3 + 4) % HOTSPOTS.length;
+    const dropPlace = HOTSPOTS[dropLandmark];
+    const areaOnlyLocality = i % LOCALITIES.length;
     const { error } = await supabaseAdmin.from('trips').insert({
       id: tripId,
       rider_id: riderIds[t.rider],
@@ -284,13 +350,24 @@ async function main(): Promise<void> {
       area_id: areaId,
       status: t.status,
       pickup_landmark_id: t.hotspot !== undefined ? landmarkIds[t.hotspot] : null,
+      pickup_locality_id: t.hotspot !== undefined ? landmarkLocality[t.hotspot] : null,
       pickup_lat: pickup.lat,
       pickup_lng: pickup.lng,
       pickup_text: t.hotspot !== undefined ? HOTSPOTS[t.hotspot].name : `Shared pin ${i + 1}`,
-      drop_lat: pickup.lat + 0.01,
-      drop_lng: pickup.lng + 0.01,
-      drop_text: `Drop ${i + 1}, Dharwad`,
-      distance_km: 3 + (i % 4),
+      drop_landmark_id: areaOnly || typedDrop ? null : landmarkIds[dropLandmark],
+      drop_locality_id: areaOnly
+        ? localityIds[areaOnlyLocality]
+        : typedDrop
+          ? null
+          : landmarkLocality[dropLandmark],
+      drop_lat: areaOnly || typedDrop ? null : dropPlace.lat,
+      drop_lng: areaOnly || typedDrop ? null : dropPlace.lng,
+      drop_text: areaOnly
+        ? LOCALITIES[areaOnlyLocality].name
+        : typedDrop
+          ? `Typed drop ${i + 1}, Dharwad`
+          : dropPlace.name,
+      distance_km: areaOnly || typedDrop ? null : 3 + (i % 4),
       quoted_amount_paise: t.quoted,
       created_at: at,
       first_quote_at: t.quoted ? at : null,
@@ -374,7 +451,7 @@ async function main(): Promise<void> {
   ]);
 
   console.log(
-    `Seeded Dharwad: 1 town, ${HOTSPOTS.length} landmarks, ${DRIVERS.length} approved drivers, ` +
+    `Seeded Dharwad: 1 town, ${LOCALITIES.length} localities, ${HOTSPOTS.length} places, ${DRIVERS.length} approved drivers, ` +
       `${RIDERS.length} riders, ${TRIPS.length} trips, plus sessions, help and town interest.`,
   );
   console.log('Open the dashboard at http://localhost:5173 (it must be pointed at the same database).');

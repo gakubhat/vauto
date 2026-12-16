@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Circle,
+  CircleMarker,
   MapContainer,
   Marker,
   Popup,
@@ -387,79 +388,127 @@ export function SupplyDemandMap({
   );
 }
 
-export interface PlottedPlace {
+/** One colour per locality group; town-level places are grey. */
+const GROUP_COLORS = ['#b45309', '#7c3aed', '#0e7490', '#be123c', '#4d7c0f', '#1d4ed8'];
+
+export interface GroupPin {
   id: string;
   name: string;
   lat: number;
   lng: number;
+  /** locality id, or null for a town-level place */
+  group: string | null;
+  active: boolean;
+}
+
+export interface CentrePin {
+  id: string;
+  name: string;
+  lat: number | null;
+  lng: number | null;
 }
 
 /**
- * All of a town's landmarks as pins. Clicking empty map reports the point (to
- * add); clicking a pin selects it. The selected pin is highlighted.
+ * The town page's map: the town circle, locality centres (labelled, own
+ * colour), and every place coloured by its group. Clicking empty map reports
+ * the point - the parent decides whether that is a new place or a locality pin.
  */
-export function LandmarkMap({
-  lat,
-  lng,
+export function TownPlacesMap({
+  centreLat,
+  centreLng,
+  radiusKm,
+  localities,
   places,
-  selectedId,
-  onSelect,
+  filter,
+  selectedPlaceId,
+  draft,
+  onSelectPlace,
   onMapClick,
-  onMoveSelected,
   height = 480,
 }: {
-  lat: number;
-  lng: number;
-  places: PlottedPlace[];
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-  /** Empty map: add a new pin here. */
+  centreLat: number;
+  centreLng: number;
+  radiusKm: number;
+  localities: CentrePin[];
+  places: GroupPin[];
+  filter: string;
+  selectedPlaceId: string | null;
+  draft: { lat: number; lng: number } | null;
+  onSelectPlace: (id: string) => void;
   onMapClick: (lat: number, lng: number) => void;
-  /** A pin is selected: move it here instead of adding another. */
-  onMoveSelected: (lat: number, lng: number) => void;
   height?: number;
 }) {
-  const mapClick = (lat: number, lng: number): void =>
-    selectedId ? onMoveSelected(lat, lng) : onMapClick(lat, lng);
+  const colourOf = (group: string | null): string => {
+    if (!group) return '#6b7280';
+    const i = localities.findIndex((l) => l.id === group);
+    return GROUP_COLORS[(i < 0 ? 0 : i) % GROUP_COLORS.length];
+  };
+  const pin = (colour: string): L.DivIcon =>
+    L.divIcon({
+      className: 'map-pin',
+      html: `<span class="map-pin-dot" style="background:${colour}"></span>`,
+      iconSize: [16, 16],
+      iconAnchor: [8, 8],
+    });
+  const shown = places.filter(
+    (p) => filter === 'all' || (filter === 'town' ? p.group === null : p.group === filter),
+  );
   return (
-    <MapContainer center={[lat, lng]} zoom={13} style={{ height, width: '100%' }} scrollWheelZoom>
+    <MapContainer center={[centreLat, centreLng]} zoom={13} style={{ height, width: '100%' }} scrollWheelZoom>
       <Tiles />
-      <Recentre lat={lat} lng={lng} />
-      <ClickCatcher onClick={mapClick} />
-      {places.map((p) => (
-        <Marker
-          key={p.id}
-          position={[p.lat, p.lng]}
-          icon={ICON}
-          draggable={p.id === selectedId}
-          eventHandlers={{
-            click: () => onSelect(p.id),
-            // Dragging is only enabled for the selected pin; report the drop.
-            dragend: (e) => {
-              if (p.id !== selectedId) return;
-              const at = (e.target as L.Marker).getLatLng();
-              onMoveSelected(at.lat, at.lng);
-            },
-          }}
-        >
+      <Recentre lat={centreLat} lng={centreLng} />
+      <ClickCatcher onClick={onMapClick} />
+      <Circle
+        center={[centreLat, centreLng]}
+        radius={radiusKm * 1000}
+        pathOptions={{ color: '#8b9086', weight: 1.5, dashArray: '6 6', fill: false }}
+        interactive={false}
+      />
+      {localities.map((l) =>
+        l.lat === null || l.lng === null ? null : (
+          <CircleMarker
+            key={`c-${l.id}`}
+            center={[l.lat, l.lng]}
+            radius={8}
+            pathOptions={{ color: colourOf(l.id), weight: 2, fillOpacity: 0.35 }}
+          >
+            <Tooltip permanent direction="top" offset={[0, -6]} className="cell-label">
+              {l.name}
+            </Tooltip>
+          </CircleMarker>
+        ),
+      )}
+      {shown.map((p) => (
+        <Marker key={p.id} position={[p.lat, p.lng]} icon={pin(p.active ? colourOf(p.group) : '#c9cdc5')} eventHandlers={{ click: () => onSelectPlace(p.id) }}>
           <Popup>
             <strong>{p.name}</strong>
+            <div>
+              {p.group ? localities.find((l) => l.id === p.group)?.name ?? 'Area' : 'Town level'}
+              {p.active ? '' : ' · hidden'}
+            </div>
             <div>{p.lat.toFixed(5)}, {p.lng.toFixed(5)}</div>
-            {p.id === selectedId && <div className="muted">Drag the pin, or click the map, to move it.</div>}
           </Popup>
         </Marker>
       ))}
-      {selectedId && (() => {
-        const s = places.find((p) => p.id === selectedId);
-        return s ? (
-          <Circle
-            center={[s.lat, s.lng]}
-            radius={60}
-            pathOptions={{ color: '#dc2626', fillOpacity: 0.2 }}
-            interactive={false}
-          />
-        ) : null;
-      })()}
+      {selectedPlaceId &&
+        (() => {
+          const s = places.find((p) => p.id === selectedPlaceId);
+          return s ? (
+            <Circle
+              center={[s.lat, s.lng]}
+              radius={60}
+              pathOptions={{ color: '#dc2626', fillOpacity: 0.2 }}
+              interactive={false}
+            />
+          ) : null;
+        })()}
+      {draft && (
+        <Marker position={[draft.lat, draft.lng]} icon={pin('#dc2626')}>
+          <Tooltip permanent direction="top" offset={[0, -6]} className="cell-label">
+            New pin here
+          </Tooltip>
+        </Marker>
+      )}
     </MapContainer>
   );
 }

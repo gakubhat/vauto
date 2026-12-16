@@ -46,6 +46,8 @@ DROP TABLE IF EXISTS daily_summary CASCADE;
 DROP TABLE IF EXISTS trips CASCADE;
 DROP TABLE IF EXISTS subscriptions CASCADE;
 DROP TABLE IF EXISTS conversation_sessions CASCADE;
+DROP TABLE IF EXISTS driver_login_codes CASCADE;
+DROP TABLE IF EXISTS driver_app_sessions CASCADE;
 DROP TABLE IF EXISTS drivers CASCADE;
 DROP TABLE IF EXISTS riders CASCADE;
 DROP TABLE IF EXISTS settings CASCADE;
@@ -62,6 +64,9 @@ CREATE TABLE service_areas (
   centre_lat DOUBLE PRECISION NOT NULL,
   centre_lng DOUBLE PRECISION NOT NULL,
   radius_km INTEGER NOT NULL CHECK (radius_km > 0),
+  -- How close a landmark must be to a shared pin for the pin to be labelled
+  -- "near <landmark>". Per town, because a dense town needs a tighter radius.
+  place_snap_km NUMERIC NOT NULL DEFAULT 1 CHECK (place_snap_km > 0),
   active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -77,11 +82,17 @@ CREATE TABLE localities (
   area_id UUID NOT NULL REFERENCES service_areas(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   name_kn TEXT,
+  -- Optional centre pin. Both or neither: a half pin is a map bug.
+  centre_lat DOUBLE PRECISION,
+  centre_lng DOUBLE PRECISION,
   active BOOLEAN NOT NULL DEFAULT TRUE,
   sort_order INTEGER NOT NULL DEFAULT 0,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK ((centre_lat IS NULL) = (centre_lng IS NULL))
 );
 
+CREATE UNIQUE INDEX one_locality_name_per_town ON localities (area_id, lower(name));
 CREATE INDEX idx_localities_area ON localities(area_id) WHERE active;
 
 CREATE TABLE riders (
@@ -112,9 +123,15 @@ CREATE TABLE landmarks (
   lng DOUBLE PRECISION NOT NULL,
   active BOOLEAN NOT NULL DEFAULT TRUE,
   sort_order INTEGER NOT NULL DEFAULT 0,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- One name per group: two "Bus Stand" rows under the same locality (or both at
+-- town level) would be indistinguishable in the rider's list. NULLS NOT
+-- DISTINCT makes the town-level rows (locality_id null) collide too.
+CREATE UNIQUE INDEX one_place_name_per_group
+  ON landmarks (area_id, locality_id, lower(name)) NULLS NOT DISTINCT;
 CREATE INDEX idx_landmarks_area ON landmarks(area_id) WHERE active;
 CREATE INDEX idx_landmarks_locality ON landmarks(locality_id) WHERE active;
 
@@ -179,9 +196,14 @@ CREATE TABLE trips (
   -- The landmark the rider tapped, if any. NULL means a shared pin (or a typed
   -- place), which is what makes "hotspot or current location" answerable.
   pickup_landmark_id UUID REFERENCES landmarks(id) ON DELETE SET NULL,
+  -- The locality the chosen place belongs to (null for a town-level place).
+  pickup_locality_id UUID REFERENCES localities(id) ON DELETE SET NULL,
   pickup_lat DOUBLE PRECISION,
   pickup_lng DOUBLE PRECISION,
+  -- Snapshot of the name the rider chose, in the language they saw it in.
   pickup_text TEXT,
+  drop_landmark_id UUID REFERENCES landmarks(id) ON DELETE SET NULL,
+  drop_locality_id UUID REFERENCES localities(id) ON DELETE SET NULL,
   drop_lat DOUBLE PRECISION,
   drop_lng DOUBLE PRECISION,
   drop_text TEXT,
@@ -740,6 +762,7 @@ SELECT cron.schedule(
 -- ─────────────────────────────────────────────────────────────────────────────
 
 ALTER TABLE service_areas ENABLE ROW LEVEL SECURITY;
+ALTER TABLE localities ENABLE ROW LEVEL SECURITY;
 ALTER TABLE landmarks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE town_interest ENABLE ROW LEVEL SECURITY;
 ALTER TABLE riders ENABLE ROW LEVEL SECURITY;

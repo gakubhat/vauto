@@ -48,8 +48,8 @@ const T: Record<string, Entry> = {
   // Drop may be typed: drivers read the description and quote from local
   // knowledge, and an approximate destination is better than none.
   location_hint_type: {
-    en: 'Tap the button below, or just type the area name.',
-    kn: 'ಕೆಳಗಿನ ಬಟನ್ ಒತ್ತಿ, ಅಥವಾ ಸ್ಥಳದ ಹೆಸರು ಬರೆಯಿರಿ.',
+    en: 'Type the area name, or pick a place from the list.',
+    kn: 'ಸ್ಥಳದ ಹೆಸರು ಬರೆಯಿರಿ, ಅಥವಾ ಪಟ್ಟಿಯಿಂದ ಸ್ಥಳ ಆರಿಸಿ.',
   },
   language_menu: { en: 'Choose your language', kn: 'ನಿಮ್ಮ ಭಾಷೆ ಆಯ್ಕೆ ಮಾಡಿ' },
   language_set: { en: 'Language set.', kn: 'ಭಾಷೆ ಆಯ್ಕೆಯಾಗಿದೆ.' },
@@ -97,8 +97,8 @@ const T: Record<string, Entry> = {
 
   // Landmark pickup
   choose_place: {
-    en: 'Where should the auto come? Pick a place, or share your location.',
-    kn: 'ಆಟೋ ಎಲ್ಲಿಗೆ ಬರಬೇಕು? ಸ್ಥಳ ಆರಿಸಿ ಅಥವಾ ಲೊಕೇಶನ್ ಹಂಚಿ.',
+    en: 'Where should the auto come? Pick a place, choose an area, or share your location.',
+    kn: 'ಆಟೋ ಎಲ್ಲಿಗೆ ಬರಬೇಕು? ಸ್ಥಳ ಆರಿಸಿ, ಪ್ರದೇಶ ಆರಿಸಿ, ಅಥವಾ ಲೊಕೇಶನ್ ಹಂಚಿ.',
   },
   choose_place_title: { en: 'Pickup', kn: 'ಪಿಕಪ್' },
   open_places: { en: 'See places', kn: 'ಸ್ಥಳಗಳನ್ನು ನೋಡಿ' },
@@ -120,8 +120,41 @@ const T: Record<string, Entry> = {
     kn: 'ನೀವು ಎಲ್ಲಿಗೆ ಹೋಗುತ್ತೀದ್ದೀರಾ?',
   },
   drop_options: {
-    en: "Can't pick it on the map? Type the area name instead.",
-    kn: 'ನಕ್ಷೆಯಲ್ಲಿ ಆಯ್ಕೆ ಮಾಡಲು ಆಗುತ್ತಿಲ್ಲವೇ? ಸ್ಥಳದ ಹೆಸರು ಟೈಪ್ ಮಾಡಿ.',
+    en: 'Or type the area name.',
+    kn: 'ಅಥವಾ ಸ್ಥಳದ ಹೆಸರು ಟೈಪ್ ಮಾಡಿ.',
+  },
+  choose_drop_place: {
+    en: 'Where are you going? Pick a place, choose an area, or type the area name.',
+    kn: 'ನೀವು ಎಲ್ಲಿಗೆ ಹೋಗುತ್ತಿದ್ದೀರಿ? ಸ್ಥಳ ಆರಿಸಿ, ಪ್ರದೇಶ ಆರಿಸಿ, ಅಥವಾ ಸ್ಥಳದ ಹೆಸರು ಬರೆಯಿರಿ.',
+  },
+  choose_drop_title: { en: 'Destination', kn: 'ಗಮ್ಯಸ್ಥಾನ' },
+  choose_area: { en: 'Choose area', kn: 'ಪ್ರದೇಶ ಆರಿಸಿ' },
+  choose_area_title: { en: 'Areas', kn: 'ಪ್ರದೇಶಗಳು' },
+  open_areas: { en: 'See areas', kn: 'ಪ್ರದೇಶಗಳನ್ನು ನೋಡಿ' },
+  back: { en: 'Back', kn: 'ಹಿಂದೆ' },
+  back_to_areas: { en: 'Back to areas', kn: 'ಪ್ರದೇಶಗಳಿಗೆ ಹಿಂದೆ' },
+  places_in_area: { en: 'Places in {area}', kn: '{area} ನಲ್ಲಿನ ಸ್ಥಳಗಳು' },
+  use_area: { en: 'Use {area} (area only)', kn: '{area} ಬಳಸಿ (ಪ್ರದೇಶ ಮಾತ್ರ)' },
+  town_level: { en: 'Town', kn: 'ಪಟ್ಟಣ' },
+  no_places_here: {
+    en: 'No places here yet. You can still use the area.',
+    kn: 'ಇಲ್ಲಿ ಇನ್ನೂ ಸ್ಥಳಗಳಿಲ್ಲ. ಪ್ರದೇಶವನ್ನು ಬಳಸಬಹುದು.',
+  },
+  near_place: { en: 'near {place}', kn: '{place} ಹತ್ತಿರ' },
+  near_place_area: { en: 'near {place}, {area}', kn: '{place}, {area} ಹತ್ತಿರ' },
+  place_removed: {
+    en: 'That place was removed - pick another.',
+    kn: 'ಆ ಸ್ಥಳ ತೆಗೆದುಹಾಕಲಾಗಿದೆ - ಬೇರೆ ಆರಿಸಿ.',
+  },
+  did_you_mean: { en: 'Did you mean *{name}*?', kn: 'ನೀವು ಅಂದರೆ *{name}*ನಾ?' },
+  which_place: { en: 'Which one did you mean?', kn: 'ನೀವು ಯಾವುದನ್ನು ಅಂದಿದ್ದೀರಿ?' },
+  pick_one: { en: 'Pick one', kn: 'ಒಂದನ್ನು ಆರಿಸಿ' },
+  keep_typed: { en: 'Keep what I typed', kn: 'ನಾನು ಬರೆದದ್ದೇ ಇರಲಿ' },
+  yes_that_one: { en: 'Yes', kn: 'ಹೌದು' },
+  no_keep_typing: { en: 'No', kn: 'ಇಲ್ಲ' },
+  cannot_use_area_pickup: {
+    en: 'For pickup, share your location or pick a place.',
+    kn: 'ಪಿಕಪ್‌ಗೆ ನಿಮ್ಮ ಲೊಕೇಶನ್ ಹಂಚಿ ಅಥವಾ ಸ್ಥಳ ಆರಿಸಿ.',
   },
   confirm_card: {
     en: '*From*\n{pickup}\n\n*To*\n{drop}{distance}\n\n_Next: drivers send their prices - you pick one._',
@@ -217,8 +250,10 @@ const T: Record<string, Entry> = {
   // Trip
   assigned_rider: {
     // "Booked", not "on the way": the driver has not tapped On the way yet.
-    en: '*Auto booked* - {name}\nAuto *{vehicle}*\n\n*Agreed fare:* {fare} - pay the driver directly\n*Call* {phone}\n\nGive this code when the auto arrives\n*Code: {code}*',
-    kn: '*ಆಟೋ ಬುಕ್ ಆಗಿದೆ* - {name}\nಆಟೋ *{vehicle}*\n\n*ಒಪ್ಪಿದ ಬಾಡಿಗೆ:* {fare} - ನೇರವಾಗಿ ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿ\n*ಕರೆ* {phone}\n\nಆಟೋ ಬಂದಾಗ ಈ ಕೋಡ್ ಹೇಳಿ\n*ಕೋಡ್: {code}*',
+    // The number sits alone on its line in E.164: WhatsApp clients auto-link
+    // that, and there is no tel: button on an interactive message (UX-035).
+    en: '*Auto booked* - {name}\nAuto *{vehicle}*\n\n*Agreed fare:* {fare} - pay the driver directly\n*Call*\n{phone}\n\nGive this code when the auto arrives\n*Code: {code}*',
+    kn: '*ಆಟೋ ಬುಕ್ ಆಗಿದೆ* - {name}\nಆಟೋ *{vehicle}*\n\n*ಒಪ್ಪಿದ ಬಾಡಿಗೆ:* {fare} - ನೇರವಾಗಿ ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿ\n*ಕರೆ*\n{phone}\n\nಆಟೋ ಬಂದಾಗ ಈ ಕೋಡ್ ಹೇಳಿ\n*ಕೋಡ್: {code}*',
   },
   agreed_fare: { en: 'Agreed fare: {fare} - pay the driver directly.', kn: 'ಒಪ್ಪಿದ ಬಾಡಿಗೆ: {fare} - ನೇರವಾಗಿ ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿ.' },
   driver_arrived: { en: '{name} has arrived.', kn: '{name} ಬಂದಿದ್ದಾರೆ.' },
@@ -356,12 +391,13 @@ const T: Record<string, Entry> = {
 
   // Driver trips
   lead: {
-    en: '*New trip*\n\n*From:* {from} ({near} away)\n*To:* {to}{distance}\n*When:* {when}',
-    kn: '*ಹೊಸ ಪ್ರಯಾಣ*\n\n*ಎಲ್ಲಿಂದ?:* {from} ({near} ದೂರದಲ್ಲಿ)\n*ಎಲ್ಲಿಗೆ?:* {to}{distance}\n*ಯಾವಾಗ?* {when}',
+    en: '*New trip*\n\n*From:* {from} - {near} from you\n*To:* {to}{distance}\n*When:* {when}',
+    kn: '*ಹೊಸ ಪ್ರಯಾಣ*\n\n*ಎಲ್ಲಿಂದ?:* {from} - ನಿಮ್ಮಿಂದ {near} ದೂರ\n*ಎಲ್ಲಿಗೆ?:* {to}{distance}\n*ಯಾವಾಗ?* {when}',
   },
   // Appended to {to} only when the trip has a distance; a typed drop has no
   // coordinates, and an empty one rendered "(approximately )" with nothing in it.
   lead_distance: { en: ' (About {distance})', kn: ' (ಸುಮಾರು {distance})' },
+  area_suffix: { en: ' (area)', kn: ' (ಪ್ರದೇಶ)' },
   lead_when_now: { en: 'Now', kn: 'ಈಗ' },
   navigate: { en: 'Navigate', kn: 'ದಾರಿ ತೋರಿಸಿ' },
   navigate_pickup: {
@@ -405,8 +441,8 @@ const T: Record<string, Entry> = {
     kn: 'ಎಷ್ಟು ಬಾಡಿಗೆ ತೆಗೆದುಕೊಳ್ಳುತ್ತೀರಿ? ರೂಪಾಯಿಯಲ್ಲಿ ಮೊತ್ತ ಕಳುಹಿಸಿ, ಉದಾ 70.',
   },
   you_got_trip: {
-    en: '*You got the trip* - {amount}\n\n*Rider* {rider}\n*Call* {phone}\n\n*Pickup*\n{pickup}',
-    kn: '*ಪ್ರಯಾಣ ಸಿಕ್ಕಿತು* - {amount}\n\n*ಪ್ರಯಾಣಿಕ* {rider}\n*ಕರೆ* {phone}\n\n*ಪಿಕಪ್*\n{pickup}',
+    en: '*You got the trip* - {amount}\n\n*Rider* {rider}\n*Call*\n{phone}\n\n*Pickup*\n{pickup}',
+    kn: '*ಪ್ರಯಾಣ ಸಿಕ್ಕಿತು* - {amount}\n\n*ಪ್ರಯಾಣಿಕ* {rider}\n*ಕರೆ*\n{phone}\n\n*ಪಿಕಪ್*\n{pickup}',
   },
   other_quotes_withdrawn: {
     en: 'Your other quotes were withdrawn - you can only be on one ride at a time.',

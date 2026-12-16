@@ -236,8 +236,8 @@ export function Towns() {
                     <button onClick={() => void act(() => patchTown(t.id, { active: !t.active }), 'Town updated.')}>
                       {t.active ? 'Deactivate' : 'Activate'}
                     </button>
-                    <Link to={`/cities/${t.id}/landmarks`} style={{ marginLeft: 8 }}>
-                      Places
+                    <Link to={`/cities/${t.id}`} style={{ marginLeft: 8 }}>
+                      Manage
                     </Link>
                   </td>
                 </tr>

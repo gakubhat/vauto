@@ -9,7 +9,7 @@ import { DriverDetail } from './DriverDetail';
 import { Riders } from './Riders';
 import { RiderDetail } from './RiderDetail';
 import { Towns } from './Towns';
-import { Landmarks } from './Landmarks';
+import { TownDetail } from './TownDetail';
 import { Trips } from './Trips';
 import { TripDetail } from './TripDetail';
 import { Sessions } from './Sessions';
@@ -41,7 +41,8 @@ function App() {
           <Route path="riders/:id" element={<RiderDetail />} />
           <Route path="trips" element={<Trips />} />
           <Route path="cities" element={<Towns />} />
-          <Route path="cities/:id/landmarks" element={<Landmarks />} />
+          <Route path="cities/:id" element={<TownDetail />} />
+          <Route path="cities/:id/landmarks" element={<Navigate to=".." replace />} />
           <Route path="trips/:id" element={<TripDetail />} />
           <Route path="help" element={<Help />} />
           <Route path="sessions" element={<Sessions />} />

@@ -50,7 +50,7 @@ Consequences that drive the whole design:
 6. **No chat relay.** Phone numbers are revealed to both parties only after assignment.
 7. **No online payments.** Subscription is recorded by office staff after offline cash/QR.
 8. **No driver-side online/offline toggle.** Drivers are always in the matching pool; if they are not active they simply do not reply. Presence is inferred passively from the driver's own replies (`last_reply_at`, which sets whether a lead can go out free-form). Delivery/read receipts are only recorded for template leads (see the `statuses` row below), so they are not a general presence signal.
-9. **Pickup and driver base are attached, not typed.** Both come from the native Send Location button because matching runs on coordinates; a typed name is rejected and re-prompted. The **destination** may be typed, and the missing pin is optionally collected after the ride.
+9. **Pickup and driver base need coordinates.** Both come from a place the office mapped or the native Send Location button, because matching runs on coordinates; a typed name that matches no place is rejected and re-prompted. The **destination** may be a place, a locality (area only) or typed text.
 
 ## Routing
 
@@ -104,10 +104,16 @@ The suites and the admin UI no longer share a database. Tests use `TEST_SUPABASE
 ## Data model
 
 ```
-service_areas(id, name, name_kn, centre_lat, centre_lng, radius_km, active, created_at)
+service_areas(id, name, name_kn, centre_lat, centre_lng, radius_km,
+              place_snap_km, active, created_at)
   -- the town: centre + radius is its boundary; matching and the pin check share it
-landmarks(id, area_id, name, name_kn, lat, lng, active, sort_order, created_at)
-  -- a tappable pickup place the office maintains; coordinates are inside its town
+  -- place_snap_km: how near a landmark must be to label a shared pin "near X"
+localities(id, area_id, name, name_kn, centre_lat, centre_lng,
+           active, sort_order, created_at, updated_at)
+  -- a named part of a town; a label with an optional centre pin, never a boundary
+landmarks(id, area_id, locality_id, name, name_kn, lat, lng,
+          active, sort_order, created_at, updated_at)
+  -- a tappable place the office maintains; locality_id null = town level
 town_interest(id, rider_id, area_id, town_text, town_norm, created_at)
   -- demand for a town not yet launched; town_norm is a generated lower(btrim) key
 
@@ -125,8 +131,8 @@ drivers(id, phone, name, vehicle_no,
         rating_avg, rating_count, last_reply_at, created_at)
 
 trips(id, trip_number, rider_id, driver_id, area_id, status,   -- area_id: the rider's town at booking
-      pickup_lat, pickup_lng, pickup_text,
-      drop_lat, drop_lng, drop_text,
+      pickup_landmark_id, pickup_locality_id, pickup_lat, pickup_lng, pickup_text,
+      drop_landmark_id, drop_locality_id, drop_lat, drop_lng, drop_text,
       dispute_lat, dispute_lng, dispute_text,   -- evidence, only on a dispute
       distance_km,
       pickup_at,                               -- NULL = "now"; set for scheduled
@@ -352,32 +358,39 @@ the code today.
 
 ## Location
 
-Pickup, destination and a driver's waiting spot all use WhatsApp's native
-location attachment (it has a built-in search box).
+**The place picker.** At pickup and drop the rider gets one WhatsApp list at a
+time: the town-level places first (five a page), with **Choose area** when the
+town has localities. An area list opens one area's places, and at drop an area
+offers **Use &lt;area&gt; (area only)** even when it has no places. Pickup also
+offers **Share my location** (the native location attachment); drop does not,
+because the drop may be an area or typed text. Every tapped row is re-checked
+against the live list - a place hidden while the list was on screen is refused,
+never booked. Recent places come first for a rider, derived from her own trips.
 
-**Pickup and a driver's base must be attached coordinates.** Matching runs on
-coordinates — `find_nearby_drivers` compares the driver's base point to the
-pickup point — so a typed area name is **rejected** with a re-prompt. Accepting
-one used to leave the rider (or a paying driver) silently invisible to the
-other; a typed pickup surfaced as a false *"No autos cover this area"*.
+**Pickup and a driver's base need coordinates.** Matching runs on coordinates -
+`find_nearby_drivers` compares the driver's base point to the pickup point - so
+a typed area name is **rejected** with a re-prompt. Accepting one used to leave
+the rider (or a paying driver) silently invisible to the other; a typed pickup
+surfaced as a false *"No autos cover this area"*. A typed name is first matched
+against the town's places (exact, then a typo-tolerant score) and offered as a
+"Did you mean?" question - never silently substituted.
 
-**The destination may be typed** (`drop_text`, e.g. "bus stand"), because the
-driver reads the description and quotes from local knowledge. Such a trip has no
-`drop_lat/lng` and no `distance_km`. After the ride, on **both** "Yes" and "No",
-the rider is offered a one-tap location share (`awaiting_drop_proof`).
+**The destination may be a place, a locality or typed** (`drop_text`, e.g. "bus
+stand"), because the driver reads the description and quotes from local
+knowledge. An area-only drop stores `drop_locality_id` and no pin; a typed drop
+stores only text. Such a trip has no `drop_lat/lng` and no `distance_km`, the
+lead reads *To: Kalyan Nagar (area)* with no Navigate, and nothing asks for the
+drop point afterwards (D-016). A shared location at drop is still accepted if
+the rider sends one.
 
-The two answers are stored **separately**, because they mean different things:
+**Names are rendered at send time** in the reader's language: the place's
+Kannada or English name when it is still active, else the snapshot the rider
+chose at booking. A driver who reads Kannada sees the Kannada name even though
+the rider may have booked in English.
 
-- **Yes** → writes `drop_lat/lng` and recomputes `distance_km`. `drop_text` is
-  left as typed, so the rider's own words survive alongside the pin.
-- **No** → writes `dispute_lat/lng/dispute_text`. A disputed trip's `drop_*` is
-  never overwritten: where the rider was standing is evidence, not the
-  destination.
-
-Skipping costs nothing and never delays the fare check or rating. Either answer
-logs `drop_location_captured` (with the geocoded address in its properties). The
-driver is never asked — they are the paying customer, and an end-of-trip
-location ask reads as tracking.
+**A shared pickup pin** is labelled "near <place>, <area>" when a place is
+within the town's `place_snap_km` (default 1 km) - "near", never claiming the
+pin *is* the place. Matching still uses the pin's own coordinates.
 
 **Readable addresses.** Coordinates are never shown to a user. In order of
 preference we use: the place name WhatsApp supplies (e.g. *Bus Stand*) → a
@@ -398,7 +411,7 @@ The geocoder is pluggable via `GEOCODER` (`nominatim` by default — free, no ke
 times out (3s) the trip proceeds with coordinates only, and the driver still
 sees a Navigate link. Tests stub it, so the suite never hits the network.
 
-**Future (data-driven):** cluster historical pickup/drop points by geohash, then suggest nearby known places as buttons. A curated `places` table comes only after that data exists.
+**Future (data-driven):** cluster historical pickup/drop points by geohash, then suggest nearby known places as buttons. The curated `landmarks`/`localities` tables are the first version of that; clustering would tune them from real trips.
 
 ## Analytics
 

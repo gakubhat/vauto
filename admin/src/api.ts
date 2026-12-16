@@ -19,7 +19,15 @@ async function request(path: string, opts?: RequestInit) {
     // The server always answers /api/* with JSON, but never assume it.
     let message = res.statusText;
     try {
-      message = ((await res.json()) as { error?: string }).error ?? message;
+      const body = (await res.json()) as {
+        error?: string;
+        errors?: Array<{ line: number; reason: string }>;
+      };
+      message = body.error ?? message;
+      // A CSV import refuses the whole file and lists every bad line.
+      if (body.errors?.length) {
+        message += ` - ${body.errors.map((e) => `line ${e.line}: ${e.reason}`).join('; ')}`;
+      }
     } catch {
       /* keep statusText */
     }
@@ -156,29 +164,71 @@ export const reopenHelpRequest = (id: string) =>
 export const getSettings = () => request(admin('/settings'));
 export const putSettings = (body: unknown) =>
   request(admin('/settings'), { method: 'PUT', body: JSON.stringify(body) });
-// Towns and landmarks
+// Towns, localities and places
 export const getTowns = () => request(admin('/areas'));
 export const createTown = (body: unknown) =>
   request(admin('/areas'), { method: 'POST', body: JSON.stringify(body) });
 export const patchTown = (id: string, body: unknown) =>
   request(admin(`/areas/${id}`), { method: 'PATCH', body: JSON.stringify(body) });
-export const getLandmarks = (areaId: string) => request(admin(`/areas/${areaId}/landmarks`));
-export const createLandmark = (areaId: string, body: unknown) =>
-  request(admin(`/areas/${areaId}/landmarks`), { method: 'POST', body: JSON.stringify(body) });
-export interface LandmarkImportResult {
-  added: number;
-  skipped: number;
-  errors: Array<{ line: number; reason: string }>;
-}
-export const importLandmarks = (areaId: string, csv: string) =>
-  request(admin(`/areas/${areaId}/landmarks/import`), {
-    method: 'POST',
-    body: JSON.stringify({ csv }),
-  }) as Promise<LandmarkImportResult>;
-export const patchLandmark = (id: string, body: unknown) =>
+
+export const getLocalities = (areaId: string) => request(admin(`/areas/${areaId}/localities`));
+export const createLocality = (areaId: string, body: unknown) =>
+  request(admin(`/areas/${areaId}/localities`), { method: 'POST', body: JSON.stringify(body) });
+export const patchLocality = (id: string, body: unknown) =>
+  request(admin(`/localities/${id}`), { method: 'PATCH', body: JSON.stringify(body) });
+export const deleteLocality = (id: string) =>
+  request(admin(`/localities/${id}`), { method: 'DELETE' }) as Promise<{
+    ok: boolean;
+    moved_places: number;
+  }>;
+
+export const getPlaces = (areaId: string) => request(admin(`/areas/${areaId}/places`));
+export const createPlace = (areaId: string, body: unknown) =>
+  request(admin(`/areas/${areaId}/places`), { method: 'POST', body: JSON.stringify(body) });
+export const patchPlace = (id: string, body: unknown) =>
   request(admin(`/landmarks/${id}`), { method: 'PATCH', body: JSON.stringify(body) });
-export const deleteLandmark = (id: string) =>
+export const deletePlace = (id: string) =>
   request(admin(`/landmarks/${id}`), { method: 'DELETE' });
+
+export interface TownFileSummary {
+  file: string;
+  added: number;
+  updated: number;
+  skipped: number;
+  warnings: Array<{ line: number; reason: string }>;
+  no_kannada: string[];
+}
+export const importTownFile = (areaId: string, file: string, csv: string) =>
+  request(admin(`/areas/${areaId}/import`), {
+    method: 'POST',
+    body: JSON.stringify({ file, csv }),
+  }) as Promise<TownFileSummary>;
+
+/**
+ * Downloads need the Bearer token, so a plain <a href> cannot work: fetch the
+ * file, then hand the browser a blob with a filename.
+ */
+async function download(path: string, filename: string): Promise<void> {
+  const res = await fetch(`${BASE}${path}`, {
+    headers: { Authorization: `Bearer ${sessionStorage.getItem('token')}` },
+  });
+  if (!res.ok) throw new Error(`Download failed (${res.status})`);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export const downloadTownFile = (areaId: string, file: string) =>
+  download(`/admin/areas/${areaId}/export?file=${file}`, `${file}.csv`);
+export const downloadTemplate = (areaId: string, file: string) =>
+  download(
+    `/admin/areas/${areaId}/templates?file=${file}`,
+    file === 'readme' ? 'README.txt' : `${file}-template.csv`,
+  );
+
 export const getTownInterest = () => request(admin('/town-interest'));
 
 // `area` is the town scope (`?area=<id>` / `unassigned`) shared by every page.

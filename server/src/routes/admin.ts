@@ -17,7 +17,18 @@ import {
 } from '../state/queries';
 import { reopenTrip } from '../lib/matching';
 import { closeTripByOffice, type OfficeCloseStatus } from '../lib/close-trip';
-import { areaError, landmarkError, parseLandmarkCsv } from '../lib/places';
+import { areaError, landmarkError, localityError } from '../lib/places';
+import { aggregateDemand, type DemandTrip } from '../lib/analytics';
+import {
+  FILE_COLUMNS,
+  README_TXT,
+  coord,
+  parseLocalitiesCsv,
+  parsePlacesCsv,
+  parseTownCsv,
+  templateCsv,
+  toCsv,
+} from '../lib/places-csv';
 import { deleteDriverCompletely, deleteRiderCompletely } from '../lib/delete-user';
 import { notifyDriverOfApproval } from '../lib/notify-driver';
 import { setDriverApproval, type ApprovalAction } from '../lib/approval';
@@ -837,7 +848,7 @@ adminRouter.put('/settings', authenticate, async (req: Request, res: Response) =
   res.json(data);
 });
 
-// ── Towns and landmarks ────────────────────────────────────────────────
+// ── Towns, localities and places ────────────────────────────────────────
 
 adminRouter.get('/areas', authenticate, async (_req: Request, res: Response) => {
   const { data } = await supabaseAdmin.from('service_areas').select('*').order('name');
@@ -857,6 +868,7 @@ adminRouter.post('/areas', authenticate, async (req: Request, res: Response) => 
       centre_lat: b.centre_lat as number,
       centre_lng: b.centre_lng as number,
       radius_km: b.radius_km as number,
+      place_snap_km: (b.place_snap_km as number | undefined) ?? 1,
       active: (b.active as boolean | undefined) ?? true,
     })
     .select()
@@ -869,7 +881,15 @@ adminRouter.patch('/areas/:id', authenticate, async (req: Request, res: Response
   const b = req.body as Record<string, unknown>;
   const problem = areaError(b, true);
   if (problem) return res.status(400).json({ error: problem });
-  const allowed = ['name', 'name_kn', 'centre_lat', 'centre_lng', 'radius_km', 'active'];
+  const allowed = [
+    'name',
+    'name_kn',
+    'centre_lat',
+    'centre_lng',
+    'radius_km',
+    'place_snap_km',
+    'active',
+  ];
   const patch: Record<string, unknown> = {};
   for (const k of allowed) if (k in b) patch[k] = b[k];
   if (typeof patch.name === 'string') patch.name = patch.name.trim();
@@ -883,9 +903,9 @@ adminRouter.patch('/areas/:id', authenticate, async (req: Request, res: Response
   res.json(data);
 });
 
-adminRouter.get('/areas/:id/landmarks', authenticate, async (req: Request, res: Response) => {
+adminRouter.get('/areas/:id/localities', authenticate, async (req: Request, res: Response) => {
   const { data } = await supabaseAdmin
-    .from('landmarks')
+    .from('localities')
     .select('*')
     .eq('area_id', req.params.id)
     .order('sort_order')
@@ -893,7 +913,85 @@ adminRouter.get('/areas/:id/landmarks', authenticate, async (req: Request, res: 
   res.json(data ?? []);
 });
 
-adminRouter.post('/areas/:id/landmarks', authenticate, async (req: Request, res: Response) => {
+adminRouter.post('/areas/:id/localities', authenticate, async (req: Request, res: Response) => {
+  const b = req.body as Record<string, unknown>;
+  const problem = localityError(b, false);
+  if (problem) return res.status(400).json({ error: problem });
+  const { data, error } = await supabaseAdmin
+    .from('localities')
+    .insert({
+      id: uuid(),
+      area_id: req.params.id,
+      name: (b.name as string).trim(),
+      name_kn: (b.name_kn as string | null) ?? null,
+      centre_lat: (b.centre_lat as number | null) ?? null,
+      centre_lng: (b.centre_lng as number | null) ?? null,
+      active: (b.active as boolean | undefined) ?? true,
+      sort_order: (b.sort_order as number | undefined) ?? 0,
+    })
+    .select()
+    .single();
+  if (error) return res.status(400).json({ error: error.message });
+  res.json(data);
+});
+
+adminRouter.patch('/localities/:id', authenticate, async (req: Request, res: Response) => {
+  const b = req.body as Record<string, unknown>;
+  const problem = localityError(b, true);
+  if (problem) return res.status(400).json({ error: problem });
+  const allowed = ['name', 'name_kn', 'centre_lat', 'centre_lng', 'active', 'sort_order'];
+  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  for (const k of allowed) if (k in b) patch[k] = b[k];
+  if (typeof patch.name === 'string') patch.name = patch.name.trim();
+  const { data, error } = await supabaseAdmin
+    .from('localities')
+    .update(patch)
+    .eq('id', req.params.id)
+    .select()
+    .single();
+  if (error) return res.status(400).json({ error: error.message });
+  res.json(data);
+});
+
+/**
+ * Delete a locality. Its places are not deleted: the FK moves them to town
+ * level, so the office is told how many moved (the dashboard asks for a second
+ * confirmation that states this count).
+ */
+adminRouter.delete('/localities/:id', authenticate, async (req: Request, res: Response) => {
+  const { count } = await supabaseAdmin
+    .from('landmarks')
+    .select('id', { count: 'exact', head: true })
+    .eq('locality_id', req.params.id);
+  const { error } = await supabaseAdmin.from('localities').delete().eq('id', req.params.id);
+  if (error) return res.status(400).json({ error: error.message });
+  res.json({ ok: true, moved_places: count ?? 0 });
+});
+
+/** Every place in a town, with the trip count that decides hide-or-delete. */
+adminRouter.get('/areas/:id/places', authenticate, async (req: Request, res: Response) => {
+  const { data } = await supabaseAdmin
+    .from('landmarks')
+    .select('*')
+    .eq('area_id', req.params.id)
+    .order('sort_order')
+    .order('name');
+  const { data: trips } = await supabaseAdmin
+    .from('trips')
+    .select('pickup_landmark_id, drop_landmark_id')
+    .eq('area_id', req.params.id);
+  const used = new Map<string, number>();
+  for (const t of (trips ?? []) as Array<{ pickup_landmark_id: string | null; drop_landmark_id: string | null }>) {
+    for (const id of [t.pickup_landmark_id, t.drop_landmark_id]) {
+      if (id) used.set(id, (used.get(id) ?? 0) + 1);
+    }
+  }
+  res.json(
+    ((data ?? []) as Array<{ id: string }>).map((p) => ({ ...p, trip_count: used.get(p.id) ?? 0 })),
+  );
+});
+
+adminRouter.post('/areas/:id/places', authenticate, async (req: Request, res: Response) => {
   const b = req.body as Record<string, unknown>;
   const problem = landmarkError(b, false);
   if (problem) return res.status(400).json({ error: problem });
@@ -902,6 +1000,7 @@ adminRouter.post('/areas/:id/landmarks', authenticate, async (req: Request, res:
     .insert({
       id: uuid(),
       area_id: req.params.id,
+      locality_id: (b.locality_id as string | null) ?? null,
       name: (b.name as string).trim(),
       name_kn: (b.name_kn as string | null) ?? null,
       lat: b.lat as number,
@@ -915,40 +1014,12 @@ adminRouter.post('/areas/:id/landmarks', authenticate, async (req: Request, res:
   res.json(data);
 });
 
-/**
- * Bulk-add landmarks from CSV: `name,name_kn,lat,lng,sort_order`, header
- * optional. Valid rows are inserted; bad rows come back with their line number
- * so the office can fix the file and re-send only what failed.
- */
-adminRouter.post('/areas/:id/landmarks/import', authenticate, async (req: Request, res: Response) => {
-  const { csv } = req.body as { csv?: unknown };
-  if (typeof csv !== 'string' || !csv.trim()) {
-    return res.status(400).json({ error: 'csv (text) is required' });
-  }
-  const { rows, errors } = parseLandmarkCsv(csv);
-  let added = 0;
-  for (const r of rows) {
-    const { error } = await supabaseAdmin.from('landmarks').insert({
-      id: uuid(),
-      area_id: req.params.id,
-      name: r.name,
-      name_kn: r.name_kn,
-      lat: r.lat,
-      lng: r.lng,
-      sort_order: r.sort_order,
-    });
-    if (error) errors.push({ line: r.line, reason: error.message });
-    else added += 1;
-  }
-  res.json({ added, skipped: errors.length, errors });
-});
-
 adminRouter.patch('/landmarks/:id', authenticate, async (req: Request, res: Response) => {
   const b = req.body as Record<string, unknown>;
   const problem = landmarkError(b, true);
   if (problem) return res.status(400).json({ error: problem });
-  const allowed = ['name', 'name_kn', 'lat', 'lng', 'active', 'sort_order'];
-  const patch: Record<string, unknown> = {};
+  const allowed = ['name', 'name_kn', 'lat', 'lng', 'locality_id', 'active', 'sort_order'];
+  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
   for (const k of allowed) if (k in b) patch[k] = b[k];
   if (typeof patch.name === 'string') patch.name = patch.name.trim();
   const { data, error } = await supabaseAdmin
@@ -961,10 +1032,227 @@ adminRouter.patch('/landmarks/:id', authenticate, async (req: Request, res: Resp
   res.json(data);
 });
 
+/**
+ * A place that trips reference is hidden, never deleted: the trip keeps its id
+ * and its snapshot text, and an old trip still reads correctly. Only an unused
+ * place can be deleted (D-012).
+ */
 adminRouter.delete('/landmarks/:id', authenticate, async (req: Request, res: Response) => {
+  const { count } = await supabaseAdmin
+    .from('trips')
+    .select('id', { count: 'exact', head: true })
+    .or(`pickup_landmark_id.eq.${req.params.id},drop_landmark_id.eq.${req.params.id}`);
+  const tripCount = count ?? 0;
+  if (tripCount > 0) {
+    return res.status(409).json({
+      error: `This place was used by ${tripCount} trip${tripCount === 1 ? '' : 's'} - hide it instead`,
+      trip_count: tripCount,
+    });
+  }
   const { error } = await supabaseAdmin.from('landmarks').delete().eq('id', req.params.id);
   if (error) return res.status(400).json({ error: error.message });
   res.json({ ok: true });
+});
+
+// ── Town data files: export, templates, import ─────────────────────────
+
+const PLACE_FILES = ['towns', 'localities', 'places'] as const;
+type PlaceFileParam = (typeof PLACE_FILES)[number];
+const isPlaceFile = (v: unknown): v is PlaceFileParam => PLACE_FILES.includes(v as PlaceFileParam);
+const flag = (v: boolean): string => (v ? 'true' : 'false');
+
+interface LocalityRow {
+  id: string;
+  name: string;
+  name_kn: string | null;
+  centre_lat: number | null;
+  centre_lng: number | null;
+  active: boolean;
+  sort_order: number;
+}
+
+interface PlaceRow {
+  id: string;
+  name: string;
+  name_kn: string | null;
+  lat: number;
+  lng: number;
+  locality_id: string | null;
+  active: boolean;
+  sort_order: number;
+}
+
+adminRouter.get('/areas/:id/export', authenticate, async (req: Request, res: Response) => {
+  const file = req.query.file;
+  if (!isPlaceFile(file)) {
+    return res.status(400).json({ error: 'file must be towns, localities or places' });
+  }
+  const area = await getArea(String(req.params.id));
+  if (!area) return res.status(404).json({ error: 'Town not found' });
+
+  let csv: string;
+  if (file === 'towns') {
+    csv = toCsv(FILE_COLUMNS.towns, [
+      [area.id, area.name, area.name_kn, Number(area.place_snap_km), flag(area.active)],
+    ]);
+  } else if (file === 'localities') {
+    const { data } = await supabaseAdmin
+      .from('localities')
+      .select('*')
+      .eq('area_id', area.id)
+      .order('sort_order')
+      .order('name');
+    csv = toCsv(
+      FILE_COLUMNS.localities,
+      ((data ?? []) as LocalityRow[]).map((l) => [
+        l.id,
+        l.name,
+        l.name_kn,
+        l.centre_lat === null ? '' : coord(l.centre_lat),
+        l.centre_lng === null ? '' : coord(l.centre_lng),
+        flag(l.active),
+        l.sort_order,
+      ]),
+    );
+  } else {
+    const [{ data: places }, { data: localities }] = await Promise.all([
+      supabaseAdmin.from('landmarks').select('*').eq('area_id', area.id).order('sort_order').order('name'),
+      supabaseAdmin.from('localities').select('id, name').eq('area_id', area.id),
+    ]);
+    const nameById = new Map(((localities ?? []) as Array<{ id: string; name: string }>).map((l) => [l.id, l.name]));
+    csv = toCsv(
+      FILE_COLUMNS.places,
+      ((places ?? []) as PlaceRow[]).map((p) => [
+        p.id,
+        p.name,
+        p.name_kn,
+        coord(p.lat),
+        coord(p.lng),
+        p.locality_id ? (nameById.get(p.locality_id) ?? '') : '',
+        flag(p.active),
+        p.sort_order,
+      ]),
+    );
+  }
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${file}.csv"`);
+  res.send(csv);
+});
+
+adminRouter.get('/areas/:id/templates', authenticate, (req: Request, res: Response) => {
+  const file = req.query.file;
+  if (file === 'readme') {
+    res.type('text/plain; charset=utf-8');
+    return res.send(README_TXT);
+  }
+  if (!isPlaceFile(file)) {
+    return res.status(400).json({ error: 'file must be towns, localities, places or readme' });
+  }
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.send(templateCsv(file));
+});
+
+/**
+ * Import one CSV file for a town. The whole file is validated first: any error
+ * means nothing is written and every error comes back with its line number.
+ * Order matters across requests - localities before places - because a place
+ * names its locality by name.
+ */
+adminRouter.post('/areas/:id/import', authenticate, async (req: Request, res: Response) => {
+  const { file, csv } = req.body as { file?: unknown; csv?: unknown };
+  if (!isPlaceFile(file)) {
+    return res.status(400).json({ error: 'file must be towns, localities or places' });
+  }
+  if (typeof csv !== 'string' || !csv.trim()) {
+    return res.status(400).json({ error: 'csv (text) is required' });
+  }
+  const area = await getArea(String(req.params.id));
+  if (!area) return res.status(404).json({ error: 'Town not found' });
+  const centre = { lat: area.centre_lat, lng: area.centre_lng };
+  const radiusKm = area.radius_km;
+  const nowIso = new Date().toISOString();
+
+  if (file === 'towns') {
+    const r = parseTownCsv(csv, area.id);
+    if (r.errors.length) return res.status(400).json({ error: 'Nothing was imported', errors: r.errors });
+    const row = r.rows[0];
+    const { error } = await supabaseAdmin
+      .from('service_areas')
+      .update({ name: row.name, name_kn: row.name_kn, place_snap_km: row.place_snap_km, active: row.active })
+      .eq('id', area.id);
+    if (error) return res.status(400).json({ error: error.message });
+    return res.json({ file, added: 0, updated: 1, skipped: 0, warnings: [], no_kannada: [] });
+  }
+
+  if (file === 'localities') {
+    const { data: existing } = await supabaseAdmin
+      .from('localities')
+      .select('id, name')
+      .eq('area_id', area.id);
+    const r = parseLocalitiesCsv(
+      csv,
+      (existing ?? []) as Array<{ id: string; name: string }>,
+      centre,
+      radiusKm,
+    );
+    if (r.errors.length) return res.status(400).json({ error: 'Nothing was imported', errors: r.errors });
+    let added = 0;
+    let updated = 0;
+    for (const row of r.rows) {
+      const patch = {
+        name: row.name,
+        name_kn: row.name_kn,
+        centre_lat: row.centre_lat,
+        centre_lng: row.centre_lng,
+        active: row.active,
+        sort_order: row.sort_order,
+        updated_at: nowIso,
+      };
+      const { error } = row.id
+        ? await supabaseAdmin.from('localities').update(patch).eq('id', row.id).eq('area_id', area.id)
+        : await supabaseAdmin.from('localities').insert({ id: uuid(), area_id: area.id, ...patch });
+      if (error) return res.status(400).json({ error: `line ${row.line}: ${error.message}` });
+      if (row.id) updated += 1;
+      else added += 1;
+    }
+    return res.json({ file, added, updated, skipped: 0, warnings: r.warnings, no_kannada: [] });
+  }
+
+  const [{ data: localities }, { data: places }] = await Promise.all([
+    supabaseAdmin.from('localities').select('id, name').eq('area_id', area.id),
+    supabaseAdmin.from('landmarks').select('id, name, locality_id').eq('area_id', area.id),
+  ]);
+  const localityList = (localities ?? []) as Array<{ id: string; name: string }>;
+  const r = parsePlacesCsv(
+    csv,
+    localityList,
+    (places ?? []) as Array<{ id: string; name: string; locality_id: string | null }>,
+    centre,
+    radiusKm,
+  );
+  if (r.errors.length) return res.status(400).json({ error: 'Nothing was imported', errors: r.errors });
+  const idByName = new Map(localityList.map((l) => [l.name.toLowerCase(), l.id]));
+  let added = 0;
+  let updated = 0;
+  for (const row of r.rows) {
+    const patch = {
+      name: row.name,
+      name_kn: row.name_kn,
+      lat: row.lat,
+      lng: row.lng,
+      locality_id: row.locality ? (idByName.get(row.locality.toLowerCase()) ?? null) : null,
+      active: row.active,
+      sort_order: row.sort_order,
+      updated_at: nowIso,
+    };
+    const { error } = row.id
+      ? await supabaseAdmin.from('landmarks').update(patch).eq('id', row.id).eq('area_id', area.id)
+      : await supabaseAdmin.from('landmarks').insert({ id: uuid(), area_id: area.id, ...patch });
+    if (error) return res.status(400).json({ error: `line ${row.line}: ${error.message}` });
+    if (row.id) updated += 1;
+    else added += 1;
+  }
+  res.json({ file, added, updated, skipped: 0, warnings: r.warnings, no_kannada: r.noKannada });
 });
 
 /** Towns riders asked for that we do not serve yet, most-asked first. */
@@ -1103,80 +1391,47 @@ adminRouter.get('/analytics/areas', authenticate, async (req: Request, res: Resp
   const since = new Date(Date.now() - window * 86_400_000).toISOString();
   let areaQuery = supabaseAdmin
     .from('trips')
-    .select('id, status, pickup_lat, pickup_lng, pickup_landmark_id')
+    .select(
+      'id, status, pickup_lat, pickup_lng, pickup_landmark_id, pickup_locality_id, drop_landmark_id, drop_locality_id, drop_lat, drop_lng, drop_text',
+    )
     .gte('created_at', since);
   areaQuery = applyArea(areaQuery, area);
   const { data: trips } = await areaQuery;
-  const rows = (trips ?? []) as Array<{
-    id: string;
-    status: string;
-    pickup_lat: number | null;
-    pickup_lng: number | null;
-    pickup_landmark_id: string | null;
-  }>;
-  const byCell = new Map<
-    string,
-    {
-      trips: number;
-      unclaimed: number;
-      points: Array<{
-        id: string;
-        lat: number;
-        lng: number;
-        status: string;
-        unclaimed: boolean;
-        landmarkId: string | null;
-      }>;
-    }
-  >();
-  let hotspotCount = 0;
-  for (const t of rows) {
-    if (typeof t.pickup_lat !== 'number' || typeof t.pickup_lng !== 'number') continue;
-    const isHotspot = Boolean(t.pickup_landmark_id);
-    if (isHotspot) hotspotCount += 1;
-    const key = `${t.pickup_lat.toFixed(2)},${t.pickup_lng.toFixed(2)}`;
-    const cell = byCell.get(key) ?? { trips: 0, unclaimed: 0, points: [] };
-    const unclaimed = !['assigned', 'arrived', 'in_progress', 'completed'].includes(t.status);
-    cell.trips += 1;
-    if (unclaimed) cell.unclaimed += 1;
-    // Raw points for the supply/demand map; `cell` stays the rounded public key.
-    // `id` links each pin back to its trip, `landmarkId` marks a hotspot there.
-    cell.points.push({
-      id: t.id,
-      lat: t.pickup_lat,
-      lng: t.pickup_lng,
-      status: t.status,
-      unclaimed,
-      landmarkId: t.pickup_landmark_id,
-    });
-    byCell.set(key, cell);
-  }
+  const agg = aggregateDemand((trips ?? []) as DemandTrip[]);
 
   // Hotspot density: how often each landmark was chosen, and how many of those
   // trips got no quote - a hotspot with many asks but no supply is the signal.
-  const byLandmark = new Map<string, { trips: number; unclaimed: number }>();
-  for (const t of rows) {
-    if (!t.pickup_landmark_id) continue;
-    const cur = byLandmark.get(t.pickup_landmark_id) ?? { trips: 0, unclaimed: 0 };
-    cur.trips += 1;
-    if (!['assigned', 'arrived', 'in_progress', 'completed'].includes(t.status)) cur.unclaimed += 1;
-    byLandmark.set(t.pickup_landmark_id, cur);
-  }
-  let landmarks: Array<{ id: string; name: string; name_kn: string | null; lat: number; lng: number; trips: number; unclaimed: number }> = [];
-  if (byLandmark.size > 0) {
-    const { data: lm } = await supabaseAdmin
-      .from('landmarks')
-      .select('id, name, name_kn, lat, lng')
-      .in('id', [...byLandmark.keys()]);
-    landmarks = ((lm ?? []) as Array<{ id: string; name: string; name_kn: string | null; lat: number; lng: number }>)
-      .map((l) => ({ ...l, ...(byLandmark.get(l.id) ?? { trips: 0, unclaimed: 0 }) }))
-      .sort((a, b) => b.trips - a.trips);
-  }
+  const localityIds = [...new Set([...agg.byLocality.keys(), ...agg.areaDropTrips.keys()])];
+  const [{ data: lm }, { data: lc }] = await Promise.all([
+    agg.byLandmark.size > 0
+      ? supabaseAdmin
+          .from('landmarks')
+          .select('id, name, name_kn, lat, lng')
+          .in('id', [...agg.byLandmark.keys()])
+      : Promise.resolve({ data: [] }),
+    localityIds.length > 0
+      ? supabaseAdmin.from('localities').select('id, name, name_kn').in('id', localityIds)
+      : Promise.resolve({ data: [] }),
+  ]);
+  const landmarks = (
+    (lm ?? []) as Array<{ id: string; name: string; name_kn: string | null; lat: number; lng: number }>
+  )
+    .map((l) => ({ ...l, ...(agg.byLandmark.get(l.id) ?? { trips: 0, unclaimed: 0 }) }))
+    .sort((a, b) => b.trips - a.trips);
+  const localities = ((lc ?? []) as Array<{ id: string; name: string; name_kn: string | null }>)
+    .map((l) => ({
+      ...l,
+      ...(agg.byLocality.get(l.id) ?? { trips: 0, unclaimed: 0 }),
+      area_drops: agg.areaDropTrips.get(l.id) ?? 0,
+    }))
+    .sort((a, b) => b.trips + b.area_drops - (a.trips + a.area_drops));
 
   res.json({
-    cells: [...byCell.entries()].map(([cell, v]) => ({ cell, ...v })).sort((a, b) => b.trips - a.trips),
-    hotspot_count: hotspotCount,
-    pin_count: rows.filter((t) => typeof t.pickup_lat === 'number' && !t.pickup_landmark_id).length,
+    cells: agg.cells,
+    hotspot_count: agg.hotspotCount,
+    pin_count: agg.pinCount,
     landmarks,
+    localities,
+    typed_drops: agg.typedDrops,
   });
 });

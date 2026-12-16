@@ -1,0 +1,712 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import {
+  createLocality,
+  createPlace,
+  deleteLocality,
+  deletePlace,
+  downloadTemplate,
+  downloadTownFile,
+  getLocalities,
+  getPlaces,
+  getTowns,
+  importTownFile,
+  patchLocality,
+  patchPlace,
+  patchTown,
+  type TownFileSummary,
+} from './api';
+import { TownMap, TownPlacesMap } from './Map';
+import { ActionNote, Notice, useApi } from './ui';
+
+interface Town {
+  id: string;
+  name: string;
+  name_kn: string | null;
+  centre_lat: number;
+  centre_lng: number;
+  radius_km: number;
+  place_snap_km: number | string;
+  active: boolean;
+}
+
+interface Locality {
+  id: string;
+  area_id: string;
+  name: string;
+  name_kn: string | null;
+  centre_lat: number | null;
+  centre_lng: number | null;
+  active: boolean;
+  sort_order: number;
+}
+
+interface Place {
+  id: string;
+  area_id: string;
+  locality_id: string | null;
+  name: string;
+  name_kn: string | null;
+  lat: number;
+  lng: number;
+  active: boolean;
+  sort_order: number;
+  trip_count: number;
+}
+
+type FileName = 'towns' | 'localities' | 'places';
+
+/**
+ * One town, run from one page: overview, localities, places, map and data
+ * files. Thin React over `api.ts` - every rule (name clashes, hide-or-delete,
+ * CSV validation) lives on the server, where it is tested.
+ */
+export function TownDetail() {
+  const { id } = useParams();
+  const townsApi = useApi<Town[]>(() => getTowns() as Promise<Town[]>);
+  const town = townsApi.data?.find((t) => t.id === id) ?? null;
+  const localitiesApi = useApi<Locality[]>(
+    () => (id ? (getLocalities(id) as Promise<Locality[]>) : Promise.resolve([])),
+    [id],
+  );
+  const placesApi = useApi<Place[]>(
+    () => (id ? (getPlaces(id) as Promise<Place[]>) : Promise.resolve([])),
+    [id],
+  );
+  const [note, setNote] = useState<string | null>(null);
+  // A map click either sets a new place pin or the centre of one locality.
+  const [draft, setDraft] = useState<{ lat: number; lng: number } | null>(null);
+  const [pinFor, setPinFor] = useState<Locality | null>(null);
+
+  async function onMapClick(lat: number, lng: number): Promise<void> {
+    if (pinFor) {
+      const loc = pinFor;
+      setPinFor(null);
+      await act(() => patchLocality(loc.id, { centre_lat: lat, centre_lng: lng }), `Pin set for ${loc.name}.`);
+      return;
+    }
+    setDraft({ lat, lng });
+  }
+
+  async function act(fn: () => Promise<unknown>, done: string): Promise<void> {
+    setNote(null);
+    try {
+      await fn();
+      setNote(done);
+    } catch (e) {
+      setNote(`Could not save: ${(e as Error).message}`);
+      return;
+    }
+    await Promise.all([townsApi.reload(), localitiesApi.reload(), placesApi.reload()]);
+  }
+
+  if (!id) return <p className="notice-bad">No town in the link.</p>;
+  if (townsApi.error) {
+    return <Notice error={townsApi.error} loading={townsApi.loading} onRetry={townsApi.reload} />;
+  }
+  if (!town) return <p className="muted">Loading town…</p>;
+
+  return (
+    <>
+      <h1>
+        {town.name} {town.name_kn ? <span className="muted">· {town.name_kn}</span> : null}
+      </h1>
+      <p className="muted">
+        <Link to="/cities">Back to Towns</Link> · Places live in localities, or at town level.
+      </p>
+      <ActionNote note={note} />
+
+      <Overview town={town} onSave={(body) => act(() => patchTown(town.id, body), 'Town updated.')} />
+
+      <div className="split">
+        <div className="split-list">
+          <Localities
+            town={town}
+            localities={localitiesApi.data ?? []}
+            places={placesApi.data ?? []}
+            onAdd={(body) => act(() => createLocality(town.id, body), 'Area added.')}
+            onEdit={(locId, body) => act(() => patchLocality(locId, body), 'Area updated.')}
+            onSetPin={(loc) => setPinFor(loc)}
+            onDelete={(loc) => {
+              const moved = (placesApi.data ?? []).filter((p) => p.locality_id === loc.id).length;
+              if (!window.confirm(`Delete ${loc.name}?`)) return;
+              if (!window.confirm(`${moved} place(s) will move to town level. Delete anyway?`)) return;
+              void act(() => deleteLocality(loc.id), 'Area deleted.');
+            }}
+          />
+          <Places
+            town={town}
+            localities={localitiesApi.data ?? []}
+            places={placesApi.data ?? []}
+            onAdd={(body) => act(() => createPlace(town.id, body), 'Place added.')}
+            onEdit={(placeId, body) => act(() => patchPlace(placeId, body), 'Place updated.')}
+            onMove={(placeId, localityId) =>
+              act(() => patchPlace(placeId, { locality_id: localityId }), 'Place moved.')
+            }
+            draft={draft}
+            onDelete={(p) => {
+              if (!window.confirm(`Delete ${p.name}?`)) return;
+              void act(() => deletePlace(p.id), 'Place deleted.');
+            }}
+          />
+        </div>
+        <TownMapPanel
+          town={town}
+          localities={localitiesApi.data ?? []}
+          places={placesApi.data ?? []}
+          draft={draft}
+          pinFor={pinFor}
+          onMapClick={(lat, lng) => void onMapClick(lat, lng)}
+        />
+      </div>
+
+      <Data
+        town={town}
+        onImported={() =>
+          void Promise.all([townsApi.reload(), localitiesApi.reload(), placesApi.reload()])
+        }
+      />
+    </>
+  );
+}
+
+// ── Overview ───────────────────────────────────────────────────────────
+
+function Overview({ town, onSave }: { town: Town; onSave: (body: unknown) => void }) {
+  const [form, setForm] = useState({
+    name: town.name,
+    name_kn: town.name_kn ?? '',
+    place_snap_km: String(town.place_snap_km ?? 1),
+    active: town.active,
+    centre_lat: town.centre_lat,
+    centre_lng: town.centre_lng,
+    radius_km: town.radius_km,
+  });
+  useEffect(() => {
+    setForm({
+      name: town.name,
+      name_kn: town.name_kn ?? '',
+      place_snap_km: String(town.place_snap_km ?? 1),
+      active: town.active,
+      centre_lat: town.centre_lat,
+      centre_lng: town.centre_lng,
+      radius_km: town.radius_km,
+    });
+  }, [town]);
+  return (
+    <div className="panel">
+      <h2>Overview</h2>
+      <div className="row">
+        <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={{ width: 160 }} />
+        <input
+          placeholder="Kannada name"
+          value={form.name_kn}
+          onChange={(e) => setForm({ ...form, name_kn: e.target.value })}
+          style={{ width: 180 }}
+        />
+        <label title="How near a place must be to label a shared pin 'near X'">
+          Near a place within{' '}
+          <input
+            value={form.place_snap_km}
+            onChange={(e) => setForm({ ...form, place_snap_km: e.target.value })}
+            style={{ width: 60 }}
+          />{' '}
+          km
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={form.active}
+            onChange={(e) => setForm({ ...form, active: e.target.checked })}
+          />{' '}
+          active
+        </label>
+        <button
+          className="primary"
+          onClick={() =>
+            onSave({
+              name: form.name,
+              name_kn: form.name_kn.trim() || null,
+              place_snap_km: Number(form.place_snap_km),
+              active: form.active,
+              centre_lat: form.centre_lat,
+              centre_lng: form.centre_lng,
+              radius_km: form.radius_km,
+            })
+          }
+        >
+          Save
+        </button>
+      </div>
+      <TownMap
+        lat={town.centre_lat}
+        lng={town.centre_lng}
+        radiusKm={town.radius_km}
+        height={280}
+        onChange={(next) =>
+          setForm({
+            ...form,
+            centre_lat: next.lat,
+            centre_lng: next.lng,
+            radius_km: Math.round(next.radiusKm),
+          })
+        }
+      />
+    </div>
+  );
+}
+
+// ── Localities ─────────────────────────────────────────────────────────
+
+const blankLocality = { name: '', name_kn: '', order: '0' };
+
+function Localities({
+  town,
+  localities,
+  places,
+  onAdd,
+  onEdit,
+  onSetPin,
+  onDelete,
+}: {
+  town: Town;
+  localities: Locality[];
+  places: Place[];
+  onAdd: (body: unknown) => void;
+  onEdit: (id: string, body: unknown) => void;
+  onSetPin: (loc: Locality) => void;
+  onDelete: (loc: Locality) => void;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [form, setForm] = useState(blankLocality);
+  const selected = localities.find((l) => l.id === editing) ?? null;
+
+  function startEdit(l: Locality): void {
+    setEditing(l.id);
+    setForm({ name: l.name, name_kn: l.name_kn ?? '', order: String(l.sort_order) });
+  }
+  function submit(e: React.FormEvent): void {
+    e.preventDefault();
+    const body = { name: form.name.trim(), name_kn: form.name_kn.trim() || null, sort_order: Number(form.order) || 0 };
+    if (!body.name) return;
+    if (editing) onEdit(editing, body);
+    else onAdd(body);
+    setEditing(null);
+    setForm(blankLocality);
+  }
+  const count = (locId: string): number => places.filter((p) => p.locality_id === locId).length;
+
+  return (
+    <div className="panel">
+      <h2>Localities ({localities.length})</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Kannada</th>
+            <th>Pin</th>
+            <th>Places</th>
+            <th>Order</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {localities.map((l) => (
+            <tr key={l.id} className={l.id === editing ? 'selected' : ''}>
+              <td>
+                <span className={`badge ${l.active ? 'ok' : 'warn'}`}>{l.active ? 'on' : 'hidden'}</span> {l.name}
+              </td>
+              <td className="muted">{l.name_kn ?? ''}</td>
+              <td className="muted">
+                {l.centre_lat === null ? 'none' : `${l.centre_lat.toFixed(4)}, ${l.centre_lng?.toFixed(4)}`}
+              </td>
+              <td>{count(l.id)}</td>
+              <td>{l.sort_order}</td>
+              <td>
+                <button onClick={() => startEdit(l)}>Edit</button>
+                <button onClick={() => onSetPin(l)}>Set pin</button>
+                <button onClick={() => onEdit(l.id, { active: !l.active })}>{l.active ? 'Hide' : 'Show'}</button>
+                <button className="danger" onClick={() => onDelete(l)}>
+                  Delete
+                </button>
+              </td>
+            </tr>
+          ))}
+          {localities.length === 0 && (
+            <tr>
+              <td colSpan={6} className="muted">
+                No localities yet - every place is at town level.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+      <form className="row" onSubmit={submit}>
+        <input placeholder="Area name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <input
+          placeholder="Kannada (optional)"
+          value={form.name_kn}
+          onChange={(e) => setForm({ ...form, name_kn: e.target.value })}
+        />
+        <input
+          placeholder="Order"
+          value={form.order}
+          onChange={(e) => setForm({ ...form, order: e.target.value })}
+          style={{ width: 70 }}
+        />
+        <button className="primary" type="submit">
+          {selected ? 'Save area' : 'Add area'}
+        </button>
+        {selected && (
+          <button type="button" onClick={() => { setEditing(null); setForm(blankLocality); }}>
+            Cancel
+          </button>
+        )}
+      </form>
+      <p className="muted">
+        A locality is a label, not a boundary. Its centre pin ({town.name} page map) is only for the map and
+        for labelling a nearby shared pin - set it by editing an area and clicking the map.
+      </p>
+    </div>
+  );
+}
+
+// ── Places ─────────────────────────────────────────────────────────────
+
+const blankPlace = { name: '', name_kn: '', order: '0', group: '' };
+
+function Places({
+  town,
+  localities,
+  places,
+  onAdd,
+  onEdit,
+  onMove,
+  onDelete,
+  draft,
+}: {
+  town: Town;
+  localities: Locality[];
+  places: Place[];
+  onAdd: (body: unknown) => void;
+  onEdit: (id: string, body: unknown) => void;
+  onMove: (id: string, localityId: string | null) => void;
+  onDelete: (p: Place) => void;
+  draft: { lat: number; lng: number } | null;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [form, setForm] = useState(blankPlace);
+  const [lat, setLat] = useState('');
+  const [lng, setLng] = useState('');
+  const selected = places.find((p) => p.id === editing) ?? null;
+
+  // A map click fills the coordinates of the form the office is filling in.
+  useEffect(() => {
+    if (!draft) return;
+    setLat(String(draft.lat));
+    setLng(String(draft.lng));
+  }, [draft]);
+
+  function startEdit(p: Place): void {
+    setEditing(p.id);
+    setForm({ name: p.name, name_kn: p.name_kn ?? '', order: String(p.sort_order), group: p.locality_id ?? '' });
+    setLat(String(p.lat));
+    setLng(String(p.lng));
+  }
+  function submit(e: React.FormEvent): void {
+    e.preventDefault();
+    const body = {
+      name: form.name.trim(),
+      name_kn: form.name_kn.trim() || null,
+      sort_order: Number(form.order) || 0,
+      locality_id: form.group || null,
+      lat: Number(lat),
+      lng: Number(lng),
+    };
+    if (!body.name || !Number.isFinite(body.lat) || !Number.isFinite(body.lng)) return;
+    if (editing) onEdit(editing, body);
+    else onAdd(body);
+    setEditing(null);
+    setForm(blankPlace);
+    setLat('');
+    setLng('');
+  }
+
+  const groups: Array<{ id: string | null; name: string; rows: Place[] }> = [
+    { id: null, name: 'Town level', rows: places.filter((p) => !p.locality_id) },
+    ...localities.map((l) => ({
+      id: l.id,
+      name: l.name,
+      rows: places.filter((p) => p.locality_id === l.id),
+    })),
+  ];
+
+  return (
+    <div className="panel">
+      <h2>Places ({places.length})</h2>
+      {groups.map((g) => (
+        <div key={g.id ?? 'town'}>
+          <h3>
+            {g.name} <span className="muted">({g.rows.length})</span>
+          </h3>
+          <table>
+            <tbody>
+              {g.rows.map((p) => (
+                <tr key={p.id} className={p.id === editing ? 'selected' : ''}>
+                  <td>
+                    <span className={`badge ${p.active ? 'ok' : 'warn'}`}>{p.active ? 'on' : 'hidden'}</span>{' '}
+                    {p.name}
+                  </td>
+                  <td className="muted">{p.name_kn ?? ''}</td>
+                  <td>
+                    <select value={p.locality_id ?? ''} onChange={(e) => onMove(p.id, e.target.value || null)}>
+                      <option value="">Town level</option>
+                      {localities.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.name}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>{p.sort_order}</td>
+                  <td>
+                    <button onClick={() => startEdit(p)}>Edit</button>
+                    <button onClick={() => onEdit(p.id, { active: !p.active })}>
+                      {p.active ? 'Hide' : 'Show'}
+                    </button>
+                    {p.trip_count > 0 ? (
+                      <button
+                        disabled
+                        title={`Used by ${p.trip_count} trip(s) - hide it instead`}
+                      >
+                        hide - used by {p.trip_count} trip(s)
+                      </button>
+                    ) : (
+                      <button className="danger" onClick={() => onDelete(p)}>
+                        Delete
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {g.rows.length === 0 && (
+                <tr>
+                  <td className="muted">None.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      ))}
+      <form className="panel" onSubmit={submit} style={{ background: 'transparent', padding: 0 }}>
+        <h3>{selected ? `Edit ${selected.name}` : 'Add a place'}</h3>
+        <div className="row">
+          <input placeholder="Place name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <input
+            placeholder="Kannada (optional)"
+            value={form.name_kn}
+            onChange={(e) => setForm({ ...form, name_kn: e.target.value })}
+          />
+          <select value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value })}>
+            <option value="">Town level</option>
+            {localities.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+          <input
+            placeholder="Order"
+            value={form.order}
+            onChange={(e) => setForm({ ...form, order: e.target.value })}
+            style={{ width: 70 }}
+          />
+        </div>
+        <div className="row">
+          <input placeholder="Lat" value={lat} onChange={(e) => setLat(e.target.value)} style={{ width: 130 }} />
+          <input placeholder="Lng" value={lng} onChange={(e) => setLng(e.target.value)} style={{ width: 130 }} />
+          <button className="primary" type="submit">
+            {selected ? 'Save place' : 'Add place'}
+          </button>
+          {selected && (
+            <button type="button" onClick={() => { setEditing(null); setForm(blankPlace); setLat(''); setLng(''); }}>
+              Cancel
+            </button>
+          )}
+        </div>
+        <p className="muted" style={{ marginBottom: 0 }}>
+          Tip: click the map to set the coordinates, then type the name.
+        </p>
+      </form>
+    </div>
+  );
+}
+
+// ── Map ────────────────────────────────────────────────────────────────
+
+function TownMapPanel({
+  town,
+  localities,
+  places,
+  draft,
+  pinFor,
+  onMapClick,
+}: {
+  town: Town;
+  localities: Locality[];
+  places: Place[];
+  draft: { lat: number; lng: number } | null;
+  pinFor: Locality | null;
+  onMapClick: (lat: number, lng: number) => void;
+}) {
+  const [filter, setFilter] = useState('all');
+  const [selectedPlace, setSelectedPlace] = useState<string | null>(null);
+  return (
+    <div className="panel">
+      <div className="row">
+        <label>
+          Filter{' '}
+          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <option value="all">All</option>
+            <option value="town">Town level</option>
+            {localities.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="muted">
+          {pinFor ? `Click the map to set the pin for ${pinFor.name}.` : 'Click empty map to drop a new pin.'}
+        </span>
+        {draft && (
+          <span className="muted">
+            Pin at {draft.lat.toFixed(5)}, {draft.lng.toFixed(5)}
+          </span>
+        )}
+      </div>
+      <TownPlacesMap
+        centreLat={town.centre_lat}
+        centreLng={town.centre_lng}
+        radiusKm={town.radius_km}
+        localities={localities.map((l) => ({ id: l.id, name: l.name, lat: l.centre_lat, lng: l.centre_lng }))}
+        places={places.map((p) => ({
+          id: p.id,
+          name: p.name,
+          lat: p.lat,
+          lng: p.lng,
+          group: p.locality_id,
+          active: p.active,
+        }))}
+        filter={filter}
+        selectedPlaceId={selectedPlace}
+        draft={draft}
+        onSelectPlace={setSelectedPlace}
+        onMapClick={onMapClick}
+      />
+    </div>
+  );
+}
+
+// ── Data files ─────────────────────────────────────────────────────────
+
+function Data({ town, onImported }: { town: Town; onImported: () => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [summary, setSummary] = useState<TownFileSummary | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  async function run(fn: () => Promise<unknown>, done: string): Promise<void> {
+    setNote(null);
+    try {
+      await fn();
+      setNote(done);
+    } catch (e) {
+      setNote(`Could not finish: ${(e as Error).message}`);
+    }
+  }
+
+  async function importFile(file: FileName, f: File | undefined): Promise<void> {
+    if (!f) return;
+    setBusy(file);
+    setSummary(null);
+    try {
+      const summary = await importTownFile(town.id, file, await f.text());
+      setSummary(summary);
+      onImported();
+    } catch (e) {
+      const message = (e as Error).message;
+      setNote(`Could not import: ${message}`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const files: FileName[] = ['towns', 'localities', 'places'];
+  return (
+    <div className="panel">
+      <h2>Data</h2>
+      <p className="muted" style={{ marginTop: 0 }}>
+        Export keeps ids first, so a file can be edited and imported back. Import never deletes a row. Import
+        localities before places.
+      </p>
+      <ActionNote note={note} />
+      <div className="row">
+        {files.map((f) => (
+          <button key={`e-${f}`} onClick={() => void run(() => downloadTownFile(town.id, f), `Exported ${f}.csv`)}>
+            Export {f}.csv
+          </button>
+        ))}
+      </div>
+      <div className="row">
+        {files.map((f) => (
+          <button
+            key={`t-${f}`}
+            onClick={() => void run(() => downloadTemplate(town.id, f), `Downloaded the ${f} template`)}
+          >
+            {f} template
+          </button>
+        ))}
+        <button onClick={() => void run(() => downloadTemplate(town.id, 'readme'), 'Downloaded README.txt')}>
+          README
+        </button>
+      </div>
+      {files.map((f) => (
+        <div className="row" key={`i-${f}`}>
+          <strong style={{ width: 90 }}>{f}.csv</strong>
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            disabled={busy !== null}
+            onChange={(e) => {
+              const picked = e.target.files?.[0];
+              e.target.value = '';
+              void importFile(f, picked);
+            }}
+          />
+          {busy === f && <span className="muted">Importing…</span>}
+        </div>
+      ))}
+      {summary && (
+        <div>
+          <p className="notice-ok">
+            {summary.file}: {summary.added} added, {summary.updated} updated, {summary.skipped} skipped.
+          </p>
+          {summary.warnings.length > 0 && (
+            <ul className="notice-warn">
+              {summary.warnings.map((w, i) => (
+                <li key={i}>
+                  Line {w.line}: {w.reason} (imported anyway)
+                </li>
+              ))}
+            </ul>
+          )}
+          {summary.no_kannada.length > 0 && (
+            <p className="notice-warn">
+              No Kannada name for {summary.no_kannada.length} place(s): {summary.no_kannada.join(', ')}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -383,3 +383,39 @@ green.
 **Context**: `config.ts` loads one `.env`, and it held the live WhatsApp app, number and Supabase keys. Adding a dev number would have overwritten the only copy of the production credentials.
 **Decision**: `.env` now holds the dev app, number and token; `.env-prod` is a straight copy of the production values made before the switch. Both stay gitignored (`.env.*`). `SCHEDULER_ENABLED=false` in `.env` because it still points at the **live** Supabase project.
 **Consequences**: A local run now sends as the dev number, so it must not write to production data until the staging Supabase project exists. Anything that needs production (deploy, backup, `fly` commands) has to read `.env-prod` explicitly. Nothing in the code reads `.env-prod` automatically - that is deliberate, so a mistake is visible in the command you typed.
+
+## D-038 - The place picker is session data, not new states
+
+- Status: accepted
+- Date: 2026-12-16
+
+**Context**: Pickup and drop each need several views (town level, the area list, one area) plus a "did you mean?" branch for typed input. Modelling each as a state would add a dozen transitions and break every priority table for a change that is really one question with different rows.
+**Decision**: Keep `awaiting_pickup_location` and `awaiting_drop_location` and store `place_view`, `area_id` (the locality being browsed) and `landmark_page` in session data. Suggestion replies are button ids (`place_yes_*`, `place_no`, `area_pick_*`) handled inside those two states. `docs/flows/transitions.json` is unchanged. A page is five places; More/Previous, Choose area (or Back), Share my location (pickup only) and Cancel fill the rest of WhatsApp's ten-row list.
+**Consequences**: The state machine stays small and the docs only gain view/priority details. The data bag carries the view, so a stale page or area is clamped or falls back to town level rather than showing an empty list, and every tapped place is re-checked against the live list - a place hidden while the list was on screen is refused, never booked.
+
+## D-039 - A place that trips reference is hidden; names render at send time
+
+- Status: accepted
+- Date: 2026-12-16
+
+**Context**: Deleting a place an old trip points at would erase the only human name of that trip's pickup. Names are bilingual and the reader (a driver) may prefer the other language than the rider who booked.
+**Decision**: Deleting a place that any trip references returns 409 with the count; the office hides it (`active = false`) instead. A trip stores the chosen name as a snapshot (`pickup_text`/`drop_text`) plus the place and locality ids, and a lead renders the current name in the driver's language when the id is still active, falling back to the other language and then to the snapshot. An area-only drop (a locality, no pin) is labelled "(area)" and carries no distance and no Navigate.
+**Consequences**: History never depends on a row that can vanish, and the office can rename or hide without rewriting old trips. Two sources of truth for a name (row and snapshot) are deliberate: the row wins while it exists, the snapshot is the floor.
+
+## D-040 - Town data files: one CSV per request, validated whole
+
+- Status: accepted
+- Date: 2026-12-16
+
+**Context**: The office needs to bulk-edit localities and places, with Kannada names that Excel only shows correctly with a byte-order mark, and a bad row must not half-apply a file.
+**Decision**: One file per request as JSON `{ file, csv }` (no multipart parser). The server validates the entire file before any write, reports every error with its line number, matches a place's locality by name (so localities are imported first), refuses an id that does not belong to the town, warns (does not fail) on a coordinate outside the town circle, and returns a summary with added/updated rows, warnings and places missing a Kannada name. Export is the same columns with `id` first and a BOM.
+**Consequences**: No new dependency and an import the admin can show in full. A database error part-way through a file can still leave earlier rows written, because PostgREST gives no multi-statement transaction from the client - the validation covers everything a file can get wrong, and a retry is idempotent because ids are kept.
+
+## D-041 - Staging is its own Supabase project and Fly app, deployed by name
+
+- Status: accepted
+- Date: 2026-12-16
+
+**Context**: The dev number needs a webhook host, and `.env` already pointed at the live Supabase project - so a real test ride would have written riders, trips and lead dispatches into production data. Separating by app name only (two Fly apps, one database) would not fix that.
+**Decision**: Staging gets its own Supabase project (`vauto-staging`, ap-south-1, schema + RLS + private `kyc` bucket applied from the repo's own files) and its own Fly app (`vauto-staging`, same image and `fly.toml`, secrets set per app). The scheduler runs on staging because it has its own database. Deploys are `npm run deploy:staging` and `npm run deploy:prod`, both thin wrappers over `scripts/deploy.sh --app <name>` so the preflight cannot be skipped by habit.
+**Consequences**: Nothing in the repo has to know about environments: the image is identical and Fly secrets carry the difference, so a staging deploy cannot accidentally ship production credentials. The two Supabase projects are billed and paused independently, and a staging bug cannot corrupt live data. The cost is drift - `schema.sql` must be applied to both by hand, which is already the rule for the live project.

@@ -308,6 +308,7 @@ export async function truncateAll(): Promise<void> {
     await wipe('riders', 'phone', '__dummy__');
     await wipe('town_interest', 'id', ZERO);
     await wipe('landmarks', 'id', ZERO);
+    await wipe('localities', 'id', ZERO);
     await wipe('service_areas', 'id', ZERO);
 }
 

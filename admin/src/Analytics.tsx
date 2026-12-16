@@ -50,11 +50,22 @@ interface Hotspot {
   unclaimed: number;
 }
 
+interface LocalityRow {
+  id: string;
+  name: string;
+  name_kn: string | null;
+  trips: number;
+  unclaimed: number;
+  area_drops: number;
+}
+
 interface AreasData {
   cells: AreaRow[];
   hotspot_count: number;
   pin_count: number;
   landmarks: Hotspot[];
+  localities: LocalityRow[];
+  typed_drops: number;
 }
 
 interface AnalyticsData {
@@ -192,6 +203,38 @@ export function Analytics() {
                   <td>{h.trips}</td>
                   <td>{h.trips - h.unclaimed}</td>
                   <td>{h.unclaimed > 0 ? <span className="badge bad">{h.unclaimed}</span> : '0'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+
+      {areas.localities.length > 0 && (
+        <>
+          <h2>By area</h2>
+          <p className="muted">
+            Pickups per locality, and drops that ended at the area itself (no pin).
+            {areas.typed_drops > 0 && ` ${areas.typed_drops} trip(s) had only a typed drop.`}
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Area</th>
+                <th>Pickup trips</th>
+                <th>Got no quote</th>
+                <th>Area-only drops</th>
+              </tr>
+            </thead>
+            <tbody>
+              {areas.localities.map((l) => (
+                <tr key={l.id}>
+                  <td>
+                    {l.name} {l.name_kn && <span className="muted">{l.name_kn}</span>}
+                  </td>
+                  <td>{l.trips}</td>
+                  <td>{l.unclaimed > 0 ? <span className="badge bad">{l.unclaimed}</span> : '0'}</td>
+                  <td>{l.area_drops}</td>
                 </tr>
               ))}
             </tbody>

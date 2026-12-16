@@ -133,17 +133,17 @@
       {
         "from": "awaiting_pickup_location",
         "to": "awaiting_drop_location",
-        "action": "shares a location"
+        "action": "taps a place, or shares a location"
       },
       {
         "from": "awaiting_pickup_location",
         "to": "awaiting_pickup_location",
-        "action": "types instead - explanatory re-prompt plus a Cancel option"
+        "action": "types instead - explanatory re-prompt plus the place list again, or a did-you-mean"
       },
       {
         "from": "awaiting_pickup_location",
         "to": "awaiting_pickup_location",
-        "action": "taps a landmark, More places or Share my location"
+        "action": "moves through the place list (area, page) or taps Share my location"
       },
       {
         "from": "awaiting_pickup_location",
@@ -163,7 +163,12 @@
       {
         "from": "awaiting_drop_location",
         "to": "awaiting_trip_confirm",
-        "action": "sends a location or types the area name"
+        "action": "taps a place, uses an area, sends a location or types the area name"
+      },
+      {
+        "from": "awaiting_drop_location",
+        "to": "awaiting_drop_location",
+        "action": "moves through the place list (area, page) or answers a did-you-mean"
       },
       {
         "from": "awaiting_drop_location",

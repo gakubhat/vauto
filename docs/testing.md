@@ -282,7 +282,10 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | `dedupe.test.ts` | Inbound message ids are accepted once, forgotten after the redelivery window, and never dropped when the id is missing |
 | `quote-list.test.ts` | The quote list reports the true count and says *showing the cheapest 9* when it cannot show them all |
 | `destructive-guard.test.ts` | The test database guard refuses a missing or live URL and needs the explicit opt-in |
-| `places.test.ts` | Town and landmark validation: required name, numeric centre/coordinates, a positive whole radius, whole-number order; the landmark CSV parser (optional header, Kannada column, quoted commas, per-line errors, CRLF) |
+| `places.test.ts` | Town, locality and place validation: required name, numeric centre/coordinates, a positive whole radius and snap threshold, whole-number order, both-or-neither locality pin, a locality group id or null; nearest-place selection inside a per-town threshold |
+| `places-csv.test.ts` | The town data files: BOM and quoted cells, a quoted newline, five decimals kept, blank vs foreign ids, booleans, duplicate names per group, unknown locality name, outside-circle warning, missing Kannada names, and an export -> import round trip |
+| `match-places.test.ts` | Elastic matching for a typed place: normalisation (Kannada marks kept), exact English and Kannada names, a typo, several ranked matches, no match |
+| `analytics.test.ts` | Demand aggregation: hotspot counts by place and locality, area-only drops counted per locality, typed-only drops counted as typed, a pinless pickup kept out of the map cells |
 | `settings.test.ts` | The launch defaults of the tuned knobs are accepted unchanged (removing knobs must not change the default case), and a zero quote window or negative dispute clock is still refused |
 | `driver-app.test.ts` | Driver app sign-in rules: `LOGIN <code>` parsing (case, spaces, exactly six digits), code generation keeps leading zeros, token hashing is stable and one-way, and an expiry is live only until it passes or is revoked |
 | `docs.test.ts` | Docs drift guard: states, buttons, admin routes, analytics events and the test-file list all match the code |
@@ -333,7 +336,9 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | `flows/flow-error.test.ts` | A flow that throws sends the localized fallback instead of silence |
 | `flows/area-matching.test.ts` | Two towns: a driver is only offered trips in his own town, even when both are within radius |
 | `flows/approval-town.test.ts` | Approval without a town is refused (400) and the driver stays out of the pool; town set, then approved, and he is dispatched |
-| `flows/city-and-landmarks.test.ts` | Rider town step at signup, landmark pickup (paging forward and back, a typed pickup re-offering the list), a shared pin outside the town re-prompted, a pin in another town offered as a switch, and Not listed recording interest without a trip |
+| `flows/city-and-landmarks.test.ts` | Rider town step at signup, place pickup (paging forward and back, a typed pickup re-offering the list), a shared pin outside the town re-prompted, a pin in another town offered as a switch, and Not listed recording interest without a trip |
+| `flows/place-picker.test.ts` | The picker at both steps: town level vs an area, walking town -> areas -> area -> back, five a page, no Send Location at drop, an empty area still usable at drop (area-only trip), a stale tap refused, recent-first order, a session reset mid-picker, and a did-you-mean Yes/No |
+| `flows/place-names.test.ts` | A lead names places in the driver's language, falls back to the snapshot when a place is hidden, an area-only lead says "(area)" with no distance, and the driver app lists it without a drop pin |
 | `flows/rider-menu.test.ts` | The menu is always reachable: a greeting during booking drops the half-built booking, and changing language shows the menu again in the new language |
 
 ### Rules
@@ -365,11 +370,11 @@ Then in `.env`: `TEST_SUPABASE_URL=http://127.0.0.1:54321`, `TEST_SUPABASE_SERVI
 ### Seed data for the dashboard
 
 `npm run seed` (`server/src/dev/seed.ts`) wipes the database and fills it with
-a demo town: 2 towns (Hosapete, Kottur), 6 landmarks, 6 drivers, 6 riders,
-12 trips covering every status, plus sessions, help requests, disputes and town
-interest. Some trips start from a landmark and some from a shared pin, so the
-Analytics hotspot view has both kinds. Point the dashboard at the same
-database to browse it.
+a demo town: Dharwad with 6 localities and 35 places (some town level), 8
+drivers, 8 riders and 11 finished trips, plus sessions, help requests and town
+interest. Some trips start from a place and some from a shared pin, one drop is
+an area only and one is typed, so the Analytics views have every kind. Point the
+dashboard at the same database to browse it.
 
 It uses the **same destructive guard as the tests** (`assertDestructiveAllowed`),
 so it refuses to run unless `TEST_SUPABASE_URL` points at a throwaway database

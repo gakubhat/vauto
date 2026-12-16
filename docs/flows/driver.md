@@ -133,9 +133,12 @@ Sent in **one batch** to approved, subscribed drivers whose `radius_km` covers t
 > **When:** now *(or "Tomorrow 9:00 AM")*
 > Click "Quote" or just reply with your price, like 70
 
-The "(About …)" part is omitted when the trip has no distance - a typed drop
-has no coordinates, so the lead says nothing rather than rendering an empty
-parenthetical.
+Place names are shown in the driver's own language (Kannada if he reads
+Kannada), falling back to the other language and then to the name the rider
+chose. The "(About …)" part is omitted when the trip has no distance - a typed
+drop has no coordinates, so the lead says nothing rather than rendering an
+empty parenthetical. An **area-only** drop (a locality, no pin) reads
+*To: Kalyan Nagar (area)* and gets no Navigate link.
 
 Two ways to answer, both valid:
 

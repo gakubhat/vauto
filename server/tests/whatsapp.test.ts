@@ -246,7 +246,7 @@ describe('lead copy', () => {
       expect(withDistance, lang).toContain(
         lang === 'kannada' ? '(ಸುಮಾರು 1.2 km)' : '(About 1.2 km)',
       );
-      expect(withDistance, lang).toContain(lang === 'kannada' ? '500 m ದೂರದಲ್ಲಿ' : '500 m away');
+      expect(withDistance, lang).toContain(lang === 'kannada' ? 'ನಿಮ್ಮಿಂದ 500 m ದೂರ' : '500 m from you');
 
       // No drop coordinates: say nothing about the distance rather than
       // rendering "(approximately )" with nothing in it.
@@ -257,6 +257,23 @@ describe('lead copy', () => {
       expect(noDistance, lang).not.toContain('About');
       // One blank line at most between the trip and the quote hint.
       expect(noDistance, lang).not.toContain('\n\n\n');
+    }
+  });
+});
+
+describe('callable numbers', () => {
+  // UX-035: an interactive message has no tel: button, so the number must be
+  // alone on its line in E.164 - that is what WhatsApp clients auto-link.
+  it('puts the number alone on its line for the rider and the driver', () => {
+    const PHONE = '+919876543210';
+    for (const lang of LANGS) {
+      const msgs = [
+        tpl.assignedRider(lang, 'Ramesh', 'KA-01-1234', PHONE, '1234', TRIP, 7000),
+        tpl.youGotTrip(lang, 7000, 'Sita', PHONE, 'Bus Stand', TRIP),
+      ];
+      for (const m of msgs) {
+        expect(bodyOf(m).split('\n'), lang).toContain(PHONE);
+      }
     }
   });
 });

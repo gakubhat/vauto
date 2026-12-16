@@ -7,6 +7,8 @@ import { langOf, t, type Lang } from '../whatsapp/i18n';
 import * as tpl from '../whatsapp/templates';
 import {
   getDriverById,
+  getLandmark,
+  getLocality,
   getRiderById,
   getSettings,
   getTrip,
@@ -134,6 +136,32 @@ export function placeLabel(
   if (text) return text;
   if (typeof lat === 'number' && typeof lng === 'number') return pinWord;
   return '?';
+}
+
+interface Named {
+  name: string;
+  name_kn: string | null;
+  active?: boolean;
+}
+
+/**
+ * A place's name for this reader: their language, then the other language,
+ * then the snapshot the rider chose at booking. A hidden place is skipped, so
+ * an office rename or hide never rewrites history - the snapshot covers it.
+ */
+export function nameFor(
+  lang: Lang,
+  place: Named | null,
+  locality: Named | null,
+  snapshot: string | null,
+): string {
+  for (const n of [place, locality]) {
+    if (!n || n.active === false) continue;
+    if (lang === 'kannada' && n.name_kn) return n.name_kn;
+    if (n.name) return n.name;
+    if (n.name_kn) return n.name_kn;
+  }
+  return snapshot ?? '';
 }
 
 function randomCode(): string {
@@ -305,9 +333,19 @@ export async function dispatchLeads(
   if (dispatchErr) console.error('[LEAD DISPATCH INSERT ERROR]', trip.id, dispatchErr.message);
 
   const when = trip.pickup_at ? istTime(trip.pickup_at) : '';
-  const fromLabel = placeLabel(trip.pickup_lat, trip.pickup_lng, trip.pickup_text);
-  const toLabel = placeLabel(trip.drop_lat, trip.drop_lng, trip.drop_text);
-  const tripDistance = trip.distance_km != null ? formatDistance(trip.distance_km) : '';
+  const [pickupPlace, pickupLocality, dropPlace, dropLocality] = await Promise.all([
+    trip.pickup_landmark_id ? getLandmark(trip.pickup_landmark_id) : null,
+    trip.pickup_locality_id ? getLocality(trip.pickup_locality_id) : null,
+    trip.drop_landmark_id ? getLandmark(trip.drop_landmark_id) : null,
+    trip.drop_locality_id ? getLocality(trip.drop_locality_id) : null,
+  ]);
+  // Area-only drop: a locality with no pin. No distance and no Navigate.
+  const areaOnlyDrop =
+    Boolean(trip.drop_locality_id) &&
+    trip.drop_lat == null &&
+    trip.drop_lng == null;
+  const tripDistance =
+    !areaOnlyDrop && trip.distance_km != null ? formatDistance(trip.distance_km) : '';
 
   let reached = 0;
   let failed = 0;
@@ -317,6 +355,13 @@ export async function dispatchLeads(
     const lang = langOf(info.get(d.id)?.preferred_language);
     const whenText = when || t('lead_when_now', lang);
     const nearText = formatDistance(d.distance_km);
+    const fromLabel =
+      nameFor(lang, pickupPlace, pickupLocality, trip.pickup_text) ||
+      placeLabel(trip.pickup_lat, trip.pickup_lng, trip.pickup_text);
+    let toLabel =
+      nameFor(lang, dropPlace, dropLocality, trip.drop_text) ||
+      placeLabel(trip.drop_lat, trip.drop_lng, trip.drop_text, 'Destination');
+    if (areaOnlyDrop) toLabel += t('area_suffix', lang);
 
     try {
       if (warm) {
@@ -533,6 +578,10 @@ export async function acceptQuote(quoteId: string): Promise<AssignResult> {
   }
   if (driver) {
     const lang: Lang = langOf(driver.preferred_language);
+    const [pickupPlace, pickupLocality] = await Promise.all([
+      trip.pickup_landmark_id ? getLandmark(trip.pickup_landmark_id) : null,
+      trip.pickup_locality_id ? getLocality(trip.pickup_locality_id) : null,
+    ]);
     await send(
       driver.phone,
       'driver',
@@ -541,7 +590,8 @@ export async function acceptQuote(quoteId: string): Promise<AssignResult> {
         quote.amount_paise as number,
         rider?.name ?? 'Rider',
         rider?.phone ?? '-',
-        placeLabel(trip.pickup_lat, trip.pickup_lng, trip.pickup_text),
+        nameFor(lang, pickupPlace, pickupLocality, trip.pickup_text) ||
+          placeLabel(trip.pickup_lat, trip.pickup_lng, trip.pickup_text),
         trip.id,
       ),
       { sessionState: 'trip_assigned', tripId: trip.id },

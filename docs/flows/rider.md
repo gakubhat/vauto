@@ -24,8 +24,8 @@ Step 3 is skippable. Tapping **Not listed** on step 2 records a `town_interest` 
 | `awaiting_town_name` | Not listed: optional town name | any text or `skip_town_name` → `idle`. Stored for planning only, never routed |
 | `awaiting_city_switch` | A shared pin fell in another town | `switch_city_yes` → `awaiting_drop_location` (town changed, pin kept); `switch_city_no` or anything else → `awaiting_pickup_location` |
 | `idle` | Nothing in progress | see priority table |
-| `awaiting_pickup_location` | Booking step 1 — the town's landmark list (More places / Previous places / Share my location), or the map picker when the town has none | `landmark_{id}` → `awaiting_drop_location` at the landmark's coordinates; `more_places` / `prev_places` → next / previous page (6 a page, clamped to the last); `share_my_location` → the map picker; location → `awaiting_drop_location` (or `awaiting_city_switch` if it is in another town, or a re-prompt if it is outside every town); `cancel_booking` → `idle`; typed text → an **explanatory re-prompt**, then the landmark list again when the town has places (never the identical prompt again); a greeting → `idle` |
-| `awaiting_drop_location` | Booking step 2. Sent as two bubbles — the map picker, then *type the area name* / *Cancel* | location **or text** → `awaiting_trip_confirm`; `cancel_booking` → `idle` |
+| `awaiting_pickup_location` | Booking step 1 - the place picker, one list: town-level places (5 a page), then More/Previous, Choose area (if the town has localities), Share my location and Cancel booking. The area list and one area's places are the same state, driven by `place_view` | `landmark_{id}` → `awaiting_drop_location` (the place's coordinates); `area_{id}` / `choose_area` / `back_to_town` / `back_to_areas` → another view of the picker; `more_places` / `prev_places` → next / previous page (clamped); `share_my_location` → the location request; location → `awaiting_drop_location` (or `awaiting_city_switch` if in another town, or a re-prompt if outside every town); `cancel_booking` → `idle`; typed text that matches a place → a did-you-mean confirm; otherwise an **explanatory re-prompt**, then the picker again; a greeting → `idle` |
+| `awaiting_drop_location` | Booking step 2 - the same picker, no Share my location, plus *type the area name*. An area view also offers *Use <area> (area only)* | `landmark_{id}` / `use_area` / location / text → `awaiting_trip_confirm` (Use area stores the locality with no pin); picker rows as above; `cancel_booking` → `idle`; a typed text that matches a place or area → a did-you-mean confirm |
 | `awaiting_trip_confirm` | Confirm card | `book_now` → `collecting_quotes`; `cancel_booking` → `idle`; `schedule` → `awaiting_schedule_slot` (only when `scheduling_enabled`; off at launch); `change_pickup` → `awaiting_pickup_location`; `change_drop` → `awaiting_drop_location` |
 | `awaiting_schedule_slot` | Which 3-hour window? The **next 6 from now**, rolling across days, each row labelled with its day ("3–6 PM today") | `slot_{date}_{hour}` → `awaiting_schedule_time` |
 | `awaiting_schedule_time` | Exact pickup time inside the chosen slot (≤3 rows, 12-hour labels) | `hour_{date}_{hour}` → `collecting_quotes` |
@@ -87,13 +87,14 @@ stateDiagram-v2
     idle --> collecting_quotes : has an open trip - shows its status
     idle --> ride_in_progress : has an in-progress trip - shows its status
     idle --> idle : anything else incl. hi, status - menu Book an auto, Change city, Help, Language
-    awaiting_pickup_location --> awaiting_drop_location : shares a location
-    awaiting_pickup_location --> awaiting_pickup_location : types instead - explanatory re-prompt plus a Cancel option
-    awaiting_pickup_location --> awaiting_pickup_location : taps a landmark, More places or Share my location
+    awaiting_pickup_location --> awaiting_drop_location : taps a place, or shares a location
+    awaiting_pickup_location --> awaiting_pickup_location : types instead - explanatory re-prompt plus the place list again, or a did-you-mean
+    awaiting_pickup_location --> awaiting_pickup_location : moves through the place list area, page or taps Share my location
     awaiting_pickup_location --> awaiting_city_switch : shares a pin inside another town
     awaiting_pickup_location --> awaiting_pickup_location : shares a pin outside every town - told the town, asked again
     awaiting_pickup_location --> idle : taps Cancel booking
-    awaiting_drop_location --> awaiting_trip_confirm : sends a location or types the area name
+    awaiting_drop_location --> awaiting_trip_confirm : taps a place, uses an area, sends a location or types the area name
+    awaiting_drop_location --> awaiting_drop_location : moves through the place list area, page or answers a did-you-mean
     awaiting_drop_location --> idle : taps Cancel booking - wrong pickup
     awaiting_trip_confirm --> collecting_quotes : taps Book now
     awaiting_trip_confirm --> awaiting_retry_choice : taps Book now - no autos cover the pickup
@@ -121,7 +122,7 @@ stateDiagram-v2
     ride_in_progress --> awaiting_completion_confirm : driver sends DONE
     ride_in_progress --> ride_in_progress : anything else - cancel refused
     awaiting_completion_confirm --> awaiting_rating : taps Yes - goes to the optional rating
-    awaiting_completion_confirm --> idle : taps Report a problem - trip disputed, office alerted
+    awaiting_completion_confirm --> idle : taps No - trip disputed, office alerted
     awaiting_completion_confirm --> idle : taps Yes or No after the trip was closed elsewhere 24h silence, office - shows where it stands, never reverses it
     awaiting_rating --> idle : taps 1 to 5 stars
     awaiting_rating --> idle : anything else - rating skipped, handled normally
@@ -168,7 +169,11 @@ Rating, Try again / Change details, completion Yes/No, the fare check and Cancel
 |---|---|---|
 | `preferred_language` | onboarding | cleared by the signup reset; the `riders` row is authoritative afterwards |
 | `pickup_lat` / `pickup_lng` / `pickup_text` | `awaiting_pickup_location` | a full session reset, not when the trip is created — Try again reuses them |
+| `pickup_landmark_id` / `pickup_locality_id` | a place was tapped at pickup | overwritten by the next pickup; null on a shared pin |
 | `drop_lat` / `drop_lng` / `drop_text` | `awaiting_drop_location` | a full session reset, not when the trip is created — Try again reuses them |
+| `drop_landmark_id` / `drop_locality_id` | a place was tapped, or an area used, at drop | overwritten by the next drop; null for typed text |
+| `place_view` / `area_id` / `landmark_page` | the picker: `town` \| `areas` \| `area`, the locality being browsed, the page | a full reset or a new booking (`data: {}`); kept across a view change and a re-sent list |
+| `suggest_text` | a typed place matched - what "No" keeps | answered, or the next typed match |
 | `pending_trip_id` | trip created, assignment, or a reopened trip | trip closed (a full reset) |
 | `choice_prompted` | quote window closed with quotes still pending | trip closed or reopened |
 | `proof_next` | completion answered with no drop location | location shared or skipped |
@@ -185,7 +190,12 @@ Rating, Try again / Change details, completion Yes/No, the fare check and Cancel
 | `menu_help` / `menu_language` (also `help` / `language`) | Menu rows: reach the office, or change language |
 | `city_{areaId}` / `city_not_listed` | Town picker: a town, or record interest |
 | `skip_town_name` | Not listed: skip the optional town name |
-| `landmark_{id}` / `more_places` / `prev_places` / `share_my_location` | Pickup: a saved place, the next or previous page, or the map picker |
+| `landmark_{id}` / `more_places` / `prev_places` / `share_my_location` | The place picker: a saved place (re-checked when tapped), the next or previous page, or the location request (pickup only) |
+| `choose_area` / `back_to_town` / `back_to_areas` | The picker's views: open the area list, go back to town level, go back to the area list |
+| `area_{localityId}` | An area in the area list - opens its places |
+| `use_area` | Drop only: use the area itself, with no pin |
+| `place_yes_{id}` / `area_yes_{id}` / `place_no` | Did-you-mean for one strong match: use that place or area, or keep the typed text |
+| `place_pick_{id}` / `area_pick_{id}` | Did-you-mean for several matches: pick that place or area |
 | `switch_city_yes` / `switch_city_no` | Shared pin in another town: switch to it, or stay |
 | `book_now` / `schedule` | Confirm card |
 | `cancel_booking` | Cancel an in-progress booking (drop step and confirm card) |
@@ -201,15 +211,16 @@ Rating, Try again / Change details, completion Yes/No, the fare check and Cancel
 | `find_another_auto` | No-show nudge: reopen and re-dispatch the same trip |
 | `rate_1` … `rate_5` | Rating |
 
-Note: pickup and drop prompts are `location_request_message`, not buttons - they
-render as WhatsApp's native **Send Location** button.
+Note: the pickup prompt is a `location_request_message` - WhatsApp's native
+**Send Location** button. The drop step has none: it is the place picker plus
+typed text.
 
 ## Edge cases
 
 1. **Location sent while idle with no active trip** — treated as pickup; booking starts immediately. This is the fastest path for a returning rider.
 2. **Rider with an active trip sends anything** — always answered with trip status plus a Cancel button. The status word is friendly ("assigned to a driver", not the raw enum). A `disputed` trip shows the dispute message with the helpline instead. A second booking is impossible; `one_active_trip_per_rider` enforces it at the DB level anyway. If a stale or double-tapped *Book now* reaches that check, the rider is shown the live trip they already have (or the menu if it has since closed) rather than silence.
-3. **Free text where the pickup is expected** — **rejected**. Matching runs on coordinates, so a typed pickup would leave the rider invisible to every nearby driver (and used to produce a false *"No autos cover this area"*). The bot re-prompts for a real location, and re-sends the landmark list so the rider can still pick a saved place. Same rule for a driver's base location.
-3b. **Free text for the destination** — accepted and stored as `drop_text`; the driver reads it and quotes from local knowledge. Typed drop is a first-class path (e.g. "bus stand", "railway station"). The trip carries no `drop_lat/lng` or `distance_km`, so after completion the rider is offered the chance to share the drop point (edge case 12).
+3. **Free text where the pickup is expected** - matched first, then **rejected**. A typed name is compared with the town's active places (exact, then a typo-tolerant score): one strong match asks *"Did you mean X?"*, several show a short list, and "No" keeps the text. The text itself is never used as a pickup, because matching runs on coordinates and a typed one would leave the rider invisible to every nearby driver (it used to produce a false *"No autos cover this area"*). With no match, the bot re-prompts for a real location and re-sends the picker. Same rule for a driver's base location.
+3b. **Free text for the destination** - matched the same way, then accepted and stored as `drop_text`; the driver reads it and quotes from local knowledge. Typed drop is a first-class path (e.g. "bus stand", "railway station"). The trip carries no `drop_lat/lng` or `distance_km`, and nothing asks for the drop point afterwards (D-016).
 4. **Quote arrives after the rider already accepted** — the quote is marked `lapsed` and never shown.
 5. **Window closes with quotes but no tap** — the rider is asked to pick from the list and gets `pick_deadline_minutes` (default 30) from the moment the list is shown (see edge case 21). New quotes stop. The rider always picks; there is no auto-pick.
 6. **Window closes with zero quotes** — trip → `expired`, rider gets *"No autos responded"* with **Try again** (same pickup/drop, no re-asking for location) and **Change details** (optional).
@@ -230,9 +241,11 @@ render as WhatsApp's native **Send Location** button.
 15. **Rating is skippable** — on both sides, anything other than a `rate_N` tap drops the rating prompt and the message is handled normally. A rider who does not want to rate is never trapped in the prompt, and the prompt says so ("Tap a star, or send any message to skip") because 1/3/5 is all WhatsApp's three-button limit allows.
 16. **Early-morning scheduling** — the pickup slots are rolling windows from now (including overnight), each labelled with its day. A trip whose lead time falls in the quiet window (22:00–07:00 IST) is offered to drivers the evening before, and the rider is told a driver is not guaranteed. **Pre-dawn/early slots are hidden once the quiet window starts** — after that the evening-before send has gone and a night send is forbidden, so the earliest bookable pickup slides to the morning. If a scheduled trip still has no quote `scheduled_confirm_minutes` (default 90) before pickup, it is expired and the rider is warned to arrange a backup — not left to find out at pickup time.
 17. **No keywords needed** — anything unrecognised while idle, including "hi" or "status", shows the **menu list**: Book an auto / Change city / Help / Language. "auto"/"book" still start a booking directly (explicit intent). The old "send auto to book, language to switch…" help text is gone.
-18. **Wrong pickup / unclear drop while booking** — the drop step sends two bubbles: the map picker, then *type the area name* / `[Cancel booking]` (a location request cannot carry a reply button). Typing a destination is the path itself — there is no separate "type it" button. The confirm card has `Book now` and `Cancel`. Cancelling resets to idle, shows the menu, and creates nothing.
-18b. **Pickup is a town thing** - a rider with a town is offered that town's landmark list (six places a page, with **More places** or **Previous places** when there is another page, **Share my location** and **Cancel booking**) instead of only the map picker; a stale page is clamped to the last page; tapping a place uses its coordinates, so matching is unchanged. A shared pin is checked against the town: inside it, proceed; inside another active town, offered a switch (the pin is kept); in no town, told *"Your location is outside [town]"* and asked again. With no towns configured, or no town chosen yet, the pin is accepted exactly as before. Landmarks are never bounds-checked - the office sets them inside their town.
-19. **Typing where the pickup is expected** — rejected, because matching needs coordinates. The re-prompt is deliberately **different** from the first one: it explains *why* (a nearby driver has to find your exact spot) and what to do, instead of re-sending the identical line, which looked like the bot had not heard them. A `Cancel booking` option rides along on that path, and the landmark list is re-sent, so a stuck rider is never trapped on booking step 1.
+18. **Wrong pickup / unclear drop while booking** - the drop step is the same place picker as pickup (no Send Location row) plus the ability to type the area name. Typing a destination is the path itself - there is no separate "type it" button. The confirm card has `Book now` and `Cancel`. Cancelling resets to idle, shows the menu, and creates nothing.
+18b. **Pickup is a town thing** - a rider with a town is offered that town's places (five a page, with **More places** / **Previous places** when there is another page, **Choose area** when the town has localities, **Share my location** and **Cancel booking**); a stale page is clamped to the last page; tapping a place uses its coordinates, so matching is unchanged. A shared pin is checked against the town: inside it, proceed; inside another active town, offered a switch (the pin is kept); in no town, told *"Your location is outside [town]"* and asked again. With no towns configured, or no town chosen yet, the pin is accepted exactly as before. Places are never bounds-checked - the office sets them inside their town.
+19. **Typing where the pickup is expected** - rejected after matching, because matching needs coordinates. The re-prompt is deliberately **different** from the first one: it explains *why* (a nearby driver has to find your exact spot) and what to do, instead of re-sending the identical line, which looked like the bot had not heard them. The picker (with `Cancel booking`) is re-sent, so a stuck rider is never trapped on booking step 1.
+25. **A drop at the area, not a place** - at drop, an area view offers *Use <area> (area only)* even when the area has no places. The trip stores `drop_locality_id` and no pin: the lead says *To: Kalyan Nagar (area)* with no distance and no Navigate, and the driver app lists it without plotting it.
+26. **A typed place is suggested, never substituted** - an exact match is confirmed too ("Did you mean *X*?"). The name in the question is in the rider's language, so a Kannada rider who types "jubilee circle" reads *ಜುಬಿಲಿ ಸರ್ಕಲ್ - ಸರಿಯೇ?* Tapping Yes uses the place's coordinates; No keeps exactly what was typed.
 20. **Two riders pick the same driver** — Postgres assigns exactly one (the unique index decides). The loser gets *"That auto just took another ride"* and the **refreshed list**, on which that driver is already gone (his other quotes were withdrawn). If nothing is left and the window has closed, the trip expires with **Try again**.
 21. **The rider never picks** — once the window closes with quotes, the rider has `pick_deadline_minutes` (default 10) to choose. The deadline is stamped **when the list is shown**, not at window close, so a delayed scheduler cannot cut it short, and it **restarts whenever the rider asks for the list again** - it measures silence, not total time, so an engaged rider is never cut off. After it, the trip expires, offers **Try again**, and frees them to book again. A pick tapped after the deadline is refused, and every scheduler expiry is conditional on the trip still being `open`, so a stale copy can never expire a ride the rider has already been assigned. Without it, an open trip would block them via `one_active_trip_per_rider` indefinitely.
 22. **The quote list order** — cheapest first, then whoever replied first, then the better-rated driver, so equal prices are not ordered by luck. The rider still chooses; the platform never hides a cheaper option or reorders to favour a driver. WhatsApp lists hold ten rows, so nine quotes are shown plus Cancel. With more than nine, the list says how many autos quoted and that it is showing the cheapest nine, so the count never overstates what can be picked.
