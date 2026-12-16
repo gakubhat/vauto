@@ -330,8 +330,13 @@ async function runInbound(req: Request, res: Response): Promise<void> {
     | string
     | undefined;
   const before = await getSession(phone);
+  // Real WhatsApp sends the sender's profile name; the emulator uses the
+  // seeded person's name so the signup confirm step is exercised here too.
+  const rider = await getRiderByPhone(phone);
+  const driver = rider ? null : await getDriverByPhone(phone);
+  const profileName = rider?.name ?? driver?.name ?? undefined;
   try {
-    await handleInboundMessage(built.message);
+    await handleInboundMessage(built.message, profileName);
   } catch (e) {
     console.error('[EMULATOR INBOUND ERROR]', e);
     res.status(500).json({ error: (e as Error).message });

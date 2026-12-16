@@ -8,7 +8,7 @@ A number that exists in neither `riders` nor `drivers` gets role-selection butto
 
 | Step | State | Prompt | Stored |
 |---|---|---|---|
-| 1 | `awaiting_name` | "What's your name?" | `riders.name` |
+| 1 | `awaiting_name` | "Is your name X?" (Yes / Change) when WhatsApp reports a profile name, else "What's your name?". Yes stores it, Change asks for the typed name | `riders.name` |
 | 2 | `awaiting_city` | "Which town are you in?" - a list of active towns, **Not listed** last. **Only when there are two or more**: with one active town it is assigned silently and with none the step is skipped, both going straight to `idle` | `riders.area_id` |
 | 3 | `idle` | Menu: Book an auto / Change city / Help / Language | — |
 
@@ -19,7 +19,7 @@ Step 3 is skippable. Tapping **Not listed** on step 2 records a `town_interest` 
 | State | Meaning | Exits |
 |---|---|---|
 | `awaiting_role` | New number, no role yet | `role_rider` → `awaiting_name` |
-| `awaiting_name` | Signup step 1 | any text → `awaiting_city` when there is a town to choose; `idle` when one town is assigned silently or none is configured (D-010) |
+| `awaiting_name` | Signup step 1. The WhatsApp profile name is offered first (Yes / Change); a typed name always wins | `name_yes` stores the profile name; `name_change` asks for the typed one; any text is the name → `awaiting_city` when there is a town to choose, `idle` when one town is assigned silently or none is configured (D-010) |
 | `awaiting_city` | Signup step 2 / Change city — pick a town, or Not listed | `city_{areaId}` → `idle` (stored on the rider); `city_not_listed` → `awaiting_town_name` (interest stored first); anything else → re-prompt |
 | `awaiting_town_name` | Not listed: optional town name | any text or `skip_town_name` → `idle`. Stored for planning only, never routed |
 | `awaiting_city_switch` | A shared pin fell in another town | `switch_city_yes` → `awaiting_drop_location` (town changed, pin kept); `switch_city_no` or anything else → `awaiting_pickup_location` |
@@ -191,6 +191,7 @@ Rating, Try again / Change details, completion Yes/No, the fare check and Cancel
 | `menu_help` / `menu_language` (also `help` / `language`) | Menu rows: reach the office, or change language |
 | `city_{areaId}` / `city_not_listed` | Town picker: a town, or record interest |
 | `skip_town_name` | Not listed: skip the optional town name |
+| `name_yes` / `name_change` | Signup: keep the WhatsApp profile name, or type a different one |
 | `landmark_{id}` / `more_places` / `prev_places` / `share_my_location` | The place picker: a saved place (re-checked when tapped), the next or previous page, or the location request (pickup only) |
 | `choose_area` / `back_to_town` | The picker's views: open the area list, go back to town level (one tap from an area too). `back_to_areas` is still accepted from an old message |
 | `area_{localityId}` | An area in the area list - opens its places |
@@ -251,4 +252,5 @@ typed text.
 21. **The rider never picks** — once the window closes with quotes, the rider has `pick_deadline_minutes` (default 10) to choose. The deadline is stamped **when the list is shown**, not at window close, so a delayed scheduler cannot cut it short, and it **restarts whenever the rider asks for the list again** - it measures silence, not total time, so an engaged rider is never cut off. After it, the trip expires, offers **Try again**, and frees them to book again. A pick tapped after the deadline is refused, and every scheduler expiry is conditional on the trip still being `open`, so a stale copy can never expire a ride the rider has already been assigned. Without it, an open trip would block them via `one_active_trip_per_rider` indefinitely.
 22. **The quote list order** — cheapest first, then whoever replied first, then the better-rated driver, so equal prices are not ordered by luck. The rider still chooses; the platform never hides a cheaper option or reorders to favour a driver. WhatsApp lists hold ten rows, so nine quotes are shown plus Cancel. With more than nine, the list says how many autos quoted and that it is showing the cheapest nine, so the count never overstates what can be picked.
 23. **The office closes the trip** — cancelling, completing, expiring or disputing it from Trip Detail messages the rider in plain words and resets the conversation to `idle`, so the next message is a normal booking. Without the reset a stale `trip_assigned` session answered every message with a cancelled trip's status and blocked new bookings. A resolved dispute keeps its own message and is sent exactly once; re-closing an already-closed trip sends nothing.
+26. **The WhatsApp profile name is a suggestion** - it is often a nickname or a shop name, so it is confirmed with one tap (Yes / Change), never stored silently. A message that is not a name (a greeting) cannot become one while the confirm is on screen. The emulator has no profile name, so there it always asks for the typed name.
 24. **A greeting during booking** - "hi"/"hello"/"ಹಾಯ್" while at pickup, drop, the confirm card or a schedule step drops the half-built booking and shows the menu, because "say Hi" is what the post-trip copy promises. A live trip or signup is not affected: the trip answers with its status and signup keeps the text as input.

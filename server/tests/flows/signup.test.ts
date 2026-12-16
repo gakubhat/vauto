@@ -5,6 +5,7 @@ import {
   PICKUP,
   RIDER_PHONE,
   driverStep,
+  findButtonId,
   messageLog,
   riderStep,
   seedDriver,
@@ -53,6 +54,31 @@ describe('signup', () => {
 
     const { data } = await supabaseAdmin.from('riders').select('*').eq('phone', NEW_RIDER).single();
     expect((data as { name: string } | null)?.name).toBe('Sita');
+  }, 60000);
+
+  it('offers the WhatsApp profile name instead of asking for it to be typed', async () => {
+    await startAsNewRider(NEW_RIDER);
+    const { handleRiderMessage } = await import('../../src/state/flows/rider');
+
+    // "hi" is not taken as the name: the profile name is offered first.
+    await handleRiderMessage(NEW_RIDER, { text: 'hi', profileName: 'Asha' });
+    expect(findButtonId('name_yes', NEW_RIDER)).toBeTruthy();
+
+    await handleRiderMessage(NEW_RIDER, { text: 'name_yes', profileName: 'Asha' });
+    const { data } = await supabaseAdmin.from('riders').select('name').eq('phone', NEW_RIDER).single();
+    expect((data as { name: string }).name).toBe('Asha');
+  }, 60000);
+
+  it('Change asks for the name and the typed name wins', async () => {
+    await startAsNewRider(NEW_RIDER);
+    const { handleRiderMessage } = await import('../../src/state/flows/rider');
+
+    await handleRiderMessage(NEW_RIDER, { text: 'hi', profileName: 'Rocky' });
+    await handleRiderMessage(NEW_RIDER, { text: 'name_change' });
+    await handleRiderMessage(NEW_RIDER, { text: 'Sita' });
+
+    const { data } = await supabaseAdmin.from('riders').select('name').eq('phone', NEW_RIDER).single();
+    expect((data as { name: string }).name).toBe('Sita');
   }, 60000);
 
   it('starts a booking from the Book button', async () => {

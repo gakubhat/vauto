@@ -299,9 +299,13 @@ webhookRouter.post('/', async (req: Request, res: Response) => {
   // Meta redelivers on its own schedule, so a message id seen recently is
   // dropped rather than acted on twice.
   const messages = (value?.messages as Record<string, unknown>[] | undefined) ?? [];
+  // The sender's own WhatsApp display name - offered at signup instead of
+  // making a rider type it, never trusted on its own.
+  const contacts = value?.contacts as Array<{ profile?: { name?: string } }> | undefined;
+  const profileName = contacts?.[0]?.profile?.name;
   for (const message of messages) {
     if (!firstTime(String(message.id ?? ''))) continue;
-    await handleInboundMessage(message).catch((e) => console.error('[INBOUND ERROR]', e));
+    await handleInboundMessage(message, profileName).catch((e) => console.error('[INBOUND ERROR]', e));
   }
 });
 
@@ -326,7 +330,10 @@ async function handleDriverAppLogin(phone: string, code: string): Promise<void> 
   await send(phone, 'driver', tpl.appLoginOk(lang));
 }
 
-export async function handleInboundMessage(message: Record<string, unknown>): Promise<void> {
+export async function handleInboundMessage(
+  message: Record<string, unknown>,
+  profileName?: string,
+): Promise<void> {
   const from = message.from as string | undefined;
   if (!from) return;
 
@@ -419,7 +426,7 @@ export async function handleInboundMessage(message: Record<string, unknown>): Pr
       await flowErrorReply(phone, 'driver');
     });
   } else if (role === 'rider') {
-    await handleRiderMessage(phone, { text, location }).catch(async (e) => {
+    await handleRiderMessage(phone, { text, location, profileName }).catch(async (e) => {
       console.error('[RIDER FLOW ERROR]', e);
       await flowErrorReply(phone, 'rider');
     });
@@ -439,8 +446,9 @@ export async function handleInboundPayload(payload: Record<string, unknown>): Pr
   const role = session?.role;
   const text = extractText(message);
   const location = extractLocation(message);
+  const contacts = value?.contacts as Array<{ profile?: { name?: string } }> | undefined;
   if (role === 'driver') await handleDriverMessage(phone, { text, location });
-  else await handleRiderMessage(phone, { text, location });
+  else await handleRiderMessage(phone, { text, location, profileName: contacts?.[0]?.profile?.name });
 }
 
 export { updateTrip };

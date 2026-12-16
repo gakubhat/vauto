@@ -56,6 +56,9 @@ const T: Record<string, Entry> = {
 
   // Rider signup
   ask_name: { en: "What's your name?", kn: 'ನಿಮ್ಮ ಹೆಸರು ಏನು?' },
+  // The closing * must not touch a letter, or WhatsApp shows the asterisks.
+  confirm_name: { en: 'Is your name *{name}*?', kn: 'ನಿಮ್ಮ ಹೆಸರು *{name}* ಹೌದಾ?' },
+  change: { en: 'Change', kn: 'ಬದಲಿಸಿ' },
   rider_ready: {
     en: 'You are all set! Tap below to book an auto whenever you need one.',
     kn: 'ಎಲ್ಲ ಸಿದ್ಧವಾಗಿದೆ! ಆಟೋ ಬೇಕಾದಾಗ ಕೆಳಗಿನ ಬಟನ್ ಒತ್ತಿ.',

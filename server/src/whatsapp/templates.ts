@@ -64,6 +64,18 @@ export function text(body: string): OutMessage {
 
 // ─────────────────────────── Rider ───────────────────────────
 
+/**
+ * The name WhatsApp already has, offered before asking anyone to type it.
+ * Yes stores it; Change falls back to the typed question.
+ */
+export function confirmName(lang: Lang, name: string): OutMessage {
+  return {
+    kind: 'buttons',
+    body: t('confirm_name', lang, { name }),
+    buttons: [btn('yes', 'name_yes', lang), btn('change', 'name_change', lang)],
+  };
+}
+
 export function askName(lang: Lang): OutMessage {
   return { kind: 'text', body: t('ask_name', lang) };
 }

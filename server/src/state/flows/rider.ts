@@ -40,6 +40,8 @@ import { getSession, resetSession, upsertSession, type Session } from '../store'
 export interface RiderInput {
   text?: string;
   location?: { lat: number; lng: number; name?: string; address?: string };
+  /** The name WhatsApp reports for the sender's profile, if any. */
+  profileName?: string;
 }
 
 async function sendR(
@@ -244,20 +246,26 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
 
   // ── Signup ──────────────────────────────────────────────────────────
   if (state === 'awaiting_name') {
-    if (!text) return sendR(phone, tpl.askName(lang), 'awaiting_name');
-    await supabaseAdmin.from('riders').update({ name: text }).eq('id', rider.id);
-    // A town is needed before booking (landmarks and matching are per town), so
-    // it is asked once at signup and changeable later from the menu. With one
-    // town there is nothing to choose, so it is assigned silently.
-    const areas = await listAreas();
-    if (areas.length <= 1) {
-      if (areas.length === 1) {
-        await supabaseAdmin.from('riders').update({ area_id: areas[0].id }).eq('id', rider.id);
-      }
-      await resetSession(phone, { state: 'idle', role: 'rider' });
-      return sendR(phone, tpl.riderReady(lang), 'idle');
+    // WhatsApp already knows a display name, so offer it before asking anyone
+    // to type. It is only a suggestion: the rider confirms or changes it, and
+    // a typed name always wins.
+    const waName =
+      (input.profileName ?? '').trim() ||
+      (typeof data.wa_name === 'string' ? data.wa_name : '');
+    if (text === 'name_yes') {
+      if (waName) return saveRiderName(phone, rider, lang, waName);
+      return sendR(phone, tpl.askName(lang), 'awaiting_name');
     }
-    return askCity(phone, lang, 'awaiting_city');
+    if (text === 'name_change') {
+      await upsertSession(phone, { data: { name_prompt_done: true } });
+      return sendR(phone, tpl.askName(lang), 'awaiting_name');
+    }
+    if (waName && !data.name_prompt_done) {
+      await upsertSession(phone, { data: { wa_name: waName, name_prompt_done: true } });
+      return sendR(phone, tpl.confirmName(lang, waName), 'awaiting_name');
+    }
+    if (!text) return sendR(phone, tpl.askName(lang), 'awaiting_name');
+    return saveRiderName(phone, rider, lang, text);
   }
 
   if (state === 'awaiting_city') {
@@ -808,6 +816,23 @@ async function resolveRiderArea(
   }
   await askCity(phone, lang, 'awaiting_city');
   return 'asked';
+}
+
+/** Store the rider's name, then assign the town silently or ask for it. */
+async function saveRiderName(phone: string, rider: Rider, lang: Lang, name: string): Promise<void> {
+  await supabaseAdmin.from('riders').update({ name }).eq('id', rider.id);
+  // A town is needed before booking (landmarks and matching are per town), so
+  // it is asked once at signup and changeable later from the menu. With one
+  // town there is nothing to choose, so it is assigned silently.
+  const areas = await listAreas();
+  if (areas.length <= 1) {
+    if (areas.length === 1) {
+      await supabaseAdmin.from('riders').update({ area_id: areas[0].id }).eq('id', rider.id);
+    }
+    await resetSession(phone, { state: 'idle', role: 'rider' });
+    return sendR(phone, tpl.riderReady(lang), 'idle');
+  }
+  return askCity(phone, lang, 'awaiting_city');
 }
 
 /** Send the town picker. `keepId` keeps a rider's current town in the list. */
