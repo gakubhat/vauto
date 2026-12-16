@@ -18,6 +18,38 @@ The same image runs on a plain VPS with Docker Compose — see [VPS fallback](#v
 
 ---
 
+## 0. Environments
+
+Three environments, same image, nothing shared except the code:
+
+| | WhatsApp number | Meta app | Fly app | Supabase |
+|---|---|---|---|---|
+| **prod** | `+91 97434 66561` | Vjobs `1015492791344257` (Live) | `vauto` | `vjobs-whatsapp` |
+| **staging** | `+91 89517 66561` | VAuto Dev `1488193843422089` | `vauto-staging` | `vauto-staging` |
+| **local** | the dev number, or the emulator | VAuto Dev | - | `TEST_SUPABASE_*` or staging |
+
+The webhook callback is configured **per Meta app**, so prod and staging each
+point at their own host and never see each other's traffic. Both numbers live in
+their own WABA, and only the matching app is subscribed to it (D-036).
+
+Deploy with one command each:
+
+```bash
+cd server
+npm run deploy:staging   # bash ../scripts/deploy.sh --app vauto-staging
+npm run deploy:prod      # bash ../scripts/deploy.sh --app vauto
+```
+
+Both run the preflight (`tsc --noEmit` in `server` and `admin`, then `npm test`)
+and refuse to ship a red tree. `--skip-checks` exists for a first rollout or a
+hotfix, and should be the exception.
+
+Secrets live on Fly, not in the repo: `fly secrets set -a <app> ...`. `.env` is
+the **dev** environment and `.env-prod` the production values (D-037); neither
+is read by `fly deploy`, which takes the image and the app's own secrets.
+
+---
+
 ## 1. Supabase
 
 1. Create a project in the **same region as the app** (see §3) so the many
@@ -31,6 +63,15 @@ The same image runs on a plain VPS with Docker Compose — see [VPS fallback](#v
    ```bash
    psql "$SUPABASE_DB_URL" -f server/supabase/schema.sql
    ```
+
+   The file enables `postgis` and `pg_cron` itself, so a fresh project needs no
+   dashboard toggles — but it must be run as `postgres`, because those
+   `CREATE EXTENSION` lines are the first thing it does.
+
+   The direct host `db.<ref>.supabase.co` resolves **IPv6 only**; if `psql`
+   fails with "could not translate host name", use the session pooler instead:
+   `postgresql://postgres.<ref>:<password>@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`
+   (the `aws-0` prefix is not always the live one — try `aws-1` first).
 
    On an existing database, apply only the delta you added.
 3. Create a **private** Storage bucket named `kyc` (or set `STORAGE_BUCKET_KYC`).

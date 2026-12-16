@@ -6,6 +6,9 @@
 #   bash scripts/deploy.sh --skip-checks   deploy without the local tsc/tests
 #   bash scripts/deploy.sh --app my-app    override the app name from fly.toml
 #
+# Environments (docs/deploy.md §0): `npm run deploy:staging` targets the
+# vauto-staging app, `npm run deploy:prod` targets vauto. Both wrap this script.
+#
 # `fly deploy` builds the Dockerfile on Fly's builder - both the admin bundle
 # and the server - pushes the image and rolls the machine. The preflight here
 # only catches what is cheap to catch locally: it runs `npm test`, which is the
@@ -21,7 +24,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --skip-checks) SKIP_CHECKS=1; shift ;;
     --app) APP="${2:-}"; shift 2 ;;
-    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
     *) echo "unknown option: $1"; exit 1 ;;
   esac
 done

@@ -8,6 +8,8 @@
     "build": "tsc",
     "build:all": "bash ../scripts/build-and-start.sh",
     "deploy": "bash ../scripts/deploy.sh",
+    "deploy:staging": "bash ../scripts/deploy.sh --app vauto-staging",
+    "deploy:prod": "bash ../scripts/deploy.sh --app vauto",
     "start": "node dist/index.js",
     "test": "vitest run",
     "test:all": "RUN_DB_TESTS=1 vitest run",

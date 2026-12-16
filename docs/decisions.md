@@ -365,3 +365,21 @@ green.
 **Context**: Tapping Language → English replied only "Language set." and left the session idle with nothing to tap; a less tech-literate rider had to know to type "hi".
 **Decision**: After the acknowledgement, send the rider menu in the language just chosen.
 **Consequences**: One extra message after a language change. The menu rows are localized by the same choice, so the reply demonstrates the change.
+
+## D-036 - A second Meta app for dev, sharing the VJobs WABA
+
+- Status: accepted
+- Date: 2026-12-16
+
+**Context**: Real-device testing (Kannada copy on a cheap Android, template approval, the 24h window, the driver PWA sign-in) needs a WhatsApp number that is not the live one. The webhook callback is configured **per Meta app**, not per number and not per WABA, so pointing the existing Live app at a dev server would take production down.
+**Decision**: Dev runs under its own Meta app, **VAuto Dev** (`1488193843422089`), published, with its own app secret and its own system user (`vauto-dev`) that holds only that app and the `VJobs` WABA. The dev number `+91 89517 66561` stays in the existing `VJobs` WABA (`4098241863799862`) instead of moving to a new one; the Live app's subscription to that WABA was removed, so only VAuto Dev hears it.
+**Consequences**: No OTP re-verification, no display-name re-review, and the already-approved `new_lead`/`kyc_approved` templates (kn + en) are reusable, so the dev bot can send real lead templates on day one. A WABA can be heard by several apps, so the isolation rests on the subscription (Live unsubscribed) plus the `phone_number_id` guard still to be added to the webhook - the guard is what makes a misconfiguration loud instead of writing dev traffic into production.
+
+## D-037 - `.env` is dev, `.env-prod` keeps production
+
+- Status: accepted
+- Date: 2026-12-16
+
+**Context**: `config.ts` loads one `.env`, and it held the live WhatsApp app, number and Supabase keys. Adding a dev number would have overwritten the only copy of the production credentials.
+**Decision**: `.env` now holds the dev app, number and token; `.env-prod` is a straight copy of the production values made before the switch. Both stay gitignored (`.env.*`). `SCHEDULER_ENABLED=false` in `.env` because it still points at the **live** Supabase project.
+**Consequences**: A local run now sends as the dev number, so it must not write to production data until the staging Supabase project exists. Anything that needs production (deploy, backup, `fly` commands) has to read `.env-prod` explicitly. Nothing in the code reads `.env-prod` automatically - that is deliberate, so a mistake is visible in the command you typed.

@@ -8,6 +8,7 @@ Scheduled-trip gaps live in `TODO.md`; the reasoning behind a state lives in
 |---|---|
 | **RLS** | Enabled on **all application tables** (no policies): 16 as of 2026-09-30, 19 after towns/landmarks/town interest. Add new tables to `scripts/enable-rls.sql` |
 | Webhook signature | `X-Hub-Signature-256` verified on every POST; forged requests get 401. Needs `WHATSAPP_APP_SECRET` |
+| **Staging environment** | Own Fly app `vauto-staging`, own Supabase project `vauto-staging` and the **VAuto Dev** Meta app on `+91 89517 66561` (D-036). `npm run deploy:staging` / `npm run deploy:prod`. Deployed (`vauto-staging.fly.dev`), webhook verified and `messages` subscribed. **Real inbound is 401 until `WHATSAPP_APP_SECRET` is replaced** with the VAuto Dev app secret, both in `.env` and on Fly |
 | Per-staffer admin logins | Still one `ADMIN_PHONE` + password, one 12h JWT. No audit trail of *which* staffer acted |
 | Admin on a phone | Mobile layout, camera upload and in-browser photo compression are built. Verified by build and typecheck only; not yet tried on a real Android phone. iPhone untested |
 | Driver app (PWA) | Sign-in through WhatsApp is built (server + `driver-app/`), and the two new tables (`driver_login_codes`, `driver_app_sessions`) are live with RLS on. Jobs map, waiting-spot update and drop pin are not built |

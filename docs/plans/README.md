@@ -15,6 +15,7 @@ Load only one topic folder at a time. Start from its plan, follow its **Related*
 | launch | [launch-simplification](launch/launch-simplification.md) (umbrella) | active | - |
 | launch | [launch-readiness](launch/launch-readiness.md) | active | - |
 | system | [simulated-users](system/simulated-users.md) | active | - |
+| system | [dev-whatsapp](system/dev-whatsapp.md) | active | - |
 | cities | [localities-and-names](cities/localities-and-names.md) | proposed | - |
 | driver-app | [pwa](driver-app/pwa.md) | proposed | - |
 | admin | [mobile-admin](admin/mobile-admin.md) | active | - |
