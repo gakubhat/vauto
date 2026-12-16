@@ -124,8 +124,8 @@ const T: Record<string, Entry> = {
     kn: 'ನಕ್ಷೆಯಲ್ಲಿ ಆಯ್ಕೆ ಮಾಡಲು ಆಗುತ್ತಿಲ್ಲವೇ? ಸ್ಥಳದ ಹೆಸರು ಟೈಪ್ ಮಾಡಿ.',
   },
   confirm_card: {
-    en: '*From*\n{pickup}\n\n*To*\n{drop}{distance}',
-    kn: '*ಇಂದ*\n{pickup}\n\n*ಗೆ*\n{drop}{distance}',
+    en: '*From*\n{pickup}\n\n*To*\n{drop}{distance}\n\n_Next: drivers send their prices - you pick one._',
+    kn: '*ಇಂದ*\n{pickup}\n\n*ಗೆ*\n{drop}{distance}\n\n_ಮುಂದೆ: ಚಾಲಕರು ಬೆಲೆ ಕಳುಹಿಸುತ್ತಾರೆ - ನೀವು ಒಂದನ್ನು ಆರಿಸಿ._',
   },
   confirm_distance: { en: '\n\n_About {distance}_', kn: '\n\n_ಸುಮಾರು {distance}_' },
   quote_explain: {
@@ -383,7 +383,10 @@ const T: Record<string, Entry> = {
     kn: 'ಒಂದಕ್ಕಿಂತ ಹೆಚ್ಚು ಪ್ರಯಾಣ ಕಾಯುತ್ತಿವೆ - ಯಾವುದಕ್ಕೆ ಬೆಲೆ ಹೇಳಬೇಕೋ ಅದರ ಮೇಲೆ "ಬೆಲೆ ಹೇಳಿ" ಒತ್ತಿ.',
   },
   quote_invalid: { en: 'Just send the amount in rupees, like 70.', kn: 'ರೂಪಾಯಿಯಲ್ಲಿ ಮೊತ್ತ ಕಳುಹಿಸಿ, ಉದಾ 70.' },
-  quote_sent: { en: 'Your quote of {amount} was sent to the rider.', kn: 'ನಿಮ್ಮ {amount} ಬೆಲೆ ಪ್ರಯಾಣಿಕರಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.' },
+  quote_sent: {
+    en: 'Your quote of {amount} was sent to the rider. The rider picks one driver - you will be told either way. Keep quoting other trips meanwhile.',
+    kn: 'ನಿಮ್ಮ {amount} ಬೆಲೆ ಪ್ರಯಾಣಿಕರಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ. ಪ್ರಯಾಣಿಕರು ಒಬ್ಬ ಚಾಲಕನನ್ನು ಆರಿಸುತ್ತಾರೆ - ಆಯ್ಕೆಯಾದರೂ ಆಗದಿದ್ದರೂ ನಿಮಗೆ ತಿಳಿಸುತ್ತೇವೆ. ಇದರ ಮಧ್ಯೆ ಇತರ ಪ್ರಯಾಣಗಳಿಗೆ ಬೆಲೆ ಹೇಳಬಹುದು.',
+  },
   already_quoted: {
     en: 'You already quoted {amount} for this trip.',
     kn: 'ಈ ಪ್ರಯಾಣಕ್ಕೆ ನೀವು ಈಗಾಗಲೇ {amount} ಹೇಳಿದ್ದೀರಿ.',

@@ -185,6 +185,19 @@ describe('whatsapp message labels', () => {
     expect(bodyOf(km)).not.toMatch(/About 2\.4(?!\d* ?km)/);
   });
 
+  it('tells the rider on the confirm card that drivers will quote', () => {
+    const body = bodyOf(tpl.tripConfirm('english', 'A', 'B', 2));
+    expect(body).toContain('drivers send their prices');
+    // It must set the expectation without anchoring a price.
+    expect(body).not.toMatch(/₹/);
+  });
+
+  it('tells the driver what happens after a quote', () => {
+    const body = bodyOf(tpl.quoteSent('english', 7000));
+    expect(body).toContain('you will be told either way');
+    expect(body).toContain('other trips');
+  });
+
   it('no label in any message exceeds the WhatsApp caps', () => {
     const over: string[] = [];
     for (const [name, msg] of allMessages()) {
