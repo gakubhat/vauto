@@ -188,6 +188,25 @@ export async function resolveRole(from: string): Promise<Session | null> {
 export const webhookRouter = Router();
 
 /**
+ * Does a delivery's `metadata.phone_number_id` belong to this deployment?
+ *
+ * The callback is configured per Meta app, but a WABA can be subscribed to
+ * several apps - dev and prod even share one WABA - so a delivery for the
+ * other environment's number can arrive here. Acting on it would write that
+ * traffic into this environment's database.
+ *
+ * An absent id is accepted: other webhook fields (template status, account
+ * alerts) carry no metadata, and they are not a mismatch. A present id must
+ * equal the configured number exactly - comparing as text, because Meta sends
+ * it as a string but a `startsWith` would let a longer id through.
+ */
+export function isOwnDelivery(value: Record<string, unknown> | undefined): boolean {
+  const id = (value?.metadata as Record<string, unknown> | undefined)?.phone_number_id;
+  if (id === undefined || id === null || id === '') return true;
+  return String(id) === config.whatsappPhoneNumberId;
+}
+
+/**
  * Verify Meta's X-Hub-Signature-256: an HMAC-SHA256 of the raw request body
  * keyed by the app secret. Without this, anyone who learns the webhook URL can
  * inject fabricated messages, trips and quotes - the app trusts the payload
@@ -240,6 +259,17 @@ webhookRouter.post('/', async (req: Request, res: Response) => {
   const entry = Array.isArray(body.entry) ? (body.entry[0] as Record<string, unknown>) : undefined;
   const change = (entry?.changes as Record<string, unknown>[] | undefined)?.[0];
   const value = change?.value as Record<string, unknown> | undefined;
+
+  // One deployment serves one number. Answer 200 anyway so Meta does not
+  // retry, but log loudly and act on nothing: a mismatch means the app is
+  // subscribed to the wrong WABA (or the wrong number is in the env).
+  if (!isOwnDelivery(value)) {
+    const id = (value?.metadata as Record<string, unknown> | undefined)?.phone_number_id;
+    console.warn(
+      `[WEBHOOK] ignored: delivery for phone number ${String(id)}, this app serves ${config.whatsappPhoneNumberId}`,
+    );
+    return;
+  }
 
   // Delivery and read receipts - passive presence, no driver action needed.
   const statuses = value?.statuses as Record<string, unknown>[] | undefined;

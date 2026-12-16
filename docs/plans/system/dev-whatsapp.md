@@ -23,7 +23,7 @@
 - [x] Configure the dev app's webhook: callback `https://vauto-staging.fly.dev/webhook`, verify token from `.env`, `messages` subscribed (Meta showed "Subscribed"; the Graph API cannot read the WABA subscription back with the system-user token, so confirm in WhatsApp Manager if in doubt)
 - [ ] Paste the **real** VAuto Dev app secret into `.env` **and** `fly secrets set -a vauto-staging WHATSAPP_APP_SECRET=...`. Until then staging answers every real Meta POST with 401, because it is still signed with the app's real secret
 - [ ] Prove the secret: sign a probe POST to the staging webhook and expect 200, not 401
-- [ ] Add the `phone_number_id` guard to `server/src/routes/webhook.ts` (test first) so a message for another number is logged and ignored instead of run against the wrong database
+- [x] Add the `phone_number_id` guard to `server/src/routes/webhook.ts` (test first - `tests/webhook-number-guard.test.ts`): a delivery for another number is logged and ignored, with a 200 so Meta does not retry
 - [x] `docs/deploy.md`: an "Environments" section (prod/staging/local table, `deploy:staging` / `deploy:prod`, `.env` vs `.env-prod`) plus the Supabase IPv6/session-pooler note
 - [ ] `docs/status.md`: a row for the staging environment
 

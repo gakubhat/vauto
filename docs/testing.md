@@ -278,6 +278,7 @@ The slow, DB-backed flow suites are opt-in: they are only included when `RUN_DB_
 | `emulator.test.ts` | The web emulator's in-memory hub: per-phone history, replay to a subscriber, the history cap, unsubscribe, and phone normalisation |
 | `schedule.test.ts` | IST scheduling maths: 12-hour labels, rolling slots across days, quiet-window dispatch times, unserviceable slots hidden |
 | `webhook-signature.test.ts` | `X-Hub-Signature-256` accepted when valid; rejected when missing, tampered, wrong-secret, truncated or empty |
+| `webhook-number-guard.test.ts` | A delivery is accepted for the configured `phone_number_id` and when it carries none, and rejected for another number (exact match, not a prefix) |
 | `dedupe.test.ts` | Inbound message ids are accepted once, forgotten after the redelivery window, and never dropped when the id is missing |
 | `quote-list.test.ts` | The quote list reports the true count and says *showing the cheapest 9* when it cannot show them all |
 | `destructive-guard.test.ts` | The test database guard refuses a missing or live URL and needs the explicit opt-in |
