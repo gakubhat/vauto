@@ -150,7 +150,8 @@ Checked top to bottom; first match wins.
 | 2 | `accept_quote_{id}` | Accept that quote. A quote that died while the list was on screen is refused with an explanation |
 | 3 | Location attachment | Use as pickup, start booking → `awaiting_drop_location` |
 | 4 | "auto" / "book" / "ಆಟೋ" / "ಬುಕ್" / `book_auto` | Start booking → `awaiting_pickup_location` |
-| 5 | `menu_language` | Language picker. There is no `language` keyword - the menu row covers it |
+| 5 | `more_menu` | The options list: change town, language, help. Booking stays a button on the menu itself |
+| 5b | `menu_language` | Language picker. There is no `language` keyword - the menu row covers it |
 | 6 | `menu_help` / "help" / "helpline" / "ಸಹಾಯ" | **Checked before every state branch.** Queues a help request and replies with the helpline. Works mid-trip, after a dispute, and while booking |
 | 7 | Anything else, incl. "hi", "status" or "my trip" | **Menu**: Book an auto / Change city / Help / Language. No keyword to learn. Trip status has no keyword - a live trip is always caught by #1 |
 
@@ -186,9 +187,10 @@ Rating, Try again / Change details, completion Yes/No, the fare check and Cancel
 |---|---|
 | `role_rider` / `role_driver` | Role selection |
 | `lang_kannada` / `lang_english` | Language |
-| `book_auto` | Book an auto — the menu's primary row (signup, after a trip, and the idle menu) |
+| `book_auto` | Book an auto - a button on the menu (signup, after a trip, and idle): the common action is one tap, not a row behind a list |
+| `more_menu` | The menu's second button: opens the options list |
 | `change_city` | Menu row: pick a town again |
-| `menu_help` / `menu_language` (also `help` / `language`) | Menu rows: reach the office, or change language |
+| `menu_help` / `menu_language` (also `help` / `language`) | Options rows: reach the office, or change language |
 | `city_{areaId}` / `city_not_listed` | Town picker: a town, or record interest |
 | `skip_town_name` | Not listed: skip the optional town name |
 | `name_yes` / `name_change` | Signup: keep the WhatsApp profile name, or type a different one |
@@ -242,7 +244,7 @@ typed text.
 14c. **The assigned auto never starts** — 10 minutes after assignment with no On the way and no code, the scheduler reminds the rider once with **Find another auto** / Help. Tapping Find another auto reopens and re-dispatches the same trip (`reopenTrip`), so the rider need not cancel and re-enter details. A driver who taps On the way or enters the code stops the nudge.
 15. **Rating is skippable** — on both sides, anything other than a `rate_N` tap drops the rating prompt and the message is handled normally. A rider who does not want to rate is never trapped in the prompt, and the prompt says so ("Tap a star, or send any message to skip") because 1/3/5 is all WhatsApp's three-button limit allows.
 16. **Early-morning scheduling** — the pickup slots are rolling windows from now (including overnight), each labelled with its day. A trip whose lead time falls in the quiet window (22:00–07:00 IST) is offered to drivers the evening before, and the rider is told a driver is not guaranteed. **Pre-dawn/early slots are hidden once the quiet window starts** — after that the evening-before send has gone and a night send is forbidden, so the earliest bookable pickup slides to the morning. If a scheduled trip still has no quote `scheduled_confirm_minutes` (default 90) before pickup, it is expired and the rider is warned to arrange a backup — not left to find out at pickup time.
-17. **No keywords needed** — anything unrecognised while idle, including "hi" or "status", shows the **menu list**: Book an auto / Change city / Help / Language. "auto"/"book" still start a booking directly (explicit intent). The old "send auto to book, language to switch…" help text is gone.
+17. **No keywords needed** - anything unrecognised while idle, including "hi" or "status", shows the **menu**: Book an auto / More (Change town, Language, Help). "auto"/"book" still start a booking directly (explicit intent). The old "send auto to book, language to switch…" help text is gone.
 18. **Wrong pickup / unclear drop while booking** - the drop step is the same place picker as pickup (no Send Location row) plus the ability to type the area name. Typing a destination is the path itself - there is no separate "type it" button. The confirm card has `Book now` and `Cancel`. Cancelling resets to idle, shows the menu, and creates nothing.
 18b. **Pickup is a town thing** - a rider with a town is offered that town's places (five a page, with **More places** / **Previous places** when there is another page, **Choose area** when the town has localities, **Share my location** and **Cancel booking**); a stale page is clamped to the last page; tapping a place uses its coordinates, so matching is unchanged. A shared pin is checked against the town: inside it, proceed; inside another active town, offered a switch (the pin is kept); in no town, told *"Your location is outside [town]"* and asked again. With no towns configured, or no town chosen yet, the pin is accepted exactly as before. Places are never bounds-checked - the office sets them inside their town.
 19. **Typing where the pickup is expected** - rejected after matching, because matching needs coordinates. The re-prompt is deliberately **different** from the first one: it explains *why* (a nearby driver has to find your exact spot) and what to do, instead of re-sending the identical line, which looked like the bot had not heard them. The picker (with `Cancel booking`) is re-sent, so a stuck rider is never trapped on booking step 1.

@@ -69,6 +69,13 @@ const T: Record<string, Entry> = {
   menu_language: { en: 'Language', kn: 'ಭಾಷೆ' },
   menu_title: { en: 'Menu', kn: 'ಮೆನು' },
   open_menu: { en: 'Open menu', kn: 'ಮೆನು ತೆರೆಯಿರಿ' },
+  more: { en: 'More', kn: 'ಇನ್ನಷ್ಟು' },
+  more_menu_body: {
+    en: 'More options - change town, language, or reach the office.',
+    kn: 'ಇನ್ನಷ್ಟು ಆಯ್ಕೆಗಳು - ಪಟ್ಟಣ, ಭಾಷೆ ಬದಲಿಸಿ ಅಥವಾ ಕಛೇರಿ ಸಂಪರ್ಕಿಸಿ.',
+  },
+  more_menu_title: { en: 'Options', kn: 'ಆಯ್ಕೆಗಳು' },
+  open_more: { en: 'See options', kn: 'ಆಯ್ಕೆಗಳನ್ನು ನೋಡಿ' },
 
   // City choice
   choose_city: {

@@ -729,6 +729,10 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
     return sendPickupPicker(phone, { ...rider, area_id: areaId }, lang, {});
   }
 
+  if (text === 'more_menu') {
+    return sendR(phone, tpl.riderMoreMenu(lang), 'idle');
+  }
+
   if (text === 'menu_language') {
     await upsertSession(phone, { state: 'awaiting_language', role: 'rider' });
     return sendR(phone, tpl.languageMenu(lang), 'awaiting_language');

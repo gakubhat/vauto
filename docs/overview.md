@@ -235,7 +235,7 @@ The driver is released the moment he sends `DONE` (the trip no longer blocks his
 
 ## Quote mechanics
 
-0. **Button-first, no keywords.** A resting rider sees a menu — **Book an auto** / **Help** / **Language** — after signup and for anything unrecognised (including "hi"). Booking is tappable throughout, and the drop step and confirm card carry a **Cancel** so a wrong pickup can be abandoned and restarted. Typing is a shortcut, never a requirement.
+0. **Button-first, no keywords.** A resting rider sees a menu — **Book an auto** as a button, with **More** opening Change town / Language / Help — after signup and for anything unrecognised (including "hi"). Booking is tappable throughout, and the drop step and confirm card carry a **Cancel** so a wrong pickup can be abandoned and restarted. Typing is a shortcut, never a requirement.
 
 1. Trip is created → matched drivers each receive a lead: *"Gandhi Circle → Bus Stand, 1.8 km. Reply with your price (e.g. 70)."* Lead also carries a `quote_{tripId}` button for drivers who prefer tapping.
 2. **Dispatched in one batch.** Every approved driver whose `radius_km` covers the pickup is offered the trip at once, up to `max_drivers_per_lead` (the nearest pool is shuffled so the same few are not always first). A driver is never offered the same trip twice. Only **dormant** drivers (outside the 24h window) cost money, and they are templated at most `template_leads_per_driver_per_day` times a day; warm drivers are unlimited and free. Staging and warm-first ranking were removed for launch (config-and-matching) — with few drivers there is no second batch worth holding back, and it returns to the plan once driver density is known.

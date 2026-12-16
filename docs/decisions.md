@@ -152,7 +152,7 @@ green.
 
 ## D-012 - The rider menu is a list, not buttons
 
-- Status: accepted
+- Status: superseded (by D-044)
 - Date: 2026-12-13
 
 **Context**: A WhatsApp reply message holds at most three buttons. The rider menu already had three (Book, Help, Language), and **Change city** makes four.
@@ -437,3 +437,12 @@ green.
 **Context**: D-021 gave a driver's base location to the office, because on WhatsApp a location message was the only way to move it and a driver could do it by accident. The driver PWA (D-022) added a screen where the driver, not the office, is the one who knows where he is waiting - and the office no longer has to take a call to move a pin. The app's plan already listed a waiting-spot update as not built.
 **Decision**: The driver app may set the waiting spot from the office's own places (town -> area -> place), via `POST /api/driver-app/waiting-spot`. The place must be active and in the driver's town; the server resolves its coordinates, never trusting a client-sent pin. This supersedes the base-location part of D-021 for the app only: the radius, approval and the WhatsApp flow are unchanged, and the office dashboard can still edit the base.
 **Consequences**: A driver can correct a wrong or stale spot himself, and matching uses a place the office mapped rather than a free pin. A driver with no town cannot set one (D-028 already requires a town at approval). Free-pin waiting spots and a drop pin remain unbuilt.
+
+## D-044 - The rider menu is a Book button plus an options list
+
+- Status: accepted
+- Date: 2026-12-16
+
+**Context**: D-012 made the whole menu a list when Change city made four actions, but a list shows one "Open menu" button, so every rider pays a tap before the one thing they almost always want: booking. WhatsApp allows three reply buttons, and booking is the only action worth one.
+**Decision**: The menu is a two-button message - **Book an auto** / **More**. More opens a short list with Change town, Language and Help. Supersedes D-012.
+**Consequences**: Booking is one tap; everything else is at most two. A second button labelled Help was considered and rejected: Help is a real action (it opens a help request and gives the helpline), so a button with that name that merely opened a menu would mislead in an emergency. The Help row still lives inside the options list.

@@ -62,6 +62,6 @@ describe('the rider menu is always reachable', () => {
     expect((await stateOf(RIDER_PHONE))?.state).toBe('idle');
     expect(findButtonId('book_auto', RIDER_PHONE)).toBeTruthy();
     const last = messageLog.filter((m) => m.to === RIDER_PHONE).slice(-1)[0];
-    expect(last.msg.kind === 'list' ? last.msg.body : '').toContain('What would you like');
+    expect(last.msg.kind === 'buttons' ? last.msg.body : '').toContain('What would you like');
   });
 });

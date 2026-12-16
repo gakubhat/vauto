@@ -86,18 +86,32 @@ export function askName(lang: Lang): OutMessage {
  * Tappable, never typed.
  */
 function riderMenuMessage(lang: Lang, body: string): OutMessage {
+  // Booking is the one thing a rider almost always wants, so it is a button,
+  // not a row behind "Open menu". The rest fits in a short second list, which
+  // keeps the menu at two taps at worst (D-012 was the all-in-one list).
+  return {
+    kind: 'buttons',
+    body,
+    buttons: [
+      { id: 'book_auto', title: t('book_auto', lang) },
+      { id: 'more_menu', title: t('more', lang) },
+    ],
+  };
+}
+
+/** The second half of the menu: everything that is not booking. */
+export function riderMoreMenu(lang: Lang): OutMessage {
   return {
     kind: 'list',
-    body,
-    button: t('open_menu', lang),
+    body: t('more_menu_body', lang),
+    button: t('open_more', lang),
     sections: [
       {
-        title: t('menu_title', lang),
+        title: t('more_menu_title', lang),
         rows: [
-          { id: 'book_auto', title: t('book_auto', lang) },
           { id: 'change_city', title: t('change_city', lang) },
-          { id: 'menu_help', title: t('menu_help', lang) },
           { id: 'menu_language', title: t('menu_language', lang) },
+          { id: 'menu_help', title: t('menu_help', lang) },
         ],
       },
     ],
