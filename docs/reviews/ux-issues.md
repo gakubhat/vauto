@@ -31,7 +31,6 @@ report the same day.
 
 | ID | Issue | Severity | Repro | Done when | Analysis |
 |---|---|---|---|---|---|
-| UX-067 | The driver's code prompt assumes the rider is a woman: "We sent the code to her too" / "If she does not reply" | papercut | 2026-12-18 real-device round (`docs/reviews/ux-free-runs/2026-12-18/real-device/`): as a driver, tap arrived - the OTP prompt said "her" and "she" (the rider was Manjunath K) | The English prompt names the rider without a gendered pronoun; Kannada was already neutral | **Status: in_review** - `ask_otp` / `ask_otp_call` now say "the rider"; guard `tests/whatsapp.test.ts` ("the code prompt says how long to wait before calling") asserts no she/her/he/his. |
 
 ## Deliberate
 
@@ -77,6 +76,7 @@ report the same day.
 | UX-063 | A driver waiting for the pickup code has no way to cancel or escalate | verified 2026-12-18 (independent ux/verifier): the OTP prompt after `arrived` carried `cancel_trip_...` (ರದ್ದುಗೊಳಿಸಿ); sending `cancel` moved the driver to `awaiting_cancel_confirm` ("ಈ ಪ್ರಯಾಣ ರದ್ದು ಮಾಡುವುದೇ?") and `cancel_yes` to the reason list, with the rider back in `collecting_quotes` and the trip open. Guards: `tests/flows/cancel-reasons.test.ts` ("lets a driver cancel from the code prompt", 9/9) and `tests/whatsapp.test.ts` ("the code prompt carries a way out when it knows the trip", 47/47) |
 | UX-065 | The signup orientation says "Send Location" in English while the pickup row is "ನನ್ನ ಲೊಕೇಶನ್ ಹಂಚಿ" | verified 2026-12-18 (independent ux/verifier): a fresh Kannada phone (+919980000118) read "ನೀವು ಪಿಕಪ್ ಸ್ಥಳದಲ್ಲೇ ಇದ್ದರೆ ನನ್ನ ಲೊಕೇಶನ್ ಹಂಚಿ ಒತ್ತಿ", the same label as the pickup row "📡 ನನ್ನ ಲೊಕೇಶನ್ ಹಂಚಿ". Guard: `tests/whatsapp.test.ts` ("the orientation names the location row the rider will see", 47/47) |
 | UX-066 | After a stale quote pick, the bot promises "your other quotes" but sends the waiting message with no list | verified 2026-12-18 (independent ux/verifier): rider B tapped a driver's quote after rider A won him; B got "ಆ ಆಟೋ ಬೇರೆ ಪ್ರಯಾಣ ತೆಗೆದುಕೊಂಡಿತು." then the wait message with a Cancel button (`cancel_trip_...`), state `collecting_quotes`, trip open - the promise of a list is gone and the escape is there. Guard: `tests/whatsapp.test.ts` ("does not promise other quotes when the list may be empty") |
+| UX-067 | The driver's code prompt assumes the rider is a woman: "We sent the code to her too" / "If she does not reply" | verified 2026-12-18: emulator replay as driver Ramesh (+919990000001, English) after `arrived` read "Ask the rider for the 4-digit code and send it. We sent the code to the rider too. / If the rider does not reply in 2 minutes, call: +919980000001" - no gendered pronoun, the wait hint and the Cancel button both present. Guard: `tests/whatsapp.test.ts` ("the code prompt says how long to wait before calling", 47/47) |
 
 ## Stale
 
