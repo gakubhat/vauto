@@ -28,7 +28,7 @@ Parent: `server/AGENTS.md`.
 Short spoken Kannada, not literary Kannada - a low-literacy rider is the reader (D-048).
 
 - **Keep the English word when that is what people say**: WhatsApp, auto, pickup, drop, location, code, cancel, book, and the drivers' "office" (ಆಫೀಸ್).
-- **Prefer active and concrete**: "ಚಾಲಕರಿಗೆ ಹೇಳಿದ್ದೇವೆ", not "ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ".
+- **Prefer active and concrete**: "ಚಾಲಕರಿಗೆ ಹೇಳಿದ್ದೇವೆ", not "ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ". A driver "gets a fare" (ಬಾಡಿಗೆ ಸಿಕ್ಕಿತು), not "gets a trip" (ಪ್ರಯಾಣ ಸಿಕ್ಕಿತು).
 - **Avoid literary words**: ಗಮ್ಯಸ್ಥಾನ, ಲಭ್ಯ, ಇಚ್ಛೆ, ಪ್ರದೇಶ, ಕಛೇರಿ (swept on 2026-12-18).
 - **Names are labels, never gendered**: "the rider", not "she" - in English too.
 - No assumed gender, no passive bureaucracy, one idea per line.

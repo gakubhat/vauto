@@ -500,7 +500,7 @@ export const T: Record<string, Entry> = {
   // a fare the system set (UX-060).
   you_got_trip: {
     en: '*You got the trip* - {rider} chose your {amount}\n\n*Call*\n{phone}\n\n*Pickup*\n{pickup}',
-    kn: '*ಪ್ರಯಾಣ ಸಿಕ್ಕಿತು* - {rider} ನಿಮ್ಮ {amount} ಆರಿಸಿದ್ದಾರೆ\n\n*ಕರೆ*\n{phone}\n\n*ಪಿಕಪ್*\n{pickup}',
+    kn: '*ಬಾಡಿಗೆ ಸಿಕ್ಕಿತು* - {rider} ನಿಮ್ಮ {amount} ಆರಿಸಿದ್ದಾರೆ\n\n*ಕರೆ*\n{phone}\n\n*ಪಿಕಪ್*\n{pickup}',
   },
   // A rider's name is optional (D-046): never leave a gap in the sentence.
   rider_generic: { en: 'your rider', kn: 'ನಿಮ್ಮ ಪ್ರಯಾಣಿಕ' },
