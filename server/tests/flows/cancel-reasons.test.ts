@@ -185,6 +185,29 @@ describe('cancel reasons', () => {
     expect((await stateOf(DRIVER_A_PHONE))?.state).toBe('idle');
   }, 60000);
 
+  it('lets a driver cancel from the code prompt', async () => {
+    await seedRider();
+    await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+    await seedDriver(DRIVER_B_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });
+    const tripId = await postTrip();
+    await driverStep(DRIVER_A_PHONE, { text: '70' });
+    await riderStep({ text: findButtonId('accept_quote_', RIDER_PHONE) as string });
+
+    const since = messageLog.length;
+    await driverStep(DRIVER_A_PHONE, { text: 'arrived' });
+    expect((await stateOf(DRIVER_A_PHONE))?.state).toBe('awaiting_ride_otp');
+
+    // The code prompt carries its own way out (UX-063)...
+    expect(findButtonIdSince('cancel_trip_', DRIVER_A_PHONE, since)).toBeTruthy();
+    // ...and typing cancel works from here too.
+    await driverStep(DRIVER_A_PHONE, { text: 'cancel' });
+    expect((await stateOf(DRIVER_A_PHONE))?.state).toBe('awaiting_cancel_confirm');
+
+    await driverStep(DRIVER_A_PHONE, { text: 'cancel_yes' });
+    expect((await getTrip(tripId))?.status).toBe('open');
+    expect((await stateOf(DRIVER_A_PHONE))?.state).toBe('awaiting_cancel_reason');
+  }, 60000);
+
   it('sends the reason prompt before offering the menu again', async () => {
     await seedRider();
     await seedDriver(DRIVER_A_PHONE, { lat: PICKUP.lat, lng: PICKUP.lng, radiusKm: 5 });

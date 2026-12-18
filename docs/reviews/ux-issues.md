@@ -23,8 +23,9 @@ is the tracker. IDs are permanent and never reused.
   criterion holds and the evidence (test name, commit, or clean replay) is
   recorded; `/ux-verify` decides `resolved`.
 
-Last updated: 2026-12-16. Initial batch from the paired run in
-`docs/reviews/ux-free-runs/2026-12-15/paired/`.
+Last updated: 2026-12-17. New batch (UX-055 to UX-061) from the paired run in
+`docs/reviews/ux-free-runs/2026-12-17/paired/`; UX-062 came from a real-device
+report the same day.
 
 ## Open
 
@@ -36,6 +37,8 @@ Last updated: 2026-12-16. Initial batch from the paired run in
 | ID | Issue | Note |
 |---|---|---|
 | UX-044 | Rating offers only 1/3/5 | Accepted as is - D-042 (WhatsApp's 3-button limit; the prompt says any message skips). A list could carry all five stars if it ever matters. Do not re-file. |
+| UX-057 | The pickup list mixes place rows with actions (Choose area, Share my location, Menu) in one list | Accepted as is - D-045. The actions already have their own titled section and Menu is last; at pickup a mis-tap loses nothing. Do not re-file. |
+| UX-062 | The WhatsApp profile name is asked only after the rider has typed a name | Superseded by D-046 - the rider name step is gone: the profile name is stored silently at signup and **More → My name** edits it. The prompt can no longer appear out of order. Do not re-file. |
 
 ## Resolved
 | ID | Issue | Fixed by |
@@ -64,3 +67,18 @@ Last updated: 2026-12-16. Initial batch from the paired run in
 | UX-052 | The drop distance is unlabelled next to a pickup labelled "from you", so the driver cannot tell ride length from drop distance | verified 2026-12-16 (independent ux/verifier): `tests/whatsapp.test.ts` lead copy asserts the To distance reads as the ride length - "(About 1.2 km ride)" / Kannada "(ಸುಮಾರು 1.2 km ಪ್ರಯಾಣ)" - beside the pickup's "500 m from you". Its live lead replay was not done |
 | UX-053 | After the lead, the destination is never named again - the trip card and mid-ride message only carry a map link | verified 2026-12-16 (independent ux/verifier): `tests/whatsapp.test.ts` ("names the drop on the trip card and when the ride starts, and omits it cleanly") asserts Jubilee Circle on both the trip card and the started message, and that an area-only drop keeps its suffix; the suite passed 31/31 |
 | UX-054 | Neither side knows how long a quote stands: the driver cannot change or withdraw it, the rider does not know whether to wait for the other drivers | verified 2026-12-16 (independent ux/verifier): `tests/whatsapp.test.ts` ("tells the driver what happens after a quote") asserts the quote reply contains "stands until", "cannot change it" and "other trips"; the suite passed 31/31 |
+| UX-055 | Waiting after booking has no time expectation or next step | verified 2026-12-17 (independent ux/verifier): rider +919980000117 booked ರೈಲ್ವೆ ನಿಲ್ದಾಣ -> ಹೊಸ ಬಸ್ ನಿಲ್ದಾಣ with book_now (state collecting_quotes) and the reply read "ಹತ್ತಿರದ 9 ಚಾಲಕರಿಗೆ ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ; ಇನ್ನೂ ಆಟೋ ಬುಕ್ ಆಗಿಲ್ಲ. ಇಲ್ಲೇ ಕಾಯಿರಿ - ಅವರು ಬೆಲೆ ಹೇಳಿದಂತೆ ನಿಮಗೆ ಇಲ್ಲಿ ತಿಳಿಯುತ್ತದೆ. ಯಾರೂ ಉತ್ತರಿಸದಿದ್ದರೆ ನಾವು ನಿಮಗೆ ತಿಳಿಸುತ್ತೇವೆ. ಬೇಕಿಲ್ಲದಿದ್ದರೆ ಕೆಳಗೆ ರದ್ದು ಮಾಡಿ." with a ರದ್ದುಗೊಳಿಸಿ button - says wait, promises a notice if nobody replies, names Cancel, carries no price and no time promise. Guard: tests/whatsapp.test.ts ("the waiting message says what happens if nobody replies") passed |
+| UX-056 | The flat destination list is capped at the nearest places with no "more" row | verified 2026-12-17 (independent ux/verifier): rider +919980000117 at the drop step after pickup ರೈಲ್ವೆ ನಿಲ್ದಾಣ saw only ಹೊಸ ಬಸ್ ನಿಲ್ದಾಣ and ಐಐಟಿ ಧಾರವಾಡ as place rows, but the ಗಮ್ಯಸ್ಥಾನ section ended with "➡️ ಇನ್ನಷ್ಟು ಸ್ಥಳಗಳು" (ಪ್ರದೇಶದ ಪ್ರಕಾರ ಸ್ಥಳಗಳು); tapping it opened "ಪ್ರದೇಶ ಆರಿಸಿ" listing all five areas (ನಗರ ಮಧ್ಯ, ಕಲ್ಯಾಣ ನಗರ, ವಿದ್ಯಾಗಿರಿ, ಸಪ್ತಾಪುರ, ಗಾಂಧಿನಗರ) with a back row. Guards: tests/whatsapp.test.ts ("the town list offers the areas as more places when the page ends") and tests/flows/place-picker.test.ts ("offers the areas as more places when the town page ends") passed (place-picker suite 17/17) |
+| UX-058 | In the quote list, Cancel sits in the same short section as the quote rows | verified 2026-12-17 (independent ux/verifier): with Basava Reddy's ₹70 quote the list had section "ಬೆಲೆಗಳು" holding only "₹70 · Basava Reddy" and a separate "ಕ್ರಿಯೆಗಳು" section holding "ರದ್ದುಗೊಳಿಸಿ"; tapping Cancel opened the confirm "ಈ ಪ್ರಯಾಣ ರದ್ದು ಮಾಡುವುದೇ?" (ಹೌದು, ರದ್ದುಮಾಡಿ / ನನ್ನ ಆಟೋ ಇರಲಿ) in state awaiting_cancel_confirm with the trip still live, then cancel_no returned it to collecting_quotes. Guard: tests/quote-list.test.ts ("keeps the cancel row out of the quotes section") passed |
+| UX-059 | Double space in the pickup maps CTA | verified 2026-12-17 (independent ux/verifier): the pickup maps CTA sent to driver +919990000005 after assignment read "ಪಿಕಪ್ ಲೊಕೇಶನ್ ಗೆ ದಾರಿ ತೋರಿಸಲು ಒತ್ತಿರಿ." with single spaces. Guard: tests/whatsapp.test.ts ("no i18n message has a double space") sweeps every i18n value in both languages and passed |
+| UX-060 | The driver's assignment does not say the rider accepted the driver's quote | verified 2026-12-17 (independent ux/verifier): after rider Asha accepted Basava Reddy's ₹70 quote the driver's assignment read "*ಪ್ರಯಾಣ ಸಿಕ್ಕಿತು* - Asha ನಿಮ್ಮ ₹70 ಆರಿಸಿದ್ದಾರೆ" (names the rider and that she chose his ₹70) before the call number, pickup and drop. Guard: tests/whatsapp.test.ts ("the assignment says the rider chose the driver's price") passed |
+| UX-061 | The OTP request does not say how long to wait before calling the rider | verified 2026-12-17 (independent ux/verifier): driver +919990000005 tapped arrived and got "ಪ್ರಯಾಣಿಕರಿಂದ 4 ಅಂಕಿಯ ಕೋಡ್ ಕೇಳಿ ಕಳುಹಿಸಿ. ಕೋಡ್ ಅವರಿಗೂ ಕಳುಹಿಸಿದ್ದೇವೆ." then, after a line break, "2 ನಿಮಿಷಗಳಲ್ಲಿ ಉತ್ತರ ಬಾರದಿದ್ದರೆ ಕರೆ ಮಾಡಿ:" and the rider number +919980000117 alone on its line. Guard: tests/whatsapp.test.ts ("the code prompt says how long to wait before calling") passed |
+| UX-063 | A driver waiting for the pickup code has no way to cancel or escalate | verified 2026-12-18 (independent ux/verifier): the OTP prompt after `arrived` carried `cancel_trip_...` (ರದ್ದುಗೊಳಿಸಿ); sending `cancel` moved the driver to `awaiting_cancel_confirm` ("ಈ ಪ್ರಯಾಣ ರದ್ದು ಮಾಡುವುದೇ?") and `cancel_yes` to the reason list, with the rider back in `collecting_quotes` and the trip open. Guards: `tests/flows/cancel-reasons.test.ts` ("lets a driver cancel from the code prompt", 9/9) and `tests/whatsapp.test.ts` ("the code prompt carries a way out when it knows the trip", 47/47) |
+| UX-065 | The signup orientation says "Send Location" in English while the pickup row is "ನನ್ನ ಲೊಕೇಶನ್ ಹಂಚಿ" | verified 2026-12-18 (independent ux/verifier): a fresh Kannada phone (+919980000118) read "ನೀವು ಪಿಕಪ್ ಸ್ಥಳದಲ್ಲೇ ಇದ್ದರೆ ನನ್ನ ಲೊಕೇಶನ್ ಹಂಚಿ ಒತ್ತಿ", the same label as the pickup row "📡 ನನ್ನ ಲೊಕೇಶನ್ ಹಂಚಿ". Guard: `tests/whatsapp.test.ts` ("the orientation names the location row the rider will see", 47/47) |
+| UX-066 | After a stale quote pick, the bot promises "your other quotes" but sends the waiting message with no list | verified 2026-12-18 (independent ux/verifier): rider B tapped a driver's quote after rider A won him; B got "ಆ ಆಟೋ ಬೇರೆ ಪ್ರಯಾಣ ತೆಗೆದುಕೊಂಡಿತು." then the wait message with a Cancel button (`cancel_trip_...`), state `collecting_quotes`, trip open - the promise of a list is gone and the escape is there. Guard: `tests/whatsapp.test.ts` ("does not promise other quotes when the list may be empty") |
+
+## Stale
+
+| ID | Issue | Note |
+|---|---|---|
+| UX-064 | After a driver cancels, the rider notice carries no button | 2026-12-18: not reproducible as filed - the notice carries a Cancel button (`cancel_trip_{tripId}`), and `tests/flows/cancel-reasons.test.ts` already guards it ("re-dispatches to other drivers when a driver drops out"). The finding came from a run summary that dropped the buttons. |

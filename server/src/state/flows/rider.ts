@@ -246,14 +246,21 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
 
   // ── Signup ──────────────────────────────────────────────────────────
   if (state === 'awaiting_name') {
+    // From the More menu a name is an edit: save it and return to the menu,
+    // not into the signup town question.
+    const saveName = (name: string): Promise<void> =>
+      data.name_from_menu
+        ? saveNameFromMenu(phone, rider, lang, name)
+        : saveRiderName(phone, rider, lang, name);
     // WhatsApp already knows a display name, so offer it before asking anyone
     // to type. It is only a suggestion: the rider confirms or changes it, and
-    // a typed name always wins.
+    // a typed name always wins. Kept for sessions that were mid-signup before
+    // D-046 (signup no longer enters this state).
     const waName =
       (input.profileName ?? '').trim() ||
       (typeof data.wa_name === 'string' ? data.wa_name : '');
     if (text === 'name_yes') {
-      if (waName) return saveRiderName(phone, rider, lang, waName);
+      if (waName) return saveName(waName);
       return sendR(phone, tpl.askName(lang), 'awaiting_name');
     }
     if (text === 'name_change') {
@@ -265,7 +272,7 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
       return sendR(phone, tpl.confirmName(lang, waName), 'awaiting_name');
     }
     if (!text) return sendR(phone, tpl.askName(lang), 'awaiting_name');
-    return saveRiderName(phone, rider, lang, text);
+    return saveName(text);
   }
 
   if (state === 'awaiting_city') {
@@ -733,6 +740,15 @@ export async function handleRiderMessage(phone: string, input: RiderInput): Prom
     return sendR(phone, tpl.riderMoreMenu(lang), 'idle');
   }
 
+  if (text === 'my_name') {
+    await upsertSession(phone, {
+      state: 'awaiting_name',
+      role: 'rider',
+      data: { name_from_menu: true },
+    });
+    return sendR(phone, tpl.askName(lang), 'awaiting_name');
+  }
+
   if (text === 'menu_language') {
     await upsertSession(phone, { state: 'awaiting_language', role: 'rider' });
     return sendR(phone, tpl.languageMenu(lang), 'awaiting_language');
@@ -822,9 +838,14 @@ async function resolveRiderArea(
   return 'asked';
 }
 
-/** Store the rider's name, then assign the town silently or ask for it. */
-async function saveRiderName(phone: string, rider: Rider, lang: Lang, name: string): Promise<void> {
-  await supabaseAdmin.from('riders').update({ name }).eq('id', rider.id);
+/** Store the rider's name (when there is one), then assign the town silently or ask for it. */
+export async function saveRiderName(
+  phone: string,
+  rider: Rider,
+  lang: Lang,
+  name: string | null,
+): Promise<void> {
+  if (name) await supabaseAdmin.from('riders').update({ name }).eq('id', rider.id);
   // A town is needed before booking (landmarks and matching are per town), so
   // it is asked once at signup and changeable later from the menu. With one
   // town there is nothing to choose, so it is assigned silently.
@@ -837,6 +858,18 @@ async function saveRiderName(phone: string, rider: Rider, lang: Lang, name: stri
     return sendR(phone, tpl.riderReady(lang), 'idle');
   }
   return askCity(phone, lang, 'awaiting_city');
+}
+
+/** A name edit from the More menu: save it and go back to the menu. */
+async function saveNameFromMenu(
+  phone: string,
+  rider: Rider,
+  lang: Lang,
+  name: string,
+): Promise<void> {
+  await supabaseAdmin.from('riders').update({ name }).eq('id', rider.id);
+  await resetSession(phone, { state: 'idle', role: 'rider' });
+  return sendR(phone, tpl.riderMenu(lang), 'idle');
 }
 
 /** Send the town picker. `keepId` keeps a rider's current town in the list. */

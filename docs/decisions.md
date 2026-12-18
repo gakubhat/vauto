@@ -446,3 +446,30 @@ green.
 **Context**: D-012 made the whole menu a list when Change city made four actions, but a list shows one "Open menu" button, so every rider pays a tap before the one thing they almost always want: booking. WhatsApp allows three reply buttons, and booking is the only action worth one.
 **Decision**: The menu is a two-button message - **Book an auto** / **More**. More opens a short list with Change town, Language and Help. Supersedes D-012.
 **Consequences**: Booking is one tap; everything else is at most two. A second button labelled Help was considered and rejected: Help is a real action (it opens a help request and gives the helpline), so a button with that name that merely opened a menu would mislead in an emergency. The Help row still lives inside the options list.
+
+## D-045 - Places and actions stay one list, in two sections
+
+- Status: accepted
+- Date: 2026-12-17
+
+**Context**: A 2026-12-17 paired run found the rider's pickup list mixes place rows with Choose area / Share my location / Menu (UX-057). They already sit in their own titled section, with Menu last, and at pickup a mis-tap on Menu only opens the menu - nothing is booked.
+**Decision**: Keep one list message with a places section and an actions section instead of sending the actions as a second message. The section titles and the Menu-last order are the separation, and `tests/whatsapp.test.ts` guards that arrangement.
+**Consequences**: A hurried rider can still tap an action while scanning places, but at pickup the cost is a dismissed prompt, not a lost trip. If a replay ever shows a real mis-tap on a booked step, split the actions into their own message.
+
+## D-046 - A rider's name is optional; the More menu edits it
+
+- Status: accepted
+- Date: 2026-12-17
+
+**Context**: Signup asked every rider for a name, offering the WhatsApp profile name with Yes / Change. A real-device run showed the profile question arriving after the rider had typed a name (UX-062), and the name is a label, never an identifier - the 4-digit code, the auto number and the phone line do the identifying. The driver's name is different: the office needs it for approval, KYC and payouts.
+**Decision**: The rider name step is removed. At role selection the WhatsApp profile name is stored when present (nothing is asked), the rider goes straight to the town step or the menu, and **More → My name** edits it later. Drivers keep their signup name question. Supersedes the confirm-first behaviour of UX-062.
+**Consequences**: A rider can book without ever giving a name, and `riders.name` may stay null; driver-facing copy falls back to "your rider". The office sees a null name on the rider row. The emulator sends no profile name, so it exercises the empty-name path.
+
+## D-047 - Rider orientation: after "Book an auto", text first
+
+- Status: accepted
+- Date: 2026-12-17
+
+**Context**: A first-time rider does not know what the bot will do next (a paired run showed the waiting step and the landmark list both read as dead ends). A short orientation was proposed right after the language choice, as an illustration or video in the rider's language.
+**Decision**: Send a one-time text orientation when the rider taps **Book an auto** - not after the language choice, because at that point rider vs driver is unknown and the steps are rider steps. It greets by WhatsApp profile name when there is one, carries the line "Your town's autos are in your WhatsApp", and lists three bold step headings with one or two lines each, in Kannada or English per the rider's choice. No image or video for now: the outbound spec has no media kind, and a video is hard to rewatch on limited data.
+**Consequences**: Every new rider sees one extra bubble before the town step or menu. If riders still get stuck, the next step is one annotated image at the pickup step (after media support), not a video.

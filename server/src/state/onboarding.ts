@@ -3,6 +3,7 @@ import { send } from '../lib/send';
 import * as tpl from '../whatsapp/templates';
 import { ensureDriver, ensureRider } from './queries';
 import { upsertSession, type Session } from './store';
+import { saveRiderName } from './flows/rider';
 
 export const STATE_LANGUAGE = 'awaiting_language';
 export const STATE_ROLE = 'awaiting_role';
@@ -27,6 +28,7 @@ export async function handleOnboarding(
   phone: string,
   session: Session,
   text: string,
+  profileName?: string,
 ): Promise<void> {
   const lang = langOf((session.data?.preferred_language as string) ?? null);
 
@@ -52,14 +54,15 @@ export async function handleOnboarding(
 
     if (text === 'role_rider') {
       const rider = await ensureRider(phone);
-      await upsertSession(phone, {
-        state: 'awaiting_name',
-        role: 'rider',
-        data: { preferred_language: chosen },
-      });
-      void rider;
       await persistRiderLanguage(phone, chosen);
-      await send(phone, 'rider', tpl.askName(chosen), { sessionState: 'awaiting_name' });
+      const waName = (profileName ?? '').trim();
+      // Orient before the first decision: what the bot does, in 3 steps.
+      await send(phone, 'rider', tpl.riderOrientation(chosen, waName || undefined), {
+        sessionState: 'awaiting_role',
+      });
+      // The name is a label, not a gate (D-046): take WhatsApp's when it is
+      // there and let the More menu's "My name" fix it later.
+      await saveRiderName(phone, rider, chosen, waName || null);
       return;
     }
 

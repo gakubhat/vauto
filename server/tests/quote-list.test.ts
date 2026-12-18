@@ -68,4 +68,13 @@ describe('the quote list says how many it shows', () => {
     const { body } = listOf(quoteList('english', 'trip-1', quotes(1), false));
     expect(body).not.toContain('drivers - more');
   });
+
+  // UX-058: Cancel is destructive - it must not sit in the quote rows' section.
+  it('keeps the cancel row out of the quotes section', () => {
+    const msg = quoteList('english', 'trip-1', quotes(3), false);
+    if (msg.kind !== 'list') throw new Error('expected a list');
+    const [quotesSection, ...rest] = msg.sections;
+    expect(quotesSection.rows.every((r) => r.id.startsWith('accept_quote_'))).toBe(true);
+    expect(rest.some((s) => s.rows.some((r) => r.id.startsWith('cancel_trip_')))).toBe(true);
+  });
 });

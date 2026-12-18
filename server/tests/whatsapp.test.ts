@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { t, type Lang } from '../src/whatsapp/i18n';
+import { t, T, type Lang } from '../src/whatsapp/i18n';
 import * as tpl from '../src/whatsapp/templates';
 import { renderWhatsApp } from '../src/whatsapp/api';
 import { nextSlots } from '../src/lib/schedule';
@@ -468,5 +468,183 @@ describe('money formatting', () => {
 
   it('leaves room in WhatsApp 24-character list rows', () => {
     expect(`Ramesh · ${formatRupees(7000)}`.length).toBeLessThanOrEqual(24);
+  });
+});
+
+describe('a stale quote pick', () => {
+  // UX-066: the follow-up may be the wait message, so do not promise a list.
+  it('does not promise other quotes when the list may be empty', () => {
+    for (const lang of LANGS) {
+      const body = bodyOf(tpl.driverTaken(lang));
+      expect(body, lang).not.toMatch(lang === 'kannada' ? /ಇತರ ಬೆಲೆ/ : /other quotes/i);
+    }
+  });
+});
+
+/**
+ * The 2026-12-17 paired run (docs/reviews/ux-free-runs/2026-12-17/paired/).
+ * Each case is the Done-when of a register row.
+ */
+describe('paired-run copy and lists (2026-12-17)', () => {
+  // UX-055
+  it('the waiting message says what happens if nobody replies', () => {
+    for (const lang of LANGS) {
+      const body = bodyOf(tpl.findingAuto(lang, TRIP, 3));
+      expect(body, lang).toMatch(lang === 'kannada' ? /ಕಾಯ/ : /wait/i);
+      expect(body, lang).toMatch(lang === 'kannada' ? /ಯಾರೂ/ : /nobody|no driver/i);
+      expect(body, lang).toMatch(lang === 'kannada' ? /ರದ್ದು/ : /cancel/i);
+    }
+  });
+
+  // UX-056
+  it('the town list offers the areas as more places when the page ends', () => {
+    for (const lang of LANGS) {
+      const msg = tpl.placeList(lang, {
+        step: 'pickup',
+        view: 'town',
+        places: [{ id: 'p1', name: 'Bus Stand' }],
+        hasAreas: true,
+        hasMore: false,
+        hasPrev: false,
+      });
+      if (msg.kind !== 'list') throw new Error('expected a list');
+      const placeRows = msg.sections[0].rows;
+      const last = placeRows[placeRows.length - 1];
+      expect(last.id, lang).toBe('choose_area');
+      expect(last.title, lang).toContain(t('more_places', lang));
+      const all = msg.sections.flatMap((s) => s.rows);
+      expect(all.filter((r) => r.id === 'choose_area'), lang).toHaveLength(1);
+    }
+  });
+
+  it('keeps Choose area in the actions while there are more place pages', () => {
+    for (const lang of LANGS) {
+      const msg = tpl.placeList(lang, {
+        step: 'pickup',
+        view: 'town',
+        places: [{ id: 'p1', name: 'Bus Stand' }],
+        hasAreas: true,
+        hasMore: true,
+        hasPrev: false,
+      });
+      if (msg.kind !== 'list') throw new Error('expected a list');
+      expect(msg.sections[0].rows.some((r) => r.id === 'choose_area'), lang).toBe(false);
+      expect(msg.sections[1].rows.some((r) => r.id === 'choose_area'), lang).toBe(true);
+    }
+  });
+
+  // UX-057 - the accepted arrangement, guarded so it cannot drift back
+  it('keeps places and actions in separate sections, with Menu last', () => {
+    for (const lang of LANGS) {
+      const msg = tpl.placeList(lang, {
+        step: 'pickup',
+        view: 'town',
+        places: [
+          { id: 'p1', name: 'A' },
+          { id: 'p2', name: 'B' },
+        ],
+        hasAreas: true,
+        hasMore: false,
+        hasPrev: false,
+      });
+      if (msg.kind !== 'list') throw new Error('expected a list');
+      expect(
+        msg.sections[0].rows.every((r) => r.id.startsWith('landmark_') || r.id === 'choose_area'),
+        lang,
+      ).toBe(true);
+      expect(msg.sections[1].title, lang).toBe(t('actions', lang));
+      const all = msg.sections.flatMap((s) => s.rows);
+      expect(all[all.length - 1].id, lang).toBe('cancel_booking');
+    }
+  });
+
+  // UX-059
+  it('no i18n message has a double space', () => {
+    for (const [key, entry] of Object.entries(T)) {
+      expect(entry.en, `${key} (en)`).not.toMatch(/  +/);
+      expect(entry.kn, `${key} (kn)`).not.toMatch(/  +/);
+    }
+  });
+
+  // UX-060
+  it("the assignment says the rider chose the driver's price", () => {
+    for (const lang of LANGS) {
+      const body = bodyOf(tpl.youGotTrip(lang, 7000, 'Asha', '+919876543210', 'Bus Stand', TRIP));
+      expect(body, lang).toContain('Asha');
+      expect(body, lang).toMatch(lang === 'kannada' ? /ಆರಿಸಿ/ : /chose/i);
+      expect(body, lang).toContain(formatRupees(7000));
+    }
+  });
+
+  // UX-061
+  it('the code prompt says how long to wait before calling', () => {
+    for (const lang of LANGS) {
+      const body = bodyOf(tpl.askOtp(lang, '+919876543210'));
+      expect(body, lang).toMatch(lang === 'kannada' ? /2 ನಿಮಿಷ/ : /2 minutes/);
+      expect(body.split('\n'), lang).toContain('+919876543210');
+    }
+  });
+
+  // UX-063
+  it('the code prompt carries a way out when it knows the trip', () => {
+    for (const lang of LANGS) {
+      const msg = tpl.askOtp(lang, '+919876543210', TRIP);
+      if (msg.kind !== 'buttons') throw new Error('expected buttons');
+      expect(msg.buttons.some((b) => b.id === `cancel_trip_${TRIP}`), lang).toBe(true);
+      // The number is still alone on its line.
+      expect(msg.body.split('\n'), lang).toContain('+919876543210');
+    }
+  });
+
+  // UX-065
+  it('the orientation names the location row the rider will see', () => {
+    for (const lang of LANGS) {
+      expect(bodyOf(tpl.riderOrientation(lang, 'Asha')), lang).toContain(
+        t('share_my_location', lang),
+      );
+    }
+  });
+});
+
+describe('rider orientation', () => {
+  it('greets by name, names the product and lists 3 bold steps', () => {
+    for (const lang of LANGS) {
+      const body = bodyOf(tpl.riderOrientation(lang, 'Asha'));
+      expect(body, lang).toContain('Asha');
+      expect(body, lang).toContain('VAuto');
+      // WhatsApp markdown: each step heading is bold.
+      expect(body, lang).toMatch(/\*1\.[^*]+\*/);
+      expect(body, lang).toMatch(/\*2\.[^*]+\*/);
+      expect(body, lang).toMatch(/\*3\.[^*]+\*/);
+      expect(body, lang).toContain('WhatsApp');
+    }
+  });
+
+  it('greets without a name when WhatsApp has none', () => {
+    for (const lang of LANGS) {
+      const body = bodyOf(tpl.riderOrientation(lang));
+      expect(body, lang).not.toContain('{name}');
+      expect(body, lang).not.toMatch(/  +/);
+      expect(body, lang).toContain('VAuto');
+    }
+  });
+});
+
+describe('the rider name is optional', () => {
+  it('offers My name in the More menu', () => {
+    for (const lang of LANGS) {
+      const msg = tpl.riderMoreMenu(lang);
+      if (msg.kind !== 'list') throw new Error('expected a list');
+      const ids = msg.sections.flatMap((s) => s.rows).map((r) => r.id);
+      expect(ids, lang).toContain('my_name');
+    }
+  });
+
+  it('labels a nameless rider instead of leaving a gap', () => {
+    for (const lang of LANGS) {
+      const body = bodyOf(tpl.youGotTrip(lang, 7000, '', '+919876543210', 'Bus Stand', TRIP));
+      expect(body, lang).toContain(t('rider_generic', lang));
+      expect(body, lang).toMatch(lang === 'kannada' ? /ಆರಿಸಿದ್ದಾರೆ/ : /chose/i);
+    }
   });
 });

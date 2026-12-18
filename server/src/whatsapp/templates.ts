@@ -110,6 +110,7 @@ export function riderMoreMenu(lang: Lang): OutMessage {
         title: t('more_menu_title', lang),
         rows: [
           { id: 'change_city', title: t('change_city', lang) },
+          { id: 'my_name', title: t('my_name', lang) },
           { id: 'menu_language', title: t('menu_language', lang) },
           { id: 'menu_help', title: t('menu_help', lang) },
         ],
@@ -121,6 +122,17 @@ export function riderMoreMenu(lang: Lang): OutMessage {
 /** End of signup: clear next actions, no keyword to remember. */
 export function riderReady(lang: Lang): OutMessage {
   return riderMenuMessage(lang, t('rider_ready', lang));
+}
+
+/**
+ * First-run orientation, sent once when a rider chooses "Book an auto": the
+ * promo line plus the three steps, in their language (WhatsApp markdown).
+ */
+export function riderOrientation(lang: Lang, name?: string): OutMessage {
+  const hi = name?.trim()
+    ? t('orientation_hi', lang, { name })
+    : t('orientation_hi_anon', lang);
+  return { kind: 'text', body: `${hi}\n\n${t('orientation_body', lang)}` };
 }
 
 /** Closing message for a rider - same menu, so the next action is always visible. */
@@ -249,7 +261,18 @@ export function placeList(lang: Lang, opts: PlacePickerOptions): OutMessage {
     if (opts.hasMore) push('more_places', `➡️ ${t('more_places', lang)}`);
     if (opts.hasPrev) push('prev_places', `⬅️ ${t('prev_places', lang)}`);
     if (opts.hasAreas) {
-      push('choose_area', `🏘️ ${t('choose_area', lang)}`, t('choose_area_desc', lang));
+      // Once the town page ends, the areas are the only way to the rest of
+      // the town - so they continue the places instead of hiding in actions
+      // (UX-056). While there are more pages, browsing stays in the places.
+      if (opts.hasMore) {
+        push('choose_area', `🏘️ ${t('choose_area', lang)}`, t('choose_area_desc', lang));
+      } else {
+        places.push({
+          id: 'choose_area',
+          title: `➡️ ${t('more_places', lang)}`,
+          description: t('choose_area_desc', lang),
+        });
+      }
     }
     if (opts.step === 'pickup') push('share_my_location', `📡 ${t('share_my_location', lang)}`);
   }
@@ -503,22 +526,22 @@ export function quoteList(
     sections: [
       {
         title: t('quote_list_title', lang),
-        rows: [
-          ...shown.map((q) => ({
-            id: `accept_quote_${q.id}`,
-            // Price first: a long driver name must never cut off the amount.
-            title: `${formatRupees(q.amountPaise)} · ${q.name}`,
-            // A labelled rating, not a bare number - otherwise
-            // "KA-05-1234 · 4.5" could read as anything.
-            description: `${q.vehicle} · ${
-              q.rating > 0
-                ? t('quote_rating', lang, { rating: q.rating.toFixed(1) })
-                : t('new_driver', lang)
-            }`,
-          })),
-          { id: `cancel_trip_${tripId}`, title: t('cancel', lang) },
-        ],
+        rows: shown.map((q) => ({
+          id: `accept_quote_${q.id}`,
+          // Price first: a long driver name must never cut off the amount.
+          title: `${formatRupees(q.amountPaise)} · ${q.name}`,
+          // A labelled rating, not a bare number - otherwise
+          // "KA-05-1234 · 4.5" could read as anything.
+          description: `${q.vehicle} · ${
+            q.rating > 0
+              ? t('quote_rating', lang, { rating: q.rating.toFixed(1) })
+              : t('new_driver', lang)
+          }`,
+        })),
       },
+      // Cancel is destructive: its own section keeps it away from the quotes
+      // a rider is scanning (UX-058).
+      { title: t('actions', lang), rows: [{ id: `cancel_trip_${tripId}`, title: t('cancel', lang) }] },
     ],
   };
 }
@@ -882,7 +905,7 @@ export function youGotTrip(
     body:
       t('you_got_trip', lang, {
         amount: formatRupees(amountPaise),
-        rider,
+        rider: rider.trim() || t('rider_generic', lang),
         phone,
         pickup,
       }) + dropLine,
@@ -942,9 +965,19 @@ export function driverNoShow(lang: Lang): OutMessage {
  * (clients auto-link that) so a driver at the pickup can call her - never as an
  * empty "call:" line when there is no number.
  */
-export function askOtp(lang: Lang, riderPhone?: string | null): OutMessage {
+export function askOtp(
+  lang: Lang,
+  riderPhone?: string | null,
+  tripId?: string | null,
+): OutMessage {
   const call = riderPhone ? `\n\n${t('ask_otp_call', lang, { phone: riderPhone })}` : '';
-  return { kind: 'text', body: t('ask_otp', lang) + call };
+  const body = t('ask_otp', lang) + call;
+  // With a trip there is also a way out: a driver who cannot reach the rider
+  // must not be trapped in this state (UX-063).
+  if (tripId) {
+    return { kind: 'buttons', body, buttons: [btn('cancel', `cancel_trip_${tripId}`, lang)] };
+  }
+  return { kind: 'text', body };
 }
 
 /** What a driver reads after dropping the rider: the trip is over, this is owed. */

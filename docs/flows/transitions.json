@@ -5,7 +5,7 @@
     "states": {
       "awaiting_language": "New number - choose Kannada or English",
       "awaiting_role": "Choose rider or driver",
-      "awaiting_name": "Signup step 1 - name",
+      "awaiting_name": "Edit your name - from the More menu",
       "awaiting_city": "Signup step 2 - choose your town",
       "awaiting_town_name": "Not listed - optional town name",
       "awaiting_city_switch": "Pin is in another town - switch?",
@@ -42,8 +42,13 @@
       },
       {
         "from": "awaiting_role",
-        "to": "awaiting_name",
-        "action": "taps Rider"
+        "to": "awaiting_city",
+        "action": "taps Rider - more than one town, choose your town"
+      },
+      {
+        "from": "awaiting_role",
+        "to": "idle",
+        "action": "taps Rider - one town assigned silently (menu), or none configured (D-010)"
       },
       {
         "from": "awaiting_role",
@@ -58,7 +63,7 @@
       {
         "from": "awaiting_name",
         "to": "idle",
-        "action": "types a name - one town is assigned silently, or none is configured (D-010)"
+        "action": "types a name - a menu edit returns to the menu; a legacy signup assigns the town silently or asks (D-010)"
       },
       {
         "from": "awaiting_city",
@@ -112,6 +117,11 @@
       },
       {
         "from": "idle",
+        "to": "awaiting_name",
+        "action": "taps My name in the menu"
+      },
+      {
+        "from": "idle",
         "to": "awaiting_pickup_location",
         "action": "taps Book an auto"
       },
@@ -133,7 +143,7 @@
       {
         "from": "idle",
         "to": "idle",
-        "action": "anything else (incl. hi, status) - menu: Book an auto, Change city, Help, Language"
+        "action": "anything else (incl. hi, status) - menu: Book an auto, Change city, My name, Help, Language"
       },
       {
         "from": "awaiting_pickup_location",
@@ -513,6 +523,11 @@
         "from": "awaiting_ride_otp",
         "to": "awaiting_ride_otp",
         "action": "wrong code - re-prompt"
+      },
+      {
+        "from": "awaiting_ride_otp",
+        "to": "awaiting_cancel_confirm",
+        "action": "taps Cancel or types cancel - the trip can still be dropped"
       },
       {
         "from": "awaiting_ride_otp",

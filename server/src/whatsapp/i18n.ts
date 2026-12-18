@@ -8,7 +8,7 @@ export type Lang = 'kannada' | 'english';
 
 type Entry = { en: string; kn: string };
 
-const T: Record<string, Entry> = {
+export const T: Record<string, Entry> = {
   // Shared
   welcome: { en: 'Welcome to VAuto!', kn: 'ವಿಆಟೋಗೆ ಸ್ವಾಗತ!' },
   role_prompt: {
@@ -86,6 +86,14 @@ const T: Record<string, Entry> = {
   city_not_listed: { en: 'Not listed', kn: 'ಪಟ್ಟಿಯಲ್ಲಿಲ್ಲ' },
   city_set: { en: 'Town set to {city}.', kn: 'ಪಟ್ಟಣ {city} ಎಂದು ಆಯ್ಕೆಯಾಗಿದೆ.' },
   change_city: { en: 'Change city', kn: 'ಪಟ್ಟಣ ಬದಲಿಸಿ' },
+  my_name: { en: 'My name', kn: 'ನನ್ನ ಹೆಸರು' },
+  // First-run orientation for a rider, right after choosing "Book an auto".
+  orientation_hi: { en: 'Hi {name}, welcome to VAuto!', kn: 'ನಮಸ್ಕಾರ {name}, VAuto ಗೆ ಸ್ವಾಗತ!' },
+  orientation_hi_anon: { en: 'Hi, welcome to VAuto!', kn: 'ನಮಸ್ಕಾರ, VAuto ಗೆ ಸ್ವಾಗತ!' },
+  orientation_body: {
+    en: "Your town's autos are in your WhatsApp.\n\nBook an auto in 3 simple steps:\n\n*1. Choose pickup and drop*\nTap Share my location if you are at the pickup, or pick a saved place.\n\n*2. Drivers send their price*\nNearby drivers are asked; each one quotes what they want.\n\n*3. Pick one and ride*\nChoose a price, tell the driver the code, and pay him directly.",
+    kn: 'ನಿಮ್ಮ ಪಟ್ಟಣದ ಆಟೋಗಳು ನಿಮ್ಮ WhatsApp ನಲ್ಲೇ ಇವೆ.\n\n3 ಸುಲಭ ಹಂತಗಳಲ್ಲಿ ಆಟೋ ಬುಕ್ ಮಾಡಿ:\n\n*1. ಪಿಕಪ್ ಮತ್ತು ಗಮ್ಯ ಆರಿಸಿ*\nನೀವು ಪಿಕಪ್ ಸ್ಥಳದಲ್ಲೇ ಇದ್ದರೆ ನನ್ನ ಲೊಕೇಶನ್ ಹಂಚಿ ಒತ್ತಿ, ಇಲ್ಲದಿದ್ದರೆ ಸ್ಥಳ ಆರಿಸಿ.\n\n*2. ಚಾಲಕರು ಬೆಲೆ ಕಳುಹಿಸುತ್ತಾರೆ*\nಹತ್ತಿರದ ಚಾಲಕರಿಗೆ ವಿನಂತಿ ಹೋಗುತ್ತದೆ; ಪ್ರತಿಯೊಬ್ಬರೂ ತಮ್ಮ ಬೆಲೆ ಹೇಳುತ್ತಾರೆ.\n\n*3. ಒಂದನ್ನು ಆರಿಸಿ ಪ್ರಯಾಣ ಮಾಡಿ*\nಬೆಲೆ ನೋಡಿ ಆರಿಸಿ, ಕೋಡ್ ಚಾಲಕನಿಗೆ ಹೇಳಿ, ಬಾಡಿಗೆ ನೇರವಾಗಿ ಅವನಿಗೆ ಕೊಡಿ.',
+  },
   not_listed_reply: {
     en: "Thanks - we've noted you want autos in your town. We're not there yet, so we can't take bookings for it now. If you know the town's name, type it (or tap Skip).",
     kn: 'ಧನ್ಯವಾದ - ನಿಮ್ಮ ಪಟ್ಟಣದಲ್ಲಿ ಆಟೋ ಬೇಕೆಂದು ಗಮನಿಸಿದ್ದೇವೆ. ಇನ್ನೂ ಅಲ್ಲಿ ಸೇವೆ ಇಲ್ಲ, ಹಾಗಾಗಿ ಈಗ ಬುಕಿಂಗ್ ಸಾಧ್ಯವಿಲ್ಲ. ಪಟ್ಟಣದ ಹೆಸರು ಗೊತ್ತಿದ್ದರೆ ಟೈಪ್ ಮಾಡಿ (ಅಥವಾ ಬಿಡಿ ಒತ್ತಿ).',
@@ -216,16 +224,16 @@ const T: Record<string, Entry> = {
 
   // Quotes
   finding_auto: {
-    en: 'Finding an auto. We will message you as drivers quote.',
-    kn: 'ಆಟೋ ಹುಡುಕಲಾಗುತ್ತಿದೆ. ಚಾಲಕರು ಬೆಲೆ ಹೇಳಿದಾಗ ನಿಮಗೆ ಸಂದೇಶ ಬರುತ್ತದೆ.',
+    en: 'Finding an auto. We will message you as drivers quote - if nobody replies, we will tell you.',
+    kn: 'ಆಟೋ ಹುಡುಕಲಾಗುತ್ತಿದೆ. ಚಾಲಕರು ಬೆಲೆ ಹೇಳಿದಾಗ ನಿಮಗೆ ಸಂದೇಶ ಬರುತ್ತದೆ - ಯಾರೂ ಉತ್ತರಿಸದಿದ್ದರೆ ನಾವು ತಿಳಿಸುತ್ತೇವೆ.',
   },
   finding_auto_told: {
-    en: 'Request sent to {count} nearby drivers; no auto is booked yet. As they quote, you will see their prices here.',
-    kn: 'ಹತ್ತಿರದ {count} ಚಾಲಕರಿಗೆ ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ; ಇನ್ನೂ ಆಟೋ ಬುಕ್ ಆಗಿಲ್ಲ. ಅವರು ಬೆಲೆ ಹೇಳಿದಂತೆ ನಿಮಗೆ ಇಲ್ಲಿ ತಿಳಿಯುತ್ತದೆ.',
+    en: 'Request sent to {count} nearby drivers; no auto is booked yet. Wait here - as they quote, their prices appear. If nobody replies, we will message you. You can cancel below.',
+    kn: 'ಹತ್ತಿರದ {count} ಚಾಲಕರಿಗೆ ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ; ಇನ್ನೂ ಆಟೋ ಬುಕ್ ಆಗಿಲ್ಲ. ಇಲ್ಲೇ ಕಾಯಿರಿ - ಅವರು ಬೆಲೆ ಹೇಳಿದಂತೆ ನಿಮಗೆ ಇಲ್ಲಿ ತಿಳಿಯುತ್ತದೆ. ಯಾರೂ ಉತ್ತರಿಸದಿದ್ದರೆ ನಾವು ನಿಮಗೆ ತಿಳಿಸುತ್ತೇವೆ. ಬೇಕಿಲ್ಲದಿದ್ದರೆ ಕೆಳಗೆ ರದ್ದು ಮಾಡಿ.',
   },
   finding_auto_told_one: {
-    en: 'Request sent to 1 nearby driver; no auto is booked yet. As it quotes, you will see the price here.',
-    kn: 'ಹತ್ತಿರದ 1 ಚಾಲಕರಿಗೆ ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ; ಇನ್ನೂ ಆಟೋ ಬುಕ್ ಆಗಿಲ್ಲ. ಬೆಲೆ ಹೇಳಿದಂತೆ ನಿಮಗೆ ಇಲ್ಲಿ ತಿಳಿಯುತ್ತದೆ.',
+    en: 'Request sent to 1 nearby driver; no auto is booked yet. Wait here - its price appears as soon as it quotes. If nobody replies, we will message you. You can cancel below.',
+    kn: 'ಹತ್ತಿರದ 1 ಚಾಲಕರಿಗೆ ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ; ಇನ್ನೂ ಆಟೋ ಬುಕ್ ಆಗಿಲ್ಲ. ಇಲ್ಲೇ ಕಾಯಿರಿ - ಅವರು ಬೆಲೆ ಹೇಳಿದಂತೆ ನಿಮಗೆ ಇಲ್ಲಿ ತಿಳಿಯುತ್ತದೆ. ಯಾರೂ ಉತ್ತರಿಸದಿದ್ದರೆ ನಾವು ನಿಮಗೆ ತಿಳಿಸುತ್ತೇವೆ. ಬೇಕಿಲ್ಲದಿದ್ದರೆ ಕೆಳಗೆ ರದ್ದು ಮಾಡಿ.',
   },
   could_not_send: {
     en: 'We could not send your request. Please try again, or contact us.',
@@ -444,7 +452,7 @@ const T: Record<string, Entry> = {
   navigate: { en: 'Navigate', kn: 'ದಾರಿ ತೋರಿಸಿ' },
   navigate_pickup: {
     en: 'Tap to navigate to the pickup.',
-    kn: 'ಪಿಕಪ್ ಲೊಕೇಶನ್ ಗೆ  ದಾರಿ ತೋರಿಸಲು ಒತ್ತಿರಿ.',
+    kn: 'ಪಿಕಪ್ ಲೊಕೇಶನ್ ಗೆ ದಾರಿ ತೋರಿಸಲು ಒತ್ತಿರಿ.',
   },
   navigate_drop: {
     en: 'Tap to navigate to the drop.',
@@ -477,8 +485,8 @@ const T: Record<string, Entry> = {
   },
   trip_taken: { en: 'That trip was already taken.', kn: 'ಆ ಪ್ರಯಾಣ ಈಗಾಗಲೇ ಮುಗಿದಿದೆ.' },
   driver_taken: {
-    en: 'That auto just took another ride. Here are your other quotes.',
-    kn: 'ಆ ಆಟೋ ಬೇರೆ ಪ್ರಯಾಣ ತೆಗೆದುಕೊಂಡಿತು. ನಿಮ್ಮ ಇತರ ಬೆಲೆಗಳು ಇಲ್ಲಿವೆ.',
+    en: 'That auto just took another ride.',
+    kn: 'ಆ ಆಟೋ ಬೇರೆ ಪ್ರಯಾಣ ತೆಗೆದುಕೊಂಡಿತು.',
   },
   trip_expired: {
     en: 'That trip is no longer available - the rider stopped waiting.',
@@ -488,10 +496,14 @@ const T: Record<string, Entry> = {
     en: 'How much will you charge? Reply with the amount in rupees, like 70.',
     kn: 'ಎಷ್ಟು ಬಾಡಿಗೆ ತೆಗೆದುಕೊಳ್ಳುತ್ತೀರಿ? ರೂಪಾಯಿಯಲ್ಲಿ ಮೊತ್ತ ಕಳುಹಿಸಿ, ಉದಾ 70.',
   },
+  // The rider accepted *this* driver's quote - say so, or the amount reads as
+  // a fare the system set (UX-060).
   you_got_trip: {
-    en: '*You got the trip* - {amount}\n\n*Rider* {rider}\n*Call*\n{phone}\n\n*Pickup*\n{pickup}',
-    kn: '*ಪ್ರಯಾಣ ಸಿಕ್ಕಿತು* - {amount}\n\n*ಪ್ರಯಾಣಿಕ* {rider}\n*ಕರೆ*\n{phone}\n\n*ಪಿಕಪ್*\n{pickup}',
+    en: '*You got the trip* - {rider} chose your {amount}\n\n*Call*\n{phone}\n\n*Pickup*\n{pickup}',
+    kn: '*ಪ್ರಯಾಣ ಸಿಕ್ಕಿತು* - {rider} ನಿಮ್ಮ {amount} ಆರಿಸಿದ್ದಾರೆ\n\n*ಕರೆ*\n{phone}\n\n*ಪಿಕಪ್*\n{pickup}',
   },
+  // A rider's name is optional (D-046): never leave a gap in the sentence.
+  rider_generic: { en: 'your rider', kn: 'ನಿಮ್ಮ ಪ್ರಯಾಣಿಕ' },
   other_quotes_withdrawn: {
     en: 'Your other quotes were withdrawn - you can only be on one ride at a time.',
     kn: 'ನಿಮ್ಮ ಇತರ ಬೆಲೆಗಳನ್ನು ಹಿಂಪಡೆಯಲಾಗಿದೆ - ಒಂದು ಸಮಯಕ್ಕೆ ಒಂದು ಪ್ರಯಾಣ ಮಾತ್ರ ಮಾಡಬಹುದು.',
@@ -521,8 +533,8 @@ const T: Record<string, Entry> = {
     kn: 'ಪ್ರಯಾಣಿಕರಿಂದ 4 ಅಂಕಿಯ ಕೋಡ್ ಕೇಳಿ ಕಳುಹಿಸಿ. ಕೋಡ್ ಅವರಿಗೂ ಕಳುಹಿಸಿದ್ದೇವೆ.',
   },
   ask_otp_call: {
-    en: 'If she does not reply, call:\n{phone}',
-    kn: 'ಉತ್ತರ ಬಾರದಿದ್ದರೆ ಕರೆ ಮಾಡಿ:\n{phone}',
+    en: 'If she does not reply in 2 minutes, call:\n{phone}',
+    kn: '2 ನಿಮಿಷಗಳಲ್ಲಿ ಉತ್ತರ ಬಾರದಿದ್ದರೆ ಕರೆ ಮಾಡಿ:\n{phone}',
   },
   otp_ok: { en: 'Trip started.', kn: 'ಪ್ರಯಾಣ ಆರಂಭವಾಗಿದೆ.' },
   drop_label: { en: 'Drop', kn: 'ಗಮ್ಯ' },

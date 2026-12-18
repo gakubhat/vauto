@@ -58,6 +58,7 @@ interface SentList {
   body: string;
   title: string;
   rows: Array<{ id: string; title: string; description?: string }>;
+  sections: Array<{ title: string; rows: Array<{ id: string; title: string; description?: string }> }>;
 }
 
 function lastList(): SentList | null {
@@ -69,6 +70,7 @@ function lastList(): SentList | null {
     title: last.msg.sections[0].title,
     // Places and actions are two sections now; a row id may be in either.
     rows: last.msg.sections.flatMap((s) => s.rows),
+    sections: last.msg.sections.map((s) => ({ title: s.title, rows: s.rows })),
   };
 }
 
@@ -99,6 +101,20 @@ describe('picker views', () => {
     expect(ids).toContain('choose_area');
     expect(ids).toContain('share_my_location');
     expect(ids.filter((id) => id.startsWith('landmark_'))).toHaveLength(1);
+  });
+
+  it('offers the areas as more places when the town page ends', async () => {
+    await seedRider(RIDER_PHONE, 'Sita', { areaId });
+    await addLocality('Vidyagiri');
+    await addPlace('Bus Stand', TOWN);
+
+    await riderStep({ text: 'auto' });
+    const sections = lastList()?.sections ?? [];
+    const placeRows = sections[0].rows;
+    // UX-056: the last row of the places continues into the rest of the town.
+    expect(placeRows[placeRows.length - 1].id).toBe('choose_area');
+    expect(placeRows[placeRows.length - 1].title).toMatch(/more places/i);
+    expect(sections.flatMap((s) => s.rows).filter((r) => r.id === 'choose_area')).toHaveLength(1);
   });
 
   it('walks town -> areas -> one area -> back', async () => {

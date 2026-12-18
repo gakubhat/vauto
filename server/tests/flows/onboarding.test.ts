@@ -51,7 +51,7 @@ describe('new user onboarding', () => {
     expect(roleBody).toContain('Are you here to book an auto');
   }, 60000);
 
-  it('saves the chosen language onto the rider record and asks for a name', async () => {
+  it('saves the chosen language onto the rider record', async () => {
     await startOnboarding(NEW);
     let session = (await getSession(NEW)) as never;
     await handleOnboarding(NEW, session, 'lang_english');
@@ -59,11 +59,53 @@ describe('new user onboarding', () => {
     session = (await getSession(NEW)) as never;
     await handleOnboarding(NEW, session, 'role_rider');
 
-    expect((await stateOf(NEW))?.state).toBe('awaiting_name');
+    // No name step (D-046): straight to the menu.
+    expect((await stateOf(NEW))?.state).toBe('idle');
     expect((await stateOf(NEW))?.role).toBe('rider');
 
     const { data } = await supabaseAdmin.from('riders').select('*').eq('phone', NEW).single();
     expect((data as { preferred_language: string }).preferred_language).toBe('english');
+  }, 60000);
+
+  it('takes the WhatsApp profile name and goes straight to booking', async () => {
+    await startOnboarding(NEW);
+    let session = (await getSession(NEW)) as never;
+    await handleOnboarding(NEW, session, 'lang_english');
+
+    session = (await getSession(NEW)) as never;
+    await handleOnboarding(NEW, session, 'role_rider', 'gakubhat');
+
+    // The name is a label, not a gate: no name prompt, straight to the menu.
+    expect((await stateOf(NEW))?.state).toBe('idle');
+    const { data } = await supabaseAdmin.from('riders').select('name').eq('phone', NEW).single();
+    expect((data as { name: string }).name).toBe('gakubhat');
+    const sent = messageLog.filter((m) => m.to === NEW);
+    // Orientation first, then the ready menu.
+    const orientation = sent.find((m) => m.msg.kind === 'text' && m.msg.body.includes('VAuto'));
+    expect(orientation?.msg.kind).toBe('text');
+    expect((orientation?.msg as { body: string }).body).toContain('gakubhat');
+    const last = sent.slice(-1)[0];
+    expect(last.msg.kind).toBe('buttons');
+    expect((last.msg as { buttons: Array<{ id: string }> }).buttons.map((b) => b.id)).toContain(
+      'book_auto',
+    );
+  }, 60000);
+
+  it('goes straight to booking when WhatsApp has no profile name', async () => {
+    await startOnboarding(NEW);
+    let session = (await getSession(NEW)) as never;
+    await handleOnboarding(NEW, session, 'lang_english');
+
+    session = (await getSession(NEW)) as never;
+    await handleOnboarding(NEW, session, 'role_rider');
+
+    expect((await stateOf(NEW))?.state).toBe('idle');
+    const { data } = await supabaseAdmin.from('riders').select('name').eq('phone', NEW).single();
+    expect((data as { name: string | null }).name).toBeNull();
+    const last = messageLog.filter((m) => m.to === NEW).slice(-1)[0];
+    expect((last.msg as { buttons: Array<{ id: string }> }).buttons.map((b) => b.id)).toContain(
+      'book_auto',
+    );
   }, 60000);
 
   it('saves the chosen language onto the driver record', async () => {

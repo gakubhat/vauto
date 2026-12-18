@@ -46,7 +46,7 @@ KYC images go to the restricted **`kyc`** storage bucket (never the public `phot
 | `awaiting_quote_amount` | Tapped Quote on a lead | valid number → quote created → `idle`; invalid → re-prompt |
 | `trip_assigned` | Won a trip, not yet moving | `start_trip` → `en_route`; `arrived` (skipping the step) → `awaiting_ride_otp` (the rider is still told the driver is on the way); cancel → `awaiting_cancel_confirm` |
 | `en_route` | Tapped I am on the way, heading to pickup | `arrived` → `awaiting_ride_otp`; cancel → `awaiting_cancel_confirm` |
-| `awaiting_ride_otp` | Entering the rider's code | correct code → `ride_in_progress` (the code is the arrival - there is no separate arrived status); wrong → re-prompt (max 10); the rider cancels → `idle` |
+| `awaiting_ride_otp` | Entering the rider's code | correct code → `ride_in_progress` (the code is the arrival - there is no separate arrived status); wrong → re-prompt (max 10); Cancel or `cancel` → `awaiting_cancel_confirm`; the rider cancels → `idle` |
 | `ride_in_progress` | Riding | `DONE` → driver **freed** (leaves every active-trip lookup), dropped to `idle`; trip stays `in_progress` until the rider confirms or disputes |
 | `awaiting_cancel_confirm` | Confirming cancellation | `cancel_yes` → `awaiting_cancel_reason`; `cancel_no` → back |
 | `awaiting_cancel_reason` | Pick a reason for dropping the trip (tap only) | `creason_*` → `idle` (trip reopened for other drivers; the cancelling driver is not offered it again) |
@@ -101,6 +101,7 @@ stateDiagram-v2
     trip_assigned --> awaiting_ride_otp : taps I have arrived - asks for the rider code no arrived status
     awaiting_ride_otp --> ride_in_progress : enters the correct 4-digit code - this is the arrival
     awaiting_ride_otp --> awaiting_ride_otp : wrong code - re-prompt
+    awaiting_ride_otp --> awaiting_cancel_confirm : taps Cancel or types cancel - the trip can still be dropped
     awaiting_ride_otp --> awaiting_ride_otp : ten wrong attempts - locked every message is refused until the office resets the session
     ride_in_progress --> ride_in_progress : anything else - send DONE
     idle --> awaiting_cancel_confirm : types cancel with an active trip
@@ -188,7 +189,7 @@ now report the driver's real situation instead.
 |---|---|---|
 | `trip_assigned` | `start_trip`, `arrived_{tripId}`, "arrived" (still tells the rider on the way), "cancel" | *"Tap when you start towards the rider."* |
 | `en_route` | `arrived_{tripId}`, "arrived", "cancel" | *"Tap when you reach the pickup."* |
-| `awaiting_ride_otp` | 4-digit code | *"Ask the rider for the 4-digit code and send it."* |
+| `awaiting_ride_otp` | 4-digit code, "cancel", `cancel_trip_{tripId}` | *"Ask the rider for the 4-digit code and send it."* |
 | `ride_in_progress` | `DONE` | *"Send DONE when you drop the rider."* |
 
 ## Session data keys
@@ -216,7 +217,7 @@ now report the driver's real situation instead.
 | `start_trip` | I am on the way - tells the rider, moves to `en_route` |
 | `arrived` | I have arrived - asks for the rider's code |
 | `trip_done` | Rider dropped - frees the driver; trip then awaits the rider's confirmation (came with "trip started") |
-| `cancel_trip_{tripId}` / `cancel` | Cancel - on the assignment and arrival messages |
+| `cancel_trip_{tripId}` / `cancel` | Cancel - on the assignment, arrival and code-prompt messages |
 | `cancel_yes` / `cancel_no` | Cancel confirmation |
 | `creason_unreachable` / `creason_too_far` / `creason_vehicle_problem` / `creason_not_available` | Cancellation reasons |
 

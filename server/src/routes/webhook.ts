@@ -382,7 +382,7 @@ export async function handleInboundMessage(
 
   // Role not decided yet: language first, then rider/driver.
   if (!session.role) {
-    await handleOnboarding(phone, session, extractText(message) ?? '');
+    await handleOnboarding(phone, session, extractText(message) ?? '', profileName);
     return;
   }
 

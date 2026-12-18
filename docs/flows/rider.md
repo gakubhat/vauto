@@ -8,18 +8,19 @@ A number that exists in neither `riders` nor `drivers` gets role-selection butto
 
 | Step | State | Prompt | Stored |
 |---|---|---|---|
-| 1 | `awaiting_name` | "Is your name X?" (Yes / Change) when WhatsApp reports a profile name, else "What's your name?". Yes stores it, Change asks for the typed name | `riders.name` |
-| 2 | `awaiting_city` | "Which town are you in?" - a list of active towns, **Not listed** last. **Only when there are two or more**: with one active town it is assigned silently and with none the step is skipped, both going straight to `idle` | `riders.area_id` |
-| 3 | `idle` | Menu: Book an auto / Change city / Help / Language | — |
+| 1 | `awaiting_city` | "Which town are you in?" - a list of active towns, **Not listed** last. **Only when there are two or more**: with one active town it is assigned silently and with none the step is skipped, both going straight to `idle` | `riders.area_id` |
+| 2 | `idle` | Menu: Book an auto / More (Change town, My name, Language, Help) | — |
 
-Step 3 is skippable. Tapping **Not listed** on step 2 records a `town_interest` row before asking for an optional town name, and never starts a booking. Home location later enables a one-tap booking (*"auto to home"* / *"auto from home"*).
+There is no name step (D-046): the WhatsApp profile name is stored when it is present, and **More → My name** changes it later. A rider with no name is still shown to the driver as "your rider". Tapping **Not listed** on the town step records a `town_interest` row before asking for an optional town name, and never starts a booking. Home location later enables a one-tap booking (*"auto to home"* / *"auto from home"*).
+
+Choosing **Book an auto** first sends a one-time orientation in the rider's language (D-047): a greeting by profile name when there is one, the line that the town's autos are in WhatsApp, and the three steps (choose pickup and drop, drivers quote, pick one and pay directly). It is plain text with WhatsApp markdown, then the town step or the menu.
 
 ## States
 
 | State | Meaning | Exits |
 |---|---|---|
-| `awaiting_role` | New number, no role yet | `role_rider` → `awaiting_name` |
-| `awaiting_name` | Signup step 1. The WhatsApp profile name is offered first (Yes / Change); a typed name always wins | `name_yes` stores the profile name; `name_change` asks for the typed one; any text is the name → `awaiting_city` when there is a town to choose, `idle` when one town is assigned silently or none is configured (D-010) |
+| `awaiting_role` | New number, no role yet | `role_rider` → `awaiting_city` (more than one town) or `idle` (one town assigned silently, or none configured - D-010) |
+| `awaiting_name` | Name edit from **More → My name** (also the legacy signup confirm, kept for sessions that were mid-signup before D-046) | a typed name → `idle` with the menu (menu edit); from a legacy signup → `awaiting_city` when there is a town to choose, `idle` when one is assigned silently or none is configured (D-010). `name_yes` stores the offered profile name; `name_change` asks for the typed one |
 | `awaiting_city` | Signup step 2 / Change city — pick a town, or Not listed | `city_{areaId}` → `idle` (stored on the rider); `city_not_listed` → `awaiting_town_name` (interest stored first); anything else → re-prompt |
 | `awaiting_town_name` | Not listed: optional town name | any text or `skip_town_name` → `idle`. Stored for planning only, never routed |
 | `awaiting_city_switch` | A shared pin fell in another town | `switch_city_yes` → `awaiting_drop_location` (town changed, pin kept); `switch_city_no` or anything else → `awaiting_pickup_location` |
@@ -47,7 +48,7 @@ Step 3 is skippable. Tapping **Not listed** on step 2 records a `town_interest` 
 stateDiagram-v2
     awaiting_language : New number - choose Kannada or English
     awaiting_role : Choose rider or driver
-    awaiting_name : Signup step 1 - name
+    awaiting_name : Edit your name - from the More menu
     awaiting_city : Signup step 2 - choose your town
     awaiting_town_name : Not listed - optional town name
     awaiting_city_switch : Pin is in another town - switch?
@@ -69,10 +70,11 @@ stateDiagram-v2
     [*] --> awaiting_language : first message from a new number
     awaiting_language --> awaiting_role : taps Kannada or English
     awaiting_language --> awaiting_language : anything else - re-prompt
-    awaiting_role --> awaiting_name : taps Rider
+    awaiting_role --> awaiting_city : taps Rider - more than one town, choose your town
+    awaiting_role --> idle : taps Rider - one town assigned silently menu , or none configured D-010
     awaiting_role --> awaiting_role : anything else - re-prompt
     awaiting_name --> awaiting_city : types a name - when there is a town to choose
-    awaiting_name --> idle : types a name - one town is assigned silently, or none is configured D-010
+    awaiting_name --> idle : types a name - a menu edit returns to the menu a legacy signup assigns the town silently or asks D-010
     awaiting_city --> idle : picks a town - stored on the rider
     awaiting_city --> awaiting_town_name : taps Not listed - interest recorded first
     awaiting_city --> awaiting_city : unknown or stale town - re-prompt
@@ -83,11 +85,12 @@ stateDiagram-v2
     idle --> awaiting_pickup_location : types auto or book
     idle --> awaiting_drop_location : sends a location - used as pickup
     idle --> awaiting_language : taps Language in the menu
+    idle --> awaiting_name : taps My name in the menu
     idle --> awaiting_pickup_location : taps Book an auto
     idle --> trip_assigned : taps a quote in the list
     idle --> collecting_quotes : has an open trip - shows its status
     idle --> ride_in_progress : has an in-progress trip - shows its status
-    idle --> idle : anything else incl. hi, status - menu Book an auto, Change city, Help, Language
+    idle --> idle : anything else incl. hi, status - menu Book an auto, Change city, My name, Help, Language
     awaiting_pickup_location --> awaiting_drop_location : taps a place, or shares a location
     awaiting_pickup_location --> awaiting_pickup_location : types instead - explanatory re-prompt plus the place list again, or a did-you-mean
     awaiting_pickup_location --> awaiting_pickup_location : moves through the place list area, page or taps Share my location
@@ -150,8 +153,9 @@ Checked top to bottom; first match wins.
 | 2 | `accept_quote_{id}` | Accept that quote. A quote that died while the list was on screen is refused with an explanation |
 | 3 | Location attachment | Use as pickup, start booking → `awaiting_drop_location` |
 | 4 | "auto" / "book" / "ಆಟೋ" / "ಬುಕ್" / `book_auto` | Start booking → `awaiting_pickup_location` |
-| 5 | `more_menu` | The options list: change town, language, help. Booking stays a button on the menu itself |
+| 5 | `more_menu` | The options list: change town, my name, language, help. Booking stays a button on the menu itself |
 | 5b | `menu_language` | Language picker. There is no `language` keyword - the menu row covers it |
+| 5c | `my_name` | Name edit → `awaiting_name`; the saved name returns to the menu |
 | 6 | `menu_help` / "help" / "helpline" / "ಸಹಾಯ" | **Checked before every state branch.** Queues a help request and replies with the helpline. Works mid-trip, after a dispute, and while booking |
 | 7 | Anything else, incl. "hi", "status" or "my trip" | **Menu**: Book an auto / Change city / Help / Language. No keyword to learn. Trip status has no keyword - a live trip is always caught by #1 |
 
@@ -190,10 +194,11 @@ Rating, Try again / Change details, completion Yes/No, the fare check and Cancel
 | `book_auto` | Book an auto - a button on the menu (signup, after a trip, and idle): the common action is one tap, not a row behind a list |
 | `more_menu` | The menu's second button: opens the options list |
 | `change_city` | Menu row: pick a town again |
+| `my_name` | Menu row: edit the rider's name (`awaiting_name`, back to the menu) |
 | `menu_help` / `menu_language` (also `help` / `language`) | Options rows: reach the office, or change language |
 | `city_{areaId}` / `city_not_listed` | Town picker: a town, or record interest |
 | `skip_town_name` | Not listed: skip the optional town name |
-| `name_yes` / `name_change` | Signup: keep the WhatsApp profile name, or type a different one |
+| `name_yes` / `name_change` | Legacy signup confirm: keep the WhatsApp profile name, or type a different one |
 | `landmark_{id}` / `more_places` / `prev_places` / `share_my_location` | The place picker: a saved place (re-checked when tapped), the next or previous page, or the location request (pickup only) |
 | `choose_area` / `back_to_town` | The picker's views: open the area list, go back to town level (one tap from an area too). `back_to_areas` is still accepted from an old message |
 | `area_{localityId}` | An area in the area list - opens its places |
@@ -254,5 +259,5 @@ typed text.
 21. **The rider never picks** — once the window closes with quotes, the rider has `pick_deadline_minutes` (default 10) to choose. The deadline is stamped **when the list is shown**, not at window close, so a delayed scheduler cannot cut it short, and it **restarts whenever the rider asks for the list again** - it measures silence, not total time, so an engaged rider is never cut off. After it, the trip expires, offers **Try again**, and frees them to book again. A pick tapped after the deadline is refused, and every scheduler expiry is conditional on the trip still being `open`, so a stale copy can never expire a ride the rider has already been assigned. Without it, an open trip would block them via `one_active_trip_per_rider` indefinitely.
 22. **The quote list order** — cheapest first, then whoever replied first, then the better-rated driver, so equal prices are not ordered by luck. The rider still chooses; the platform never hides a cheaper option or reorders to favour a driver. WhatsApp lists hold ten rows, so nine quotes are shown plus Cancel. With more than nine, the list says how many autos quoted and that it is showing the cheapest nine, so the count never overstates what can be picked.
 23. **The office closes the trip** — cancelling, completing, expiring or disputing it from Trip Detail messages the rider in plain words and resets the conversation to `idle`, so the next message is a normal booking. Without the reset a stale `trip_assigned` session answered every message with a cancelled trip's status and blocked new bookings. A resolved dispute keeps its own message and is sent exactly once; re-closing an already-closed trip sends nothing.
-26. **The WhatsApp profile name is a suggestion** - it is often a nickname or a shop name, so it is confirmed with one tap (Yes / Change), never stored silently. A message that is not a name (a greeting) cannot become one while the confirm is on screen. The emulator has no profile name, so there it always asks for the typed name.
+26. **The rider's name is optional** (D-046) - the WhatsApp profile name is stored silently at signup when present, never asked, and **More → My name** changes it later. It is only a label: the driver sees it on the lead ("your rider" when it is empty), and nothing authenticates by it. The emulator has no profile name, so there the name is simply empty.
 24. **A greeting during booking** - "hi"/"hello"/"ಹಾಯ್" while at pickup, drop, the confirm card or a schedule step drops the half-built booking and shows the menu, because "say Hi" is what the post-trip copy promises. A live trip or signup is not affected: the trip answers with its status and signup keeps the text as input.

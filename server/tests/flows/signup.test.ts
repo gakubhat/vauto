@@ -75,6 +75,38 @@ describe('signup', () => {
     expect((data as { name: string }).name).toBe('Asha');
   }, 60000);
 
+  it('a typed name wins over the offered profile name', async () => {
+    await startAsNewRider(NEW_RIDER);
+    const { handleRiderMessage } = await import('../../src/state/flows/rider');
+
+    await handleRiderMessage(NEW_RIDER, { text: 'hi', profileName: 'gakubhat' });
+    expect(findButtonId('name_yes', NEW_RIDER)).toBeTruthy();
+
+    await handleRiderMessage(NEW_RIDER, { text: 'Ganesh', profileName: 'gakubhat' });
+
+    expect((await stateOf(NEW_RIDER))?.state).toBe('idle');
+    const { data } = await supabaseAdmin.from('riders').select('name').eq('phone', NEW_RIDER).single();
+    expect((data as { name: string }).name).toBe('Ganesh');
+  }, 60000);
+
+  it('updates the name from the More menu', async () => {
+    await startAsNewRider(NEW_RIDER);
+    const { handleRiderMessage } = await import('../../src/state/flows/rider');
+    await handleRiderMessage(NEW_RIDER, { text: 'Sita' });
+    expect((await stateOf(NEW_RIDER))?.state).toBe('idle');
+
+    await handleRiderMessage(NEW_RIDER, { text: 'more_menu' });
+    await handleRiderMessage(NEW_RIDER, { text: 'my_name' });
+    expect((await stateOf(NEW_RIDER))?.state).toBe('awaiting_name');
+
+    await handleRiderMessage(NEW_RIDER, { text: 'Ganesh' });
+
+    // Back to the menu, not into the town question.
+    expect((await stateOf(NEW_RIDER))?.state).toBe('idle');
+    const { data } = await supabaseAdmin.from('riders').select('name').eq('phone', NEW_RIDER).single();
+    expect((data as { name: string }).name).toBe('Ganesh');
+  }, 60000);
+
   it('Change asks for the name and the typed name wins', async () => {
     await startAsNewRider(NEW_RIDER);
     const { handleRiderMessage } = await import('../../src/state/flows/rider');

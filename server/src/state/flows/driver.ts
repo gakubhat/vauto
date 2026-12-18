@@ -229,6 +229,12 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
   if (state === 'awaiting_ride_otp') {
     const trip = await getActiveTripForDriver(driver.id);
     if (!trip) return sendD(phone, tpl.driverHelp(lang), 'idle');
+    // A driver who cannot reach the rider must be able to get out, not just
+    // send the code forever (UX-063).
+    if (text === 'cancel' || text.startsWith('cancel_trip_')) {
+      await upsertSession(phone, { state: 'awaiting_cancel_confirm' });
+      return sendD(phone, tpl.cancelConfirm(lang), 'awaiting_cancel_confirm', trip.id);
+    }
     // Locked: stays locked for every message until the office resets the
     // session. Resetting here would hand a fresh ten guesses to anyone who
     // sends "arrived" again.
@@ -607,7 +613,7 @@ async function finalizeDriverCancel(
 /** The code prompt, with the rider's number when we have it (UX-040). */
 async function askRiderCode(phone: string, lang: Lang, state: string, trip: Trip): Promise<void> {
   const rider = await getRiderById(trip.rider_id);
-  await sendD(phone, tpl.askOtp(lang, rider?.phone), state, trip.id);
+  await sendD(phone, tpl.askOtp(lang, rider?.phone, trip.id), state, trip.id);
 }
 
 /** A separate message: a URL button cannot share a message with reply buttons. */

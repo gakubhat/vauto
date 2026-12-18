@@ -36,7 +36,7 @@ the bot. Patience: 8 wrong turns.
 1. `hi`.
 2. Tap Kannada.
 3. Tap the rider role.
-4. Send a name.
+4. (No name step since 2026-12-17 - the WhatsApp profile name is stored silently, D-046; the orientation text comes right after the role tap.)
 5. Tap Book an auto.
 6. Tap Railway Station (or page with More places first - that is part of the test).
 7. Type the destination: `Jubilee Circle`.
@@ -164,7 +164,9 @@ off; the destination text going into the trip unchanged.
 
 **Watch**: whether every page has an escape; whether a wrong typed input
 re-offers the landmark list; where `landmark_page` ends up in `emu_state`.
-The 2026-12-14 run found no back and no cancel on the last page.
+The 2026-12-14 run found no back and no cancel on the last page; the
+2026-12-18 run found Previous places / Back to town / Menu there, so check the
+old note has not come back.
 
 ---
 
