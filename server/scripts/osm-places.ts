@@ -100,14 +100,14 @@ async function overpass(query: string): Promise<OsmElement[]> {
  * One search per category, bounded to the town box. A public service: a real
  * User-Agent and at most one request a second (its usage policy).
  */
-async function nominatim(bbox: string): Promise<Array<{ name: string; nameKn: string; lat: number; lng: number; priority: number }>> {
+async function nominatim(bbox: string): Promise<Array<{ name: string; nameKn: string; lat: number; lng: number; priority: number; fame: number }>> {
   const [s, w, n, e] = bbox.split(',').map(Number);
   const viewbox = `${w},${n},${e},${s}`;
-  const out: Array<{ name: string; nameKn: string; lat: number; lng: number; priority: number }> = [];
+  const out: Array<{ name: string; nameKn: string; lat: number; lng: number; priority: number; fame: number }> = [];
   for (const kind of KINDS) {
     const url =
       `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(kind.label)}` +
-      `&viewbox=${viewbox}&bounded=1&format=jsonv2&limit=50&namedetails=1&accept-language=en`;
+      `&viewbox=${viewbox}&bounded=1&format=jsonv2&limit=50&namedetails=1&extratags=1&accept-language=en`;
     const res = await fetch(url, {
       headers: { 'user-agent': 'v3-auto-places-import/1.0 (local dev)' },
     });
@@ -117,6 +117,7 @@ async function nominatim(bbox: string): Promise<Array<{ name: string; nameKn: st
       lon: string;
       name?: string;
       namedetails?: Record<string, string>;
+      extratags?: Record<string, string>;
     }>;
     for (const it of items) {
       if (!it.name) continue;
@@ -126,6 +127,7 @@ async function nominatim(bbox: string): Promise<Array<{ name: string; nameKn: st
         lat: Number(it.lat),
         lng: Number(it.lon),
         priority: kind.priority,
+        fame: fameOf(it.namedetails?.['name:kn'] ?? '', it.extratags ?? {}),
       });
     }
     await new Promise((r) => setTimeout(r, 1100));
@@ -137,6 +139,19 @@ function metres(aLat: number, aLng: number, bLat: number, bLng: number): number 
   const dLat = (aLat - bLat) * 111_320;
   const dLng = (aLng - bLng) * 111_320 * Math.cos(((aLat + bLat) / 2) * (Math.PI / 180));
   return Math.hypot(dLat, dLng);
+}
+
+/**
+ * There is no popularity number in OSM, so "famous" is approximated: a
+ * Wikidata/Wikipedia link first, then a Kannada name, then a brand tag.
+ */
+function fameOf(nameKn: string, tags: Record<string, string>): number {
+  return (
+    (tags.wikidata ? 4 : 0) +
+    (tags.wikipedia ? 3 : 0) +
+    (nameKn ? 2 : 0) +
+    (tags.brand ? 1 : 0)
+  );
 }
 
 function zoneOf(lat: number, lng: number): Zone {
@@ -156,8 +171,8 @@ async function main(): Promise<void> {
   const query = buildQuery(BBOX);
   const elements = await overpass(query);
 
-  const rows: Array<{ name: string; nameKn: string; lat: number; lng: number; locality: string; priority: number }> = [];
-  const add = (name: string, nameKn: string, lat: number, lng: number, priority: number): void => {
+  const rows: Array<{ name: string; nameKn: string; lat: number; lng: number; locality: string; priority: number; fame: number }> = [];
+  const add = (name: string, nameKn: string, lat: number, lng: number, priority: number, fame: number): void => {
     // Only the town itself: the bbox is a box, the town is a circle.
     if (metres(lat, lng, TOWN.lat, TOWN.lng) > TOWN.radiusKm * 1000) return;
     if (name.toLowerCase() === TOWN.name.toLowerCase()) return;
@@ -165,7 +180,7 @@ async function main(): Promise<void> {
     // with one name in a group) or the same spot within 100 m.
     if (rows.some((r) => r.name.toLowerCase() === name.toLowerCase())) return;
     if (rows.some((r) => metres(lat, lng, r.lat, r.lng) < 100)) return;
-    rows.push({ name, nameKn, lat, lng, locality: zoneOf(lat, lng).name, priority });
+    rows.push({ name, nameKn, lat, lng, locality: zoneOf(lat, lng).name, priority, fame });
   };
 
   for (const el of elements) {
@@ -175,15 +190,16 @@ async function main(): Promise<void> {
     const lng = el.lon ?? el.center?.lon;
     const kind = kindOf(tags);
     if (!name || lat == null || lng == null || !kind) continue;
-    add(name, tags['name:kn'] ?? '', lat, lng, kind.priority);
+    add(name, tags['name:kn'] ?? '', lat, lng, kind.priority, fameOf(tags['name:kn'] ?? '', tags));
   }
 
   // Overpass down: still give the curator a first draft.
   if (rows.length === 0) {
-    for (const p of await nominatim(BBOX)) add(p.name, p.nameKn, p.lat, p.lng, p.priority);
+    for (const p of await nominatim(BBOX)) add(p.name, p.nameKn, p.lat, p.lng, p.priority, p.fame);
   }
 
-  rows.sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name));
+  // Famous first inside a category, so the hospital a rider knows leads.
+  rows.sort((a, b) => a.priority - b.priority || b.fame - a.fame || a.name.localeCompare(b.name));
 
   const header = ['id', 'name', 'name_kn', 'lat', 'lng', 'locality', 'active', 'sort_order'];
   const lines = rows.map((r, i) =>
