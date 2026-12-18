@@ -623,7 +623,7 @@ export async function acceptQuote(quoteId: string): Promise<AssignResult> {
       tpl.youGotTrip(
         lang,
         quote.amount_paise as number,
-        rider?.name ?? 'Rider',
+        rider?.name ?? '',
         rider?.phone ?? '-',
         composePlaceName(
           lang,

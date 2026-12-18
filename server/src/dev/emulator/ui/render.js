@@ -28,8 +28,52 @@ function bodyText(value) {
   return node;
 }
 
+/** WhatsApp's hard caps: reply button 20, list row 24, list section title 24. */
+const CAPS = { button: 20, row: 24, section: 24 };
+
+/** The real client never shows more than the cap - truncate like it. */
+function clip(value, cap) {
+  return value.length > cap ? `${value.slice(0, cap - 1)}…` : value;
+}
+
+/**
+ * A list message is one button in the bubble; the rows live in a bottom sheet,
+ * and picking one takes two taps (select, then Send) on a real client. Here a
+ * row tap is the send, but the sheet itself is drawn like WhatsApp's.
+ */
+function openSheet(title, sections, onPick) {
+  const overlay = el('div', 'wa-sheet-overlay');
+  overlay.addEventListener('click', (event) => {
+    if (event.target === overlay) overlay.remove();
+  });
+  const sheet = el('div', 'wa-sheet');
+  const head = el('div', 'wa-sheet-head');
+  head.append(el('span', 'wa-sheet-title', clip(title, CAPS.button)));
+  const close = el('button', 'wa-sheet-close', '×');
+  close.type = 'button';
+  close.addEventListener('click', () => overlay.remove());
+  head.append(close);
+  sheet.append(head);
+  for (const section of sections) {
+    sheet.append(el('div', 'wa-sheet-section', clip(section.title, CAPS.section)));
+    for (const row of section.rows) {
+      const item = el('button', 'wa-sheet-row');
+      item.type = 'button';
+      item.append(el('div', 'wa-sheet-row-title', clip(row.title, CAPS.row)));
+      if (row.description) item.append(el('div', 'wa-sheet-row-desc', row.description));
+      item.addEventListener('click', () => {
+        overlay.remove();
+        onPick(row);
+      });
+      sheet.append(item);
+    }
+  }
+  overlay.append(sheet);
+  document.body.append(overlay);
+}
+
 function replyButton(label, onClick) {
-  const button = el('button', 'wa-reply', label);
+  const button = el('button', 'wa-reply', clip(label, CAPS.button));
   button.type = 'button';
   button.addEventListener('click', onClick);
   return button;
@@ -85,16 +129,13 @@ function renderMessage(message, onAction, eventPhone) {
       if (message.header) content.append(el('div', 'wa-msg-header', message.header));
       content.append(bodyText(message.body));
       if (message.footer) content.append(el('div', 'wa-footer', message.footer));
-      for (const section of message.sections) {
-        content.append(el('div', 'wa-section', section.title));
-        for (const row of section.rows) {
-          const button = replyButton(row.title, () =>
+      content.append(
+        replyButton(message.button, () =>
+          openSheet(message.button, message.sections, (row) =>
             onAction({ kind: 'list', id: row.id, title: row.title }),
-          );
-          if (row.description) button.title = `${row.title} - ${row.description}`;
-          content.append(button);
-        }
-      }
+          ),
+        ),
+      );
       break;
 
     case 'location': {
