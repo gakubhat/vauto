@@ -72,7 +72,7 @@ export const T: Record<string, Entry> = {
   more: { en: 'More', kn: 'ಇನ್ನಷ್ಟು' },
   more_menu_body: {
     en: 'More options - change town, language, or reach the office.',
-    kn: 'ಇನ್ನಷ್ಟು ಆಯ್ಕೆಗಳು - ಪಟ್ಟಣ, ಭಾಷೆ ಬದಲಿಸಿ ಅಥವಾ ಕಛೇರಿ ಸಂಪರ್ಕಿಸಿ.',
+    kn: 'ಇನ್ನಷ್ಟು ಆಯ್ಕೆಗಳು - ಪಟ್ಟಣ, ಭಾಷೆ ಬದಲಿಸಿ ಅಥವಾ ಆಫೀಸ್‌ಗೆ ಕರೆ ಮಾಡಿ.',
   },
   more_menu_title: { en: 'Options', kn: 'ಆಯ್ಕೆಗಳು' },
   open_more: { en: 'See options', kn: 'ಆಯ್ಕೆಗಳನ್ನು ನೋಡಿ' },
@@ -92,7 +92,7 @@ export const T: Record<string, Entry> = {
   orientation_hi_anon: { en: 'Hi, welcome to VAuto!', kn: 'ನಮಸ್ಕಾರ, VAuto ಗೆ ಸ್ವಾಗತ!' },
   orientation_body: {
     en: "Your town's autos are in your WhatsApp.\n\nBook an auto in 3 simple steps:\n\n*1. Choose pickup and drop*\nTap Share my location if you are at the pickup, or pick a saved place.\n\n*2. Drivers send their price*\nNearby drivers are asked; each one quotes what they want.\n\n*3. Pick one and ride*\nChoose a price, tell the driver the code, and pay him directly.",
-    kn: 'ನಿಮ್ಮ ಪಟ್ಟಣದ ಆಟೋಗಳು ನಿಮ್ಮ WhatsApp ನಲ್ಲೇ ಇವೆ.\n\n3 ಸುಲಭ ಹಂತಗಳಲ್ಲಿ ಆಟೋ ಬುಕ್ ಮಾಡಿ:\n\n*1. ಪಿಕಪ್ ಮತ್ತು ಗಮ್ಯ ಆರಿಸಿ*\nನೀವು ಪಿಕಪ್ ಸ್ಥಳದಲ್ಲೇ ಇದ್ದರೆ ನನ್ನ ಲೊಕೇಶನ್ ಹಂಚಿ ಒತ್ತಿ, ಇಲ್ಲದಿದ್ದರೆ ಸ್ಥಳ ಆರಿಸಿ.\n\n*2. ಚಾಲಕರು ಬೆಲೆ ಕಳುಹಿಸುತ್ತಾರೆ*\nಹತ್ತಿರದ ಚಾಲಕರಿಗೆ ವಿನಂತಿ ಹೋಗುತ್ತದೆ; ಪ್ರತಿಯೊಬ್ಬರೂ ತಮ್ಮ ಬೆಲೆ ಹೇಳುತ್ತಾರೆ.\n\n*3. ಒಂದನ್ನು ಆರಿಸಿ ಪ್ರಯಾಣ ಮಾಡಿ*\nಬೆಲೆ ನೋಡಿ ಆರಿಸಿ, ಕೋಡ್ ಚಾಲಕನಿಗೆ ಹೇಳಿ, ಬಾಡಿಗೆ ನೇರವಾಗಿ ಅವನಿಗೆ ಕೊಡಿ.',
+    kn: 'ನಿಮ್ಮ ಪಟ್ಟಣದ ಆಟೋಗಳು ನಿಮ್ಮ WhatsApp ನಲ್ಲೇ ಇವೆ.\n\n3 ಸುಲಭ ಹಂತಗಳಲ್ಲಿ ಆಟೋ ಬುಕ್ ಮಾಡಿ:\n\n*1. ಪಿಕಪ್ ಮತ್ತು ಡ್ರಾಪ್ ಆರಿಸಿ*\nನೀವು ಪಿಕಪ್ ಸ್ಥಳದಲ್ಲೇ ಇದ್ದರೆ ನನ್ನ ಲೊಕೇಶನ್ ಹಂಚಿ ಒತ್ತಿ, ಇಲ್ಲದಿದ್ದರೆ ಸ್ಥಳ ಆರಿಸಿ.\n\n*2. ಚಾಲಕರು ಬೆಲೆ ಕಳುಹಿಸುತ್ತಾರೆ*\nಹತ್ತಿರದ ಚಾಲಕರಿಗೆ ಹೇಳುತ್ತೇವೆ; ಪ್ರತಿಯೊಬ್ಬರೂ ತಮ್ಮ ಬೆಲೆ ಹೇಳುತ್ತಾರೆ.\n\n*3. ಒಂದನ್ನು ಆರಿಸಿ ಪ್ರಯಾಣ ಮಾಡಿ*\nಬೆಲೆ ನೋಡಿ ಆರಿಸಿ, ಕೋಡ್ ಚಾಲಕನಿಗೆ ಹೇಳಿ, ಬಾಡಿಗೆ ನೇರವಾಗಿ ಅವನಿಗೆ ಕೊಡಿ.',
   },
   not_listed_reply: {
     en: "Thanks - we've noted you want autos in your town. We're not there yet, so we can't take bookings for it now. If you know the town's name, type it (or tap Skip).",
@@ -116,7 +116,7 @@ export const T: Record<string, Entry> = {
   // Landmark pickup
   choose_place: {
     en: 'Where should the auto come? Pick a place, choose an area, or share your location.',
-    kn: 'ಆಟೋ ಎಲ್ಲಿಗೆ ಬರಬೇಕು? ಸ್ಥಳ ಆರಿಸಿ, ಪ್ರದೇಶ ಆರಿಸಿ, ಅಥವಾ ಲೊಕೇಶನ್ ಹಂಚಿ.',
+    kn: 'ಆಟೋ ಎಲ್ಲಿಗೆ ಬರಬೇಕು? ಸ್ಥಳ ಆರಿಸಿ, ಏರಿಯಾ ಆರಿಸಿ, ಅಥವಾ ಲೊಕೇಶನ್ ಹಂಚಿ.',
   },
   choose_place_title: { en: 'Pickup', kn: 'ಪಿಕಪ್' },
   open_places: { en: 'See places', kn: 'ಸ್ಥಳಗಳನ್ನು ನೋಡಿ' },
@@ -143,39 +143,39 @@ export const T: Record<string, Entry> = {
   },
   choose_drop_place: {
     en: 'Where are you going? Pick a place, choose an area, or type the area name.',
-    kn: 'ನೀವು ಎಲ್ಲಿಗೆ ಹೋಗುತ್ತಿದ್ದೀರಿ? ಸ್ಥಳ ಆರಿಸಿ, ಪ್ರದೇಶ ಆರಿಸಿ, ಅಥವಾ ಸ್ಥಳದ ಹೆಸರು ಬರೆಯಿರಿ.',
+    kn: 'ನೀವು ಎಲ್ಲಿಗೆ ಹೋಗುತ್ತಿದ್ದೀರಿ? ಸ್ಥಳ ಆರಿಸಿ, ಏರಿಯಾ ಆರಿಸಿ, ಅಥವಾ ಸ್ಥಳದ ಹೆಸರು ಬರೆಯಿರಿ.',
   },
-  choose_drop_title: { en: 'Destination', kn: 'ಗಮ್ಯಸ್ಥಾನ' },
-  choose_area: { en: 'Choose area', kn: 'ಪ್ರದೇಶ ಆರಿಸಿ' },
-  choose_area_desc: { en: 'Places grouped by area', kn: 'ಪ್ರದೇಶದ ಪ್ರಕಾರ ಸ್ಥಳಗಳು' },
+  choose_drop_title: { en: 'Destination', kn: 'ಎಲ್ಲಿಗೆ ಹೋಗಬೇಕು?' },
+  choose_area: { en: 'Choose area', kn: 'ಏರಿಯಾ ಆರಿಸಿ' },
+  choose_area_desc: { en: 'Places grouped by area', kn: 'ಏರಿಯಾದ ಪ್ರಕಾರ ಸ್ಥಳಗಳು' },
   actions: { en: 'Actions', kn: 'ಕ್ರಿಯೆಗಳು' },
-  choose_area_title: { en: 'Areas', kn: 'ಪ್ರದೇಶಗಳು' },
-  open_areas: { en: 'See areas', kn: 'ಪ್ರದೇಶಗಳನ್ನು ನೋಡಿ' },
+  choose_area_title: { en: 'Areas', kn: 'ಏರಿಯಾಗಳು' },
+  open_areas: { en: 'See areas', kn: 'ಏರಿಯಾಗಳನ್ನು ನೋಡಿ' },
   back: { en: 'Back', kn: 'ಹಿಂದೆ' },
   back_to_town: { en: 'Back to town', kn: 'ಪಟ್ಟಣಕ್ಕೆ ಹಿಂದೆ' },
-  back_to_areas: { en: 'Back to areas', kn: 'ಪ್ರದೇಶಗಳಿಗೆ ಹಿಂದೆ' },
+  back_to_areas: { en: 'Back to areas', kn: 'ಏರಿಯಾಗಳಿಗೆ ಹಿಂದೆ' },
   places_in_area: { en: 'Pickup - places in {area}', kn: 'ಪಿಕಪ್ - {area} ನಲ್ಲಿನ ಸ್ಥಳಗಳು' },
   places_in_area_drop: {
     en: 'Destination - places in {area}',
-    kn: 'ಗಮ್ಯಸ್ಥಾನ - {area} ನಲ್ಲಿನ ಸ್ಥಳಗಳು',
+    kn: 'ಎಲ್ಲಿಗೆ - {area} ನಲ್ಲಿನ ಸ್ಥಳಗಳು',
   },
   use_area: { en: 'Use {area}', kn: '{area} ಬಳಸಿ' },
-  area_only_desc: { en: 'Area only - no pin', kn: 'ಪ್ರದೇಶ ಮಾತ್ರ - ಪಿನ್ ಇಲ್ಲ' },
+  area_only_desc: { en: 'Area only - no pin', kn: 'ಏರಿಯಾ ಮಾತ್ರ - ಪಿನ್ ಇಲ್ಲ' },
   town_level: { en: 'Town', kn: 'ಪಟ್ಟಣ' },
   no_places_here: {
     en: 'No places here yet. You can still use the area.',
-    kn: 'ಇಲ್ಲಿ ಇನ್ನೂ ಸ್ಥಳಗಳಿಲ್ಲ. ಪ್ರದೇಶವನ್ನು ಬಳಸಬಹುದು.',
+    kn: 'ಇಲ್ಲಿ ಇನ್ನೂ ಸ್ಥಳಗಳಿಲ್ಲ. ಏರಿಯಾ ಬಳಸಬಹುದು.',
   },
   // At pickup the area itself is not a valid answer, so do not promise it.
   no_places_here_pickup: {
     en: 'No places here yet. Try another area, or go back.',
-    kn: 'ಇಲ್ಲಿ ಇನ್ನೂ ಸ್ಥಳಗಳಿಲ್ಲ. ಬೇರೆ ಪ್ರದೇಶ ನೋಡಿ ಅಥವಾ ಹಿಂದೆ ಹೋಗಿ.',
+    kn: 'ಇಲ್ಲಿ ಇನ್ನೂ ಸ್ಥಳಗಳಿಲ್ಲ. ಬೇರೆ ಏರಿಯಾ ನೋಡಿ ಅಥವಾ ಹಿಂದೆ ಹೋಗಿ.',
   },
   near_place: { en: 'near {place}', kn: '{place} ಹತ್ತಿರ' },
   near_place_area: { en: 'near {place}, {area}', kn: '{place}, {area} ಹತ್ತಿರ' },
   same_as_pickup: {
     en: 'That is your pickup - choose a different destination.',
-    kn: 'ಅದು ನಿಮ್ಮ ಪಿಕಪ್ - ಬೇರೆ ಗಮ್ಯಸ್ಥಾನ ಆರಿಸಿ.',
+    kn: 'ಅದು ನಿಮ್ಮ ಪಿಕಪ್ - ಬೇರೆ ಸ್ಥಳ ಆರಿಸಿ.',
   },
   place_removed: {
     en: 'That place was removed - pick another.',
@@ -207,7 +207,7 @@ export const T: Record<string, Entry> = {
   menu_row: { en: 'Menu', kn: 'ಮೆನು' },
   schedule: { en: 'Schedule', kn: 'ಮುಂಗಡವಾಗಿ ಬುಕ್ ಮಾಡಿ' },
   change_pickup: { en: 'Change pickup', kn: 'ಪಿಕಪ್ ಬದಲಿಸಿ' },
-  change_drop: { en: 'Change drop', kn: 'ಗಮ್ಯ ಬದಲಿಸಿ' },
+  change_drop: { en: 'Change drop', kn: 'ಡ್ರಾಪ್ ಬದಲಿಸಿ' },
   schedule_slot: { en: 'When should the auto come?', kn: 'ಆಟೋ ಯಾವಾಗ ಬರಬೇಕು?' },
   choose_time: { en: 'Choose time', kn: 'ಸಮಯ ಆಯ್ಕೆಮಾಡಿ' },
   today: { en: 'today', kn: 'ಇಂದು' },
@@ -229,19 +229,19 @@ export const T: Record<string, Entry> = {
   },
   finding_auto_told: {
     en: 'Request sent to {count} nearby drivers; no auto is booked yet. Wait here - as they quote, their prices appear. If nobody replies, we will message you. You can cancel below.',
-    kn: 'ಹತ್ತಿರದ {count} ಚಾಲಕರಿಗೆ ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ; ಇನ್ನೂ ಆಟೋ ಬುಕ್ ಆಗಿಲ್ಲ. ಇಲ್ಲೇ ಕಾಯಿರಿ - ಅವರು ಬೆಲೆ ಹೇಳಿದಂತೆ ನಿಮಗೆ ಇಲ್ಲಿ ತಿಳಿಯುತ್ತದೆ. ಯಾರೂ ಉತ್ತರಿಸದಿದ್ದರೆ ನಾವು ನಿಮಗೆ ತಿಳಿಸುತ್ತೇವೆ. ಬೇಕಿಲ್ಲದಿದ್ದರೆ ಕೆಳಗೆ ರದ್ದು ಮಾಡಿ.',
+    kn: 'ಹತ್ತಿರದ {count} ಚಾಲಕರಿಗೆ ಹೇಳಿದ್ದೇವೆ; ಇನ್ನೂ ಆಟೋ ಬುಕ್ ಆಗಿಲ್ಲ. ಇಲ್ಲೇ ಕಾಯಿರಿ - ಅವರು ಬೆಲೆ ಹೇಳಿದಂತೆ ನಿಮಗೆ ಇಲ್ಲಿ ತಿಳಿಯುತ್ತದೆ. ಯಾರೂ ಉತ್ತರಿಸದಿದ್ದರೆ ನಾವು ನಿಮಗೆ ತಿಳಿಸುತ್ತೇವೆ. ಬೇಕಿಲ್ಲದಿದ್ದರೆ ಕೆಳಗೆ ರದ್ದು ಮಾಡಿ.',
   },
   finding_auto_told_one: {
     en: 'Request sent to 1 nearby driver; no auto is booked yet. Wait here - its price appears as soon as it quotes. If nobody replies, we will message you. You can cancel below.',
-    kn: 'ಹತ್ತಿರದ 1 ಚಾಲಕರಿಗೆ ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ; ಇನ್ನೂ ಆಟೋ ಬುಕ್ ಆಗಿಲ್ಲ. ಇಲ್ಲೇ ಕಾಯಿರಿ - ಅವರು ಬೆಲೆ ಹೇಳಿದಂತೆ ನಿಮಗೆ ಇಲ್ಲಿ ತಿಳಿಯುತ್ತದೆ. ಯಾರೂ ಉತ್ತರಿಸದಿದ್ದರೆ ನಾವು ನಿಮಗೆ ತಿಳಿಸುತ್ತೇವೆ. ಬೇಕಿಲ್ಲದಿದ್ದರೆ ಕೆಳಗೆ ರದ್ದು ಮಾಡಿ.',
+    kn: 'ಹತ್ತಿರದ 1 ಚಾಲಕರಿಗೆ ಹೇಳಿದ್ದೇವೆ; ಇನ್ನೂ ಆಟೋ ಬುಕ್ ಆಗಿಲ್ಲ. ಇಲ್ಲೇ ಕಾಯಿರಿ - ಅವರು ಬೆಲೆ ಹೇಳಿದಂತೆ ನಿಮಗೆ ಇಲ್ಲಿ ತಿಳಿಯುತ್ತದೆ. ಯಾರೂ ಉತ್ತರಿಸದಿದ್ದರೆ ನಾವು ನಿಮಗೆ ತಿಳಿಸುತ್ತೇವೆ. ಬೇಕಿಲ್ಲದಿದ್ದರೆ ಕೆಳಗೆ ರದ್ದು ಮಾಡಿ.',
   },
   could_not_send: {
     en: 'We could not send your request. Please try again, or contact us.',
-    kn: 'ನಿಮ್ಮ ವಿನಂತಿ ಕಳುಹಿಸಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ, ಅಥವಾ ನಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಿ.',
+    kn: 'ಕಳುಹಿಸಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ, ಅಥವಾ ನಮಗೆ ಕರೆ ಮಾಡಿ.',
   },
   no_cover: {
     en: 'No autos cover this area right now. Try again in a little while.',
-    kn: 'ಈ ಪ್ರದೇಶದಲ್ಲಿ ಈಗ ಯಾವ ಆಟೋವೂ ಇಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+    kn: 'ಈ ಏರಿಯಾದಲ್ಲಿ ಈಗ ಯಾವ ಆಟೋವೂ ಇಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   },
   quote_list_body: {
     en: '{count} autos quoted. Open the list and pick one.',
@@ -257,7 +257,7 @@ export const T: Record<string, Entry> = {
   },
   quote_wait_hint: {
     en: 'You asked {asked} drivers - more may reply while the request is open, or pick this one now.',
-    kn: '{asked} ಚಾಲಕರಿಗೆ ವಿನಂತಿ ಹೋಗಿದೆ - ಇನ್ನಷ್ಟು ಬೆಲೆ ಬರಬಹುದು, ಅಥವಾ ಈಗಲೇ ಆರಿಸಿ.',
+    kn: '{asked} ಚಾಲಕರಿಗೆ ಹೇಳಿದ್ದೇವೆ - ಇನ್ನಷ್ಟು ಬೆಲೆ ಬರಬಹುದು, ಅಥವಾ ಈಗಲೇ ಆರಿಸಿ.',
   },
   quote_wait_hint_one: {
     en: 'More may reply while the request is open - or pick this one now.',
@@ -296,32 +296,32 @@ export const T: Record<string, Entry> = {
   agreed_fare: { en: 'Agreed fare: {fare} - pay the driver directly.', kn: 'ಒಪ್ಪಿದ ಬಾಡಿಗೆ: {fare} - ನೇರವಾಗಿ ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿ.' },
   driver_arrived: { en: '{name} has arrived.', kn: '{name} ಬಂದಿದ್ದಾರೆ.' },
   trip_started: { en: 'Trip started. Have a safe ride.', kn: 'ಪ್ರಯಾಣ ಆರಂಭವಾಗಿದೆ.' },
-  done_confirm: { en: 'Did {name} drop you at your destination?', kn: '{name} ನಿಮ್ಮನ್ನು ಗಮ್ಯಸ್ಥಾನಕ್ಕೆ ತಲುಪಿಸಿದ್ದಾರಾ?' },
+  done_confirm: { en: 'Did {name} drop you at your destination?', kn: '{name} ನಿಮ್ಮನ್ನು ಇಳಿಸಿದ್ದಾರಾ?' },
   disputed: {
     en: 'We have noted your problem. Our office will call you.',
-    kn: 'ನಿಮ್ಮ ಸಮಸ್ಯೆಯನ್ನು ಗಮನಿಸಿದ್ದೇವೆ. ನಮ್ಮ ಕಛೇರಿಯಿಂದ ಕರೆ ಬರುತ್ತದೆ.',
+    kn: 'ನಿಮ್ಮ ಸಮಸ್ಯೆಯನ್ನು ಗಮನಿಸಿದ್ದೇವೆ. ನಮ್ಮ ಆಫೀಸ್‌ನಿಂದ ಕರೆ ಬರುತ್ತದೆ.',
   },
   dispute_resolved: {
     en: 'Our office has reviewed your trip and closed it. You can book again whenever you like. Thanks for your patience.',
-    kn: 'ನಮ್ಮ ಕಛೇರಿ ನಿಮ್ಮ ಪ್ರಯಾಣವನ್ನು ಪರಿಶೀಲಿಸಿ ಮುಚ್ಚಿದೆ. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಬುಕ್ ಮಾಡಬಹುದು. ತಾಳ್ಮೆಗೆ ಧನ್ಯವಾದ.',
+    kn: 'ನಮ್ಮ ಆಫೀಸ್ ನಿಮ್ಮ ಪ್ರಯಾಣವನ್ನು ಪರಿಶೀಲಿಸಿ ಮುಚ್ಚಿದೆ. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಬುಕ್ ಮಾಡಬಹುದು. ತಾಳ್ಮೆಗೆ ಧನ್ಯವಾದ.',
   },
   // The office closed the trip from the dashboard. The office is a person, so
   // say so plainly; the rider is not left waiting on a trip that is gone.
   office_cancelled: {
     en: 'Our office cancelled this trip. You can book again whenever you like.',
-    kn: 'ನಮ್ಮ ಕಛೇರಿ ಈ ಪ್ರಯಾಣವನ್ನು ರದ್ದು ಮಾಡಿದೆ. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಬುಕ್ ಮಾಡಬಹುದು.',
+    kn: 'ನಮ್ಮ ಆಫೀಸ್ ಈ ಪ್ರಯಾಣವನ್ನು ರದ್ದು ಮಾಡಿದೆ. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಬುಕ್ ಮಾಡಬಹುದು.',
   },
   office_expired: {
     en: 'Our office closed this trip. You can book again whenever you like.',
-    kn: 'ನಮ್ಮ ಕಛೇರಿ ಈ ಪ್ರಯಾಣವನ್ನು ಮುಚ್ಚಿದೆ. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಬುಕ್ ಮಾಡಬಹುದು.',
+    kn: 'ನಮ್ಮ ಆಫೀಸ್ ಈ ಪ್ರಯಾಣವನ್ನು ಮುಚ್ಚಿದೆ. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಬುಕ್ ಮಾಡಬಹುದು.',
   },
   office_completed: {
     en: 'Our office marked this trip complete. You can book again whenever you like.',
-    kn: 'ನಮ್ಮ ಕಛೇರಿ ಈ ಪ್ರಯಾಣವನ್ನು ಪೂರ್ಣಗೊಳಿಸಿದೆ. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಬುಕ್ ಮಾಡಬಹುದು.',
+    kn: 'ನಮ್ಮ ಆಫೀಸ್ ಈ ಪ್ರಯಾಣವನ್ನು ಪೂರ್ಣಗೊಳಿಸಿದೆ. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಬುಕ್ ಮಾಡಬಹುದು.',
   },
   office_closed_driver: {
     en: 'Our office closed this trip. You are free for other trips.',
-    kn: 'ನಮ್ಮ ಕಛೇರಿ ಈ ಪ್ರಯಾಣವನ್ನು ಮುಚ್ಚಿದೆ. ನೀವು ಬೇರೆ ಪ್ರಯಾಣಗಳಿಗೆ ಲಭ್ಯರಿದ್ದೀರಿ.',
+    kn: 'ನಮ್ಮ ಆಫೀಸ್ ಈ ಪ್ರಯಾಣವನ್ನು ಮುಚ್ಚಿದೆ. ನೀವು ಬೇರೆ ಪ್ರಯಾಣಗಳನ್ನು ತೆಗೆದುಕೊಳ್ಳಬಹುದು.',
   },
   rate_prompt: {
     en: 'Rate {name} - how was the ride? Tap a star, or send any message to skip.',
@@ -345,7 +345,7 @@ export const T: Record<string, Entry> = {
   find_another_auto: { en: 'Find another auto', kn: 'ಬೇರೆ ಆಟೋ ಹುಡುಕಿ' },
   rider_driver_locked: {
     en: 'Your driver could not start the ride. Our office has been informed and will help.',
-    kn: 'ನಿಮ್ಮ ಚಾಲಕ ಪ್ರಯಾಣ ಆರಂಭಿಸಲಾಗಿಲ್ಲ. ನಮ್ಮ ಕಛೇರಿಗೆ ತಿಳಿಸಲಾಗಿದೆ, ಸಹಾಯ ಮಾಡುತ್ತದೆ.',
+    kn: 'ನಿಮ್ಮ ಚಾಲಕ ಪ್ರಯಾಣ ಆರಂಭಿಸಲಾಗಿಲ್ಲ. ನಮ್ಮ ಆಫೀಸ್‌ಗೆ ತಿಳಿಸಲಾಗಿದೆ, ಸಹಾಯ ಮಾಡುತ್ತದೆ.',
   },
   driver_arrived_code: {
     en: '{name} has arrived. Check the auto number, then tell the driver this code: *{code}*',
@@ -367,7 +367,7 @@ export const T: Record<string, Entry> = {
   },
   help_no_number: {
     en: 'Reply here with your problem and our office will help you.',
-    kn: 'ನಿಮ್ಮ ಸಮಸ್ಯೆಯನ್ನು ತಿಳಿಸಿ, ನಮ್ಮ ಕಛೇರಿಯಿಂದ ಸಹಾಯ ನೀಡಲಾಗುತ್ತದೆ.',
+    kn: 'ನಿಮ್ಮ ಸಮಸ್ಯೆಯನ್ನು ತಿಳಿಸಿ, ನಮ್ಮ ಆಫೀಸ್‌ನಿಂದ ಸಹಾಯ ನೀಡಲಾಗುತ್ತದೆ.',
   },
   help_driver_app: {
     en: 'You can also see nearby jobs in the driver app: {url}',
@@ -385,7 +385,7 @@ export const T: Record<string, Entry> = {
   },
   app_login_not_driver: {
     en: 'This number is not an approved driver. Call the office for help.',
-    kn: 'ಈ ನಂಬರ್ ಅನುಮೋದಿತ ಚಾಲಕರದ್ದಲ್ಲ. ಸಹಾಯಕ್ಕಾಗಿ ಕಛೇರಿಗೆ ಕರೆ ಮಾಡಿ.',
+    kn: 'ಈ ನಂಬರ್ ಅನುಮೋದಿತ ಚಾಲಕರದ್ದಲ್ಲ. ಸಹಾಯಕ್ಕಾಗಿ ಆಫೀಸ್‌ಗೆ ಕರೆ ಮಾಡಿ.',
   },
 
   // Driver signup
@@ -420,7 +420,7 @@ export const T: Record<string, Entry> = {
   },
   kyc_rejected: {
     en: 'Your documents were not approved. Please contact the office.',
-    kn: 'ನಿಮ್ಮ ದಾಖಲೆಗಳು ಅನುಮೋದನೆ ಆಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಕಛೇರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ.',
+    kn: 'ನಿಮ್ಮ ದಾಖಲೆಗಳು ಅನುಮೋದನೆ ಆಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಆಫೀಸ್‌ಗೆ ಕರೆ ಮಾಡಿ.',
   },
   // The driver just dropped a rider - not a new customer. Name the fare he is
   // owed (offline, rider -> driver) and stay short (UX-039).
@@ -447,7 +447,7 @@ export const T: Record<string, Entry> = {
   // Every number in the lead says what it measures: the pickup distance is
   // "from you", this one is the length of the ride (UX-052).
   lead_distance: { en: ' (About {distance} ride)', kn: ' (ಸುಮಾರು {distance} ಪ್ರಯಾಣ)' },
-  area_suffix: { en: ' (area)', kn: ' (ಪ್ರದೇಶ)' },
+  area_suffix: { en: ' (area)', kn: ' (ಏರಿಯಾ)' },
   lead_when_now: { en: 'Now', kn: 'ಈಗ' },
   navigate: { en: 'Navigate', kn: 'ದಾರಿ ತೋರಿಸಿ' },
   navigate_pickup: {
@@ -460,7 +460,7 @@ export const T: Record<string, Entry> = {
   },
   driver_setup_by_office: {
     en: 'Welcome to VAuto!\n\nOur office will finish your setup and call you. Once approved, trip requests arrive here: tap *Quote*, or reply with your price, like 70.\n\nWe reach you in this chat.',
-    kn: 'ವಿಆಟೋಗೆ ಸ್ವಾಗತ!\n\nನಮ್ಮ ಕಛೇರಿ ನಿಮ್ಮ ಸೆಟಪ್ ಪೂರ್ಣಗೊಳಿಸಿ ಕರೆ ಮಾಡುತ್ತದೆ. ಅನುಮೋದನೆಯ ನಂತರ ಪ್ರಯಾಣ ವಿನಂತಿಗಳು ಇಲ್ಲಿಗೆ ಬರುತ್ತವೆ: *ಬೆಲೆ ಹೇಳಿ* ಒತ್ತಿ ಅಥವಾ 70 ಎಂಬಂತೆ ನಿಮ್ಮ ಬೆಲೆ ಉತ್ತರಿಸಿ.\n\nನಾವು ನಿಮ್ಮನ್ನು ಈ ಚಾಟ್‌ನಲ್ಲೇ ಸಂಪರ್ಕಿಸುತ್ತೇವೆ.',
+    kn: 'ವಿಆಟೋಗೆ ಸ್ವಾಗತ!\n\nನಮ್ಮ ಆಫೀಸ್ ನಿಮ್ಮ ಸೆಟಪ್ ಮುಗಿಸಿ ಕರೆ ಮಾಡುತ್ತದೆ. ಅನುಮೋದನೆಯ ನಂತರ ಪ್ರಯಾಣಗಳು ಇಲ್ಲಿಗೆ ಬರುತ್ತವೆ: *ಬೆಲೆ ಹೇಳಿ* ಒತ್ತಿ ಅಥವಾ 70 ಎಂಬಂತೆ ನಿಮ್ಮ ಬೆಲೆ ಉತ್ತರಿಸಿ.\n\nನಾವು ನಿಮಗೆ ಈ ಚಾಟ್‌ನಲ್ಲೇ ಉತ್ತರಿಸುತ್ತೇವೆ.',
   },
 
   quote_btn: { en: 'Quote', kn: 'ಬೆಲೆ ಹೇಳಿ' },
@@ -477,7 +477,7 @@ export const T: Record<string, Entry> = {
   quote_invalid: { en: 'Just send the amount in rupees, like 70.', kn: 'ರೂಪಾಯಿಯಲ್ಲಿ ಮೊತ್ತ ಕಳುಹಿಸಿ, ಉದಾ 70.' },
   quote_sent: {
     en: 'Your quote of {amount} was sent to the rider. It stands until the rider picks or the request closes - you cannot change it. Keep quoting other trips meanwhile.',
-    kn: 'ನಿಮ್ಮ {amount} ಬೆಲೆ ಪ್ರಯಾಣಿಕರಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ. ಪ್ರಯಾಣಿಕರು ಆರಿಸುವವರೆಗೂ ಅಥವಾ ವಿನಂತಿ ಮುಗಿಯುವವರೆಗೂ ಇದು ಇರುತ್ತದೆ - ಇದನ್ನು ಬದಲಿಸಲಾಗದು. ಇದರ ಮಧ್ಯೆ ಇತರ ಪ್ರಯಾಣಗಳಿಗೆ ಬೆಲೆ ಹೇಳಬಹುದು.',
+    kn: 'ನಿಮ್ಮ {amount} ಬೆಲೆ ಪ್ರಯಾಣಿಕರಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ. ಪ್ರಯಾಣಿಕರು ಆರಿಸುವವರೆಗೂ ಅಥವಾ ಕಾಯುವಿಕೆ ಮುಗಿಯುವವರೆಗೂ ಇದು ಇರುತ್ತದೆ - ಇದನ್ನು ಬದಲಿಸಲಾಗದು. ಇದರ ಮಧ್ಯೆ ಇತರ ಪ್ರಯಾಣಗಳಿಗೆ ಬೆಲೆ ಹೇಳಬಹುದು.',
   },
   already_quoted: {
     en: 'You already quoted {amount} for this trip.',
@@ -490,7 +490,7 @@ export const T: Record<string, Entry> = {
   },
   trip_expired: {
     en: 'That trip is no longer available - the rider stopped waiting.',
-    kn: 'ಆ ಪ್ರಯಾಣ ಈಗ ಲಭ್ಯವಿಲ್ಲ - ಪ್ರಯಾಣಿಕರು ಕಾಯುವುದನ್ನು ನಿಲ್ಲಿಸಿದರು.',
+    kn: 'ಆ ಪ್ರಯಾಣ ಈಗ ಸಿಗುವುದಿಲ್ಲ - ಪ್ರಯಾಣಿಕರು ಕಾಯುವುದನ್ನು ನಿಲ್ಲಿಸಿದರು.',
   },
   quote_prompt: {
     en: 'How much will you charge? Reply with the amount in rupees, like 70.',
@@ -537,7 +537,7 @@ export const T: Record<string, Entry> = {
     kn: '2 ನಿಮಿಷಗಳಲ್ಲಿ ಉತ್ತರ ಬಾರದಿದ್ದರೆ ಕರೆ ಮಾಡಿ:\n{phone}',
   },
   otp_ok: { en: 'Trip started.', kn: 'ಪ್ರಯಾಣ ಆರಂಭವಾಗಿದೆ.' },
-  drop_label: { en: 'Drop', kn: 'ಗಮ್ಯ' },
+  drop_label: { en: 'Drop', kn: 'ಡ್ರಾಪ್' },
   otp_wrong: { en: 'Wrong code. Try again.', kn: 'ತಪ್ಪಾದ ಕೋಡ್. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' },
   otp_blocked: {
     en: 'Too many wrong codes. Please call the office.',
@@ -551,7 +551,7 @@ export const T: Record<string, Entry> = {
   },
   cancel_reason_prompt_rider: {
     en: 'Your trip is cancelled. If you want, tell us why - or ignore this message.',
-    kn: 'ನಿಮ್ಮ ಪ್ರಯಾಣ ರದ್ದಾಗಿದೆ. ಇಚ್ಛೆಯಿದ್ದರೆ ಕಾರಣ ತಿಳಿಸಿ - ಇಲ್ಲದಿದ್ದರೆ ಈ ಸಂದೇಶ ಬಿಡಿ.',
+    kn: 'ನಿಮ್ಮ ಪ್ರಯಾಣ ರದ್ದಾಗಿದೆ. ಬೇಕಿದ್ದರೆ ಕಾರಣ ತಿಳಿಸಿ - ಇಲ್ಲದಿದ್ದರೆ ಈ ಸಂದೇಶ ಬಿಡಿ.',
   },
   // WhatsApp caps a list section title at 24 chars and its open button at 20.
   cancel_reason_title: { en: 'Why?', kn: 'ಏಕೆ?' },
@@ -572,7 +572,7 @@ export const T: Record<string, Entry> = {
   reason_unreachable: { en: 'Rider not answering', kn: 'ಪ್ರಯಾಣಿಕ ಉತ್ತರಿಸುತ್ತಿಲ್ಲ' },
   reason_too_far: { en: 'Too far', kn: 'ತುಂಬಾ ದೂರದಲ್ಲಿದೆ' },
   reason_vehicle_problem: { en: 'Vehicle problem', kn: 'ವಾಹನ ಸಮಸ್ಯೆ' },
-  reason_not_available: { en: 'Not available now', kn: 'ಈಗ ಲಭ್ಯವಿಲ್ಲ' },
+  reason_not_available: { en: 'Not available now', kn: 'ಈಗ ಬರಲಾಗದು' },
 
   rider_cancelled: {
     en: 'The rider cancelled this trip.',

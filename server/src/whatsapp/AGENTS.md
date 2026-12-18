@@ -23,6 +23,16 @@ Parent: `server/AGENTS.md`.
   both `en` and `kn`.
 - Kannada copy still needs review by a native speaker.
 
+## Copy rules (Kannada)
+
+Short spoken Kannada, not literary Kannada - a low-literacy rider is the reader (D-048).
+
+- **Keep the English word when that is what people say**: WhatsApp, auto, pickup, drop, location, code, cancel, book, and the drivers' "office" (ಆಫೀಸ್).
+- **Prefer active and concrete**: "ಚಾಲಕರಿಗೆ ಹೇಳಿದ್ದೇವೆ", not "ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ".
+- **Avoid literary words**: ಗಮ್ಯಸ್ಥಾನ, ಲಭ್ಯ, ಇಚ್ಛೆ, ಪ್ರದೇಶ, ಕಛೇರಿ (swept on 2026-12-18).
+- **Names are labels, never gendered**: "the rider", not "she" - in English too.
+- No assumed gender, no passive bureaucracy, one idea per line.
+
 `server/tests/whatsapp.test.ts` guards all of the above - every button key
 exists, no label exceeds a cap, list rows fit, money formatting. It needs no
 database, so run it freely.

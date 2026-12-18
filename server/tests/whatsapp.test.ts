@@ -284,7 +284,7 @@ describe('place picker copy', () => {
       );
       const row = rows.find((r) => r.id === 'choose_area');
       expect(row?.description, lang).toBeTruthy();
-      expect(row?.description, lang).toMatch(lang === 'kannada' ? /ಪ್ರದೇಶ/ : /area/i);
+      expect(row?.description, lang).toMatch(lang === 'kannada' ? /ಏರಿಯಾ/ : /area/i);
     }
   });
 

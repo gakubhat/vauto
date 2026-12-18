@@ -473,3 +473,12 @@ green.
 **Context**: A first-time rider does not know what the bot will do next (a paired run showed the waiting step and the landmark list both read as dead ends). A short orientation was proposed right after the language choice, as an illustration or video in the rider's language.
 **Decision**: Send a one-time text orientation when the rider taps **Book an auto** - not after the language choice, because at that point rider vs driver is unknown and the steps are rider steps. It greets by WhatsApp profile name when there is one, carries the line "Your town's autos are in your WhatsApp", and lists three bold step headings with one or two lines each, in Kannada or English per the rider's choice. No image or video for now: the outbound spec has no media kind, and a video is hard to rewatch on limited data.
 **Consequences**: Every new rider sees one extra bubble before the town step or menu. If riders still get stuck, the next step is one annotated image at the pickup step (after media support), not a video.
+
+## D-048 - Kannada copy: spoken Kannada, keep the English word people use
+
+- Status: accepted
+- Date: 2026-12-18
+
+**Context**: A review of the Kannada strings found literary words that low-literacy riders may not know (ಗಮ್ಯಸ್ಥಾನ, ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ, ಕಛೇರಿ, ಪ್ರದೇಶ, ಲಭ್ಯ). Riders in Dharwad read a mix of Kannada and English, and the technical words they already know come from other apps in English.
+**Decision**: Write short spoken Kannada, keep the English loanword when that is what people say (location, pickup, drop, code, cancel, auto, office), prefer active and concrete phrasing, and never assume the person's gender. The rules live in `server/src/whatsapp/AGENTS.md`.
+**Consequences**: The copy reads less "official", and a native speaker still reviews it before launch. Pure literary Kannada is rejected as the default, not English.
