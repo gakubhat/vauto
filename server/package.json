@@ -21,6 +21,7 @@
     "emu": "NODE_ENV=test WHATSAPP_EMULATOR=true SCHEDULER_ENABLED=false tsx src/index.ts",
     "seed": "NODE_ENV=test tsx src/dev/seed.ts",
     "tunnel": "bash ../scripts/tunnel.sh",
+    "device": "bash ../scripts/dev-device.sh",
     "check:whatsapp": "tsx src/dev/check-token.ts",
     "check:kyc": "tsx src/dev/check-kyc.ts",
     "db-reset": "echo 'use MCP apply_migration or Supabase SQL editor with supabase/schema.sql'",

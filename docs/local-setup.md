@@ -116,6 +116,37 @@ Verify token : <WHATSAPP_WEBHOOK_VERIFY_TOKEN>
 
 Add `npm run tunnel` as a shortcut if you prefer — it just calls this script.
 
+### Real-device testing against staging (one command)
+
+`tunnel.sh` tunnels whatever is already running, and `npm run dev` forces
+`NODE_ENV=test`, which (because `.env` sets `TEST_SUPABASE_*`) points the bot at
+the **local test stack**, not staging. For testing from a real phone against
+staging data, use:
+
+```bash
+cd server && npm run device        # scripts/dev-device.sh, server on :3100
+```
+
+It starts the server with `NODE_ENV=development` (so `SUPABASE_URL`, the staging
+project, is used), scheduler off (the staging Fly app already runs one), starts
+ngrok, checks the verify handshake through the tunnel, and prints the callback
+URL and verify token to paste into Meta. Ctrl-C stops both.
+
+The emulator and a real device can run at the same time: `npm run local` on one
+port (`:3000`, local stack) and `npm run device` on another (`:3100`, staging).
+
+To test a real device against the **local** database instead (seeded Dharwad
+data, wiped on restart - which is fine):
+
+```bash
+cd server && npm run seed              # wipe + seed Dharwad into the local stack
+cd server && npm run device -- --local  # local stack + ngrok, no emulator
+```
+
+`--local` runs the server with `NODE_ENV=test`, so it uses `TEST_SUPABASE_*`.
+It must not be the emulator process: `WHATSAPP_EMULATOR=true` captures outbound
+sends, so the device would never get a reply.
+
 ## 3. Configure Meta
 
 Meta for Developers → your app → **WhatsApp → Configuration → Webhook → Edit**:

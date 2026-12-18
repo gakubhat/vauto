@@ -371,7 +371,7 @@ Then in `.env`: `TEST_SUPABASE_URL=http://127.0.0.1:54321`, `TEST_SUPABASE_SERVI
 ### Seed data for the dashboard
 
 `npm run seed` (`server/src/dev/seed.ts`) wipes the database and fills it with
-a demo town: Dharwad with 6 localities and 35 places (some town level), 8
+a demo town: Dharwad with 6 localities and 35 places (some town level), 9
 drivers, 8 riders and 11 finished trips, plus sessions, help requests and town
 interest. Some trips start from a place and some from a shared pin, one drop is
 an area only and one is typed, so the Analytics views have every kind. Point the

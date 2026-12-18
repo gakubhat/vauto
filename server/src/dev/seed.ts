@@ -140,6 +140,7 @@ const DRIVERS: DriverSeed[] = [
   { phone: '+919990000006', name: 'Ganga Shetty', vehicle: 'KA-25-1006', hotspot: 27, radius: 3, lapsed: true },
   { phone: '+919990000007', name: 'Irfan Mulla', vehicle: 'KA-25-1007', hotspot: 31, radius: 4 },
   { phone: '+919990000008', name: 'Savita Kamble', vehicle: 'KA-25-1008', hotspot: 5, radius: 4, gone: true },
+  { phone: '+919448267561', name: 'Manjunath K', vehicle: 'KA-25-1009', hotspot: 10, radius: 4 },
 ];
 
 const RIDERS = [
