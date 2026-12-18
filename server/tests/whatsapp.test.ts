@@ -582,6 +582,8 @@ describe('paired-run copy and lists (2026-12-17)', () => {
       const body = bodyOf(tpl.askOtp(lang, '+919876543210'));
       expect(body, lang).toMatch(lang === 'kannada' ? /2 ನಿಮಿಷ/ : /2 minutes/);
       expect(body.split('\n'), lang).toContain('+919876543210');
+      // The rider may be a man - no gendered pronoun.
+      expect(body, lang).not.toMatch(/\b(she|her|he|his)\b/i);
     }
   });
 

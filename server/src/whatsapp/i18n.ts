@@ -529,11 +529,11 @@ export const T: Record<string, Entry> = {
   // The rider was sent the code too, and the driver may be standing at the
   // pickup with an unresponsive rider - say both (UX-040).
   ask_otp: {
-    en: 'Ask the rider for the 4-digit code and send it. We sent the code to her too.',
+    en: 'Ask the rider for the 4-digit code and send it. We sent the code to the rider too.',
     kn: 'ಪ್ರಯಾಣಿಕರಿಂದ 4 ಅಂಕಿಯ ಕೋಡ್ ಕೇಳಿ ಕಳುಹಿಸಿ. ಕೋಡ್ ಅವರಿಗೂ ಕಳುಹಿಸಿದ್ದೇವೆ.',
   },
   ask_otp_call: {
-    en: 'If she does not reply in 2 minutes, call:\n{phone}',
+    en: 'If the rider does not reply in 2 minutes, call:\n{phone}',
     kn: '2 ನಿಮಿಷಗಳಲ್ಲಿ ಉತ್ತರ ಬಾರದಿದ್ದರೆ ಕರೆ ಮಾಡಿ:\n{phone}',
   },
   otp_ok: { en: 'Trip started.', kn: 'ಪ್ರಯಾಣ ಆರಂಭವಾಗಿದೆ.' },

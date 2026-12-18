@@ -32,3 +32,26 @@ the quote -> assignment on both sides; rider cancelled to close the trip.
 1. Emulator: render a list as the body + one button that opens a sheet; two-line rows; truncate titles at the Meta caps. - **applied** (`render.js`, `style.css`).
 2. Product: a nameless rider must fall back in the reader's language (`your rider` / `ನಿಮ್ಮ ಪ್ರಯಾಣಿಕ`), not a hard-coded English `Rider`. - **applied** (`matching.ts` now passes the empty name; the template's language-aware fallback handles it).
 3. Real clients differ in ways the emulator cannot show (templates outside the window, ticks, the native location sheet) - record those here instead of trying to clone them.
+
+## Two rounds, roles swapped
+
+**Round 1 - phone as rider, web as driver: completed.** Full happy path:
+onboarding (profile name taken silently, orientation rendered), booking, a
+driver quote, acceptance, on-the-way, arrived, code, drop, rider confirm and
+rating. Renders recorded above.
+
+**Round 2 - phone as driver, web as rider: partial.** Reset with
+`npm run seed`, the phone number created and approved as a driver through the
+office API, the web number left as a plain rider. The web rider's onboarding
+rendered correctly (welcome, language, role, orientation with the profile name
+"gakubhat"), but after the first pickup list sheet the web client stopped
+accepting automated input (the composer ignored keystrokes, the sheet did not
+reopen), so the booking was not completed. No product conclusion from round 2 -
+it is a limit of driving WhatsApp Web, not evidence about the bot.
+
+**Other findings from the rounds**
+- The driver's OTP prompt said "her"/"she" for a male rider (UX-067, fixed).
+- The phone number was in the seed as a driver, so its rider session also got
+  its own lead - the role override does not remove a number from the matching
+  pool. The seed no longer contains that number.
+

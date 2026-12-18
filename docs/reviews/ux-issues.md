@@ -31,6 +31,7 @@ report the same day.
 
 | ID | Issue | Severity | Repro | Done when | Analysis |
 |---|---|---|---|---|---|
+| UX-067 | The driver's code prompt assumes the rider is a woman: "We sent the code to her too" / "If she does not reply" | papercut | 2026-12-18 real-device round (`docs/reviews/ux-free-runs/2026-12-18/real-device/`): as a driver, tap arrived - the OTP prompt said "her" and "she" (the rider was Manjunath K) | The English prompt names the rider without a gendered pronoun; Kannada was already neutral | **Status: in_review** - `ask_otp` / `ask_otp_call` now say "the rider"; guard `tests/whatsapp.test.ts` ("the code prompt says how long to wait before calling") asserts no she/her/he/his. |
 
 ## Deliberate
 
