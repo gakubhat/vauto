@@ -635,6 +635,7 @@ export async function acceptQuote(quoteId: string): Promise<AssignResult> {
         ),
         trip.id,
         await dropLabelFor(trip, lang),
+        typeof trip.drop_lat === 'number' && typeof trip.drop_lng === 'number',
       ),
       { sessionState: 'trip_assigned', tripId: trip.id },
     );

@@ -504,6 +504,11 @@ export const T: Record<string, Entry> = {
   },
   // A rider's name is optional (D-046): never leave a gap in the sentence.
   rider_generic: { en: 'your rider', kn: 'ನಿಮ್ಮ ಪ್ರಯಾಣಿಕ' },
+  // An area-only or typed drop has no pin: the driver cannot navigate there.
+  drop_unpinned_hint: {
+    en: 'No exact drop point - call the rider to confirm the spot.',
+    kn: 'ಡ್ರಾಪ್‌ನ ನಿಖರ ಸ್ಥಳ ಗೊತ್ತಿಲ್ಲ - ಪ್ರಯಾಣಿಕರಿಗೆ ಕರೆ ಮಾಡಿ ದೃಢಪಡಿಸಿ.',
+  },
   other_quotes_withdrawn: {
     en: 'Your other quotes were withdrawn - you can only be on one ride at a time.',
     kn: 'ನಿಮ್ಮ ಇತರ ಬೆಲೆಗಳನ್ನು ಹಿಂಪಡೆಯಲಾಗಿದೆ - ಒಂದು ಸಮಯಕ್ಕೆ ಒಂದು ಪ್ರಯಾಣ ಮಾತ್ರ ಮಾಡಬಹುದು.',

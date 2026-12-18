@@ -323,6 +323,20 @@ describe('place picker copy', () => {
       expect(bodyOf(tpl.otpOk(lang)), lang).not.toContain(t('drop_label', lang));
     }
   });
+
+  it('warns the driver when the drop has no exact point, and gives the call number', () => {
+    for (const lang of LANGS) {
+      const unpinned = bodyOf(
+        tpl.youGotTrip(lang, 7000, 'Sita', '+919876543210', 'Bus Stand', TRIP, 'City Centre', false),
+      );
+      expect(unpinned, lang).toContain(t('drop_unpinned_hint', lang));
+      expect(unpinned, lang).toContain('+919876543210');
+      const pinned = bodyOf(
+        tpl.youGotTrip(lang, 7000, 'Sita', '+919876543210', 'Bus Stand', TRIP, 'Jubilee Circle', true),
+      );
+      expect(pinned, lang).not.toContain(t('drop_unpinned_hint', lang));
+    }
+  });
 });
 
 describe('driver welcome and suggestions', () => {

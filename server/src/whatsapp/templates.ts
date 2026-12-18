@@ -898,8 +898,11 @@ export function youGotTrip(
   pickup: string,
   tripId: string,
   drop?: string | null,
+  dropPinned = true,
 ): OutMessage {
-  const dropLine = drop ? `\n\n*${t('drop_label', lang)}*\n${drop}` : '';
+  const dropLine = drop
+    ? `\n\n*${t('drop_label', lang)}*\n${drop}${dropPinned ? '' : `\n${t('drop_unpinned_hint', lang)}`}`
+    : '';
   return {
     kind: 'buttons',
     body:
