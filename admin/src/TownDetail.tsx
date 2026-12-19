@@ -446,6 +446,18 @@ function Places({
   const [form, setForm] = useState(blankPlace);
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
+  // 86 places is a wall - each group folds. Town level starts open; a group
+  // opens itself when one of its rows is edited.
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set(['town']));
+  const toggleGroup = (id: string | null): void => {
+    const key = id ?? 'town';
+    setOpenGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
   const selected = places.find((p) => p.id === editing) ?? null;
 
   // A map click fills the coordinates of the form the office is filling in.
@@ -457,6 +469,7 @@ function Places({
 
   function startEdit(p: Place): void {
     setEditing(p.id);
+    setOpenGroups((prev) => new Set(prev).add(p.locality_id ?? 'town'));
     setForm({ name: p.name, name_kn: p.name_kn ?? '', order: String(p.sort_order), group: p.locality_id ?? '' });
     setLat(String(p.lat));
     setLng(String(p.lng));
@@ -494,9 +507,20 @@ function Places({
       <h2>Places ({places.length})</h2>
       {groups.map((g) => (
         <div key={g.id ?? 'town'}>
-          <h3>
-            {g.name} <span className="muted">({g.rows.length})</span>
+          <h3 className="group-heading">
+            <button
+              type="button"
+              className="group-toggle"
+              aria-expanded={openGroups.has(g.id ?? 'town')}
+              onClick={() => toggleGroup(g.id)}
+            >
+              <span>
+                {openGroups.has(g.id ?? 'town') ? '▾' : '▸'} {g.name}
+              </span>
+              <span className="muted">({g.rows.length})</span>
+            </button>
           </h3>
+          {openGroups.has(g.id ?? 'town') && (
           <table className="mobile-cards">
             <tbody>
               {g.rows.map((p) => (
@@ -544,6 +568,7 @@ function Places({
               )}
             </tbody>
           </table>
+          )}
         </div>
       ))}
       <form className="panel" onSubmit={submit} style={{ background: 'transparent', padding: 0 }}>

@@ -792,6 +792,28 @@ img.kyc {
   border-bottom-color: var(--brand);
 }
 
+/* Foldable place groups - the heading itself is the toggle. */
+.group-heading {
+  margin: var(--s3) 0 0;
+}
+
+.group-toggle {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: var(--s2) 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+
 /* ── Small screens ────────────────────────────────────────────────── */
 
 @media (max-width: 900px) {
