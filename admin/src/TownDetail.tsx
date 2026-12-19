@@ -362,7 +362,7 @@ function Localities({
           {localities.map((l) => (
             <tr key={l.id} className={l.id === editing ? 'selected' : ''}>
               <td data-label="Name">
-                <span className={`badge ${l.active ? 'ok' : 'warn'}`}>{l.active ? 'on' : 'hidden'}</span> {l.name}
+                {!l.active && <span className="badge warn">hidden</span>} {l.name}
               </td>
               <td className="muted" data-label="Kannada">{l.name_kn ?? ''}</td>
               <td className="muted" data-label="Pin">
@@ -526,8 +526,7 @@ function Places({
               {g.rows.map((p) => (
                 <tr key={p.id} className={p.id === editing ? 'selected' : ''}>
                   <td data-label="Name">
-                    <span className={`badge ${p.active ? 'ok' : 'warn'}`}>{p.active ? 'on' : 'hidden'}</span>{' '}
-                    {p.name}
+                    {!p.active && <span className="badge warn">hidden</span>} {p.name}
                   </td>
                   <td className="muted" data-label="Kannada">{p.name_kn ?? ''}</td>
                   <td data-label="Area">
