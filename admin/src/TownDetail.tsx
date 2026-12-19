@@ -171,7 +171,6 @@ export function TownDetail() {
           onSetPin={(loc) => {
             setQ('');
             setPinFor(loc);
-            setTab('map');
           }}
           onDelete={(loc) => {
             const moved = (placesApi.data ?? []).filter((p) => p.locality_id === loc.id).length;
@@ -236,6 +235,27 @@ export function TownDetail() {
 
       {!searching && tab === 'overview' && (
         <Overview town={town} onSave={(body) => act(() => patchTown(town.id, body), 'Town updated.')} />
+      )}
+
+      {/* The one thing that stays a modal: picking a pin on the map. */}
+      {pinFor && (
+        <div className="modal-backdrop" onClick={() => setPinFor(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>Set the centre pin for {pinFor.name}</h3>
+            <p className="muted">Tap the map where the area centre is.</p>
+            <TownMapPanel
+              town={town}
+              localities={localitiesApi.data ?? []}
+              places={placesApi.data ?? []}
+              draft={draft}
+              pinFor={pinFor}
+              onMapClick={(lat, lng) => void onMapClick(lat, lng)}
+            />
+            <div className="row">
+              <button onClick={() => setPinFor(null)}>Close</button>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );
@@ -362,14 +382,17 @@ function Localities({
     setEditing(l.id);
     setForm({ name: l.name, name_kn: l.name_kn ?? '', order: String(l.sort_order) });
   }
-  function submit(e: React.FormEvent): void {
-    e.preventDefault();
+  function save(): void {
     const body = { name: form.name.trim(), name_kn: form.name_kn.trim() || null, sort_order: Number(form.order) || 0 };
     if (!body.name) return;
     if (editing) onEdit(editing, body);
     else onAdd(body);
     setEditing(null);
     setForm(blankLocality);
+  }
+  function submit(e: React.FormEvent): void {
+    e.preventDefault();
+    save();
   }
   const count = (locId: string): number => places.filter((p) => p.locality_id === locId).length;
 
@@ -388,27 +411,53 @@ function Localities({
           </tr>
         </thead>
         <tbody>
-          {visible.map((l) => (
-            <tr key={l.id} className={l.id === editing ? 'selected' : ''}>
-              <td data-label="Name">
-                {!l.active && <span className="badge warn">hidden</span>} {l.name}
-              </td>
-              <td className="muted" data-label="Kannada">{l.name_kn ?? ''}</td>
-              <td className="muted" data-label="Pin">
-                {l.centre_lat === null ? 'none' : `${l.centre_lat.toFixed(4)}, ${l.centre_lng?.toFixed(4)}`}
-              </td>
-              <td data-label="Places">{count(l.id)}</td>
-              <td data-label="Order">{l.sort_order}</td>
-              <td data-label="Actions">
-                <button onClick={() => startEdit(l)}>Edit</button>
-                <button onClick={() => onSetPin(l)}>Set pin</button>
-                <button onClick={() => onEdit(l.id, { active: !l.active })}>{l.active ? 'Hide' : 'Show'}</button>
-                <button className="danger" onClick={() => onDelete(l)}>
-                  Delete
-                </button>
-              </td>
-            </tr>
-          ))}
+          {visible.map((l) =>
+            l.id === editing ? (
+              // Edit where the row is - only the pin picker needs a modal.
+              <tr key={l.id} className="selected">
+                <td colSpan={6} className="card-edit">
+                  <div className="row">
+                    <input placeholder="Area name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                    <input
+                      placeholder="Kannada (optional)"
+                      value={form.name_kn}
+                      onChange={(e) => setForm({ ...form, name_kn: e.target.value })}
+                    />
+                    <input
+                      placeholder="Order"
+                      value={form.order}
+                      onChange={(e) => setForm({ ...form, order: e.target.value })}
+                      style={{ width: 70 }}
+                    />
+                    <button className="primary" onClick={save}>
+                      Save
+                    </button>
+                    <button onClick={() => { setEditing(null); setForm(blankLocality); }}>Cancel</button>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              <tr key={l.id}>
+                <td data-label="Name">
+                  {!l.active && <span className="badge warn">hidden</span>} {l.name}
+                </td>
+                <td className="muted" data-label="Kannada">{l.name_kn ?? ''}</td>
+                <td className="muted" data-label="Pin">
+                  {l.centre_lat === null ? 'none' : `${l.centre_lat.toFixed(4)}, ${l.centre_lng?.toFixed(4)}`}
+                </td>
+                <td data-label="Places">{count(l.id)}</td>
+                <td data-label="Order">{l.sort_order}</td>
+                <td data-label="Actions">
+                  <button onClick={() => startEdit(l)}>Edit</button>
+                  <button onClick={() => onSetPin(l)}>Set pin</button>
+                  <button onClick={() => onEdit(l.id, { active: !l.active })}>{l.active ? 'Hide' : 'Show'}</button>
+                  <button className="danger" onClick={() => onDelete(l)}>
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            ),
+          )}
           {visible.length === 0 && (
             <tr>
               <td colSpan={6} className="muted">
@@ -418,31 +467,28 @@ function Localities({
           )}
         </tbody>
       </table>
-      <form className="row" onSubmit={submit}>
-        <input placeholder="Area name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <input
-          placeholder="Kannada (optional)"
-          value={form.name_kn}
-          onChange={(e) => setForm({ ...form, name_kn: e.target.value })}
-        />
-        <input
-          placeholder="Order"
-          value={form.order}
-          onChange={(e) => setForm({ ...form, order: e.target.value })}
-          style={{ width: 70 }}
-        />
-        <button className="primary" type="submit">
-          {selected ? 'Save area' : 'Add area'}
-        </button>
-        {selected && (
-          <button type="button" onClick={() => { setEditing(null); setForm(blankLocality); }}>
-            Cancel
+      {!selected && (
+        <form className="row" onSubmit={submit}>
+          <input placeholder="Area name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <input
+            placeholder="Kannada (optional)"
+            value={form.name_kn}
+            onChange={(e) => setForm({ ...form, name_kn: e.target.value })}
+          />
+          <input
+            placeholder="Order"
+            value={form.order}
+            onChange={(e) => setForm({ ...form, order: e.target.value })}
+            style={{ width: 70 }}
+          />
+          <button className="primary" type="submit">
+            Add area
           </button>
-        )}
-      </form>
+        </form>
+      )}
       <p className="muted">
-        A locality is a label, not a boundary. Its centre pin ({town.name} page map) is only for the map and
-        for labelling a nearby shared pin - set it by editing an area and clicking the map.
+        A locality is a label, not a boundary. Its centre pin (Set pin, on the map) is only for the map and
+        for labelling a nearby shared pin.
       </p>
     </div>
   );
@@ -505,8 +551,13 @@ function Places({
     setLat(String(p.lat));
     setLng(String(p.lng));
   }
-  function submit(e: React.FormEvent): void {
-    e.preventDefault();
+  function cancelEdit(): void {
+    setEditing(null);
+    setForm(blankPlace);
+    setLat('');
+    setLng('');
+  }
+  function save(): void {
     const body = {
       name: form.name.trim(),
       name_kn: form.name_kn.trim() || null,
@@ -518,10 +569,11 @@ function Places({
     if (!body.name || !Number.isFinite(body.lat) || !Number.isFinite(body.lng)) return;
     if (editing) onEdit(editing, body);
     else onAdd(body);
-    setEditing(null);
-    setForm(blankPlace);
-    setLat('');
-    setLng('');
+    cancelEdit();
+  }
+  function submit(e: React.FormEvent): void {
+    e.preventDefault();
+    save();
   }
 
   const needle = query.trim().toLowerCase();
@@ -559,8 +611,45 @@ function Places({
           {isOpen(g.id) && (
           <table className="mobile-cards">
             <tbody>
-              {g.rows.map((p) => (
-                <tr key={p.id} className={p.id === editing ? 'selected' : ''}>
+              {g.rows.map((p) =>
+                p.id === editing ? (
+                  // Edit where the row is - the map is the only modal.
+                  <tr key={p.id} className="selected">
+                    <td colSpan={5} className="card-edit">
+                      <div className="row">
+                        <input placeholder="Place name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                        <input
+                          placeholder="Kannada (optional)"
+                          value={form.name_kn}
+                          onChange={(e) => setForm({ ...form, name_kn: e.target.value })}
+                        />
+                        <select value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value })}>
+                          <option value="">Town level</option>
+                          {localities.map((l) => (
+                            <option key={l.id} value={l.id}>
+                              {l.name}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          placeholder="Order"
+                          value={form.order}
+                          onChange={(e) => setForm({ ...form, order: e.target.value })}
+                          style={{ width: 70 }}
+                        />
+                      </div>
+                      <div className="row">
+                        <input placeholder="Lat" value={lat} onChange={(e) => setLat(e.target.value)} style={{ width: 130 }} />
+                        <input placeholder="Lng" value={lng} onChange={(e) => setLng(e.target.value)} style={{ width: 130 }} />
+                        <button className="primary" onClick={save}>
+                          Save
+                        </button>
+                        <button onClick={cancelEdit}>Cancel</button>
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                <tr key={p.id}>
                   <td data-label="Name">
                     {!p.active && <span className="badge warn">hidden</span>} {p.name}
                   </td>
@@ -595,7 +684,8 @@ function Places({
                     )}
                   </td>
                 </tr>
-              ))}
+                ),
+              )}
               {g.rows.length === 0 && (
                 <tr>
                   <td className="muted">None.</td>
@@ -607,8 +697,9 @@ function Places({
         </div>
       ))}
       {needle && groups.length === 0 && <p className="muted">No matching place.</p>}
+      {!selected && (
       <form className="panel" onSubmit={submit} style={{ background: 'transparent', padding: 0 }}>
-        <h3>{selected ? `Edit ${selected.name}` : 'Add a place'}</h3>
+        <h3>Add a place</h3>
         <div className="row">
           <input placeholder="Place name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <input
@@ -635,18 +726,14 @@ function Places({
           <input placeholder="Lat" value={lat} onChange={(e) => setLat(e.target.value)} style={{ width: 130 }} />
           <input placeholder="Lng" value={lng} onChange={(e) => setLng(e.target.value)} style={{ width: 130 }} />
           <button className="primary" type="submit">
-            {selected ? 'Save place' : 'Add place'}
+            Add place
           </button>
-          {selected && (
-            <button type="button" onClick={() => { setEditing(null); setForm(blankPlace); setLat(''); setLng(''); }}>
-              Cancel
-            </button>
-          )}
         </div>
         <p className="muted" style={{ marginBottom: 0 }}>
           Tip: click the map to set the coordinates, then type the name.
         </p>
       </form>
+      )}
     </div>
   );
 }
