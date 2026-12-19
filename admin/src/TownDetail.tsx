@@ -77,6 +77,8 @@ export function TownDetail() {
   // A map click either sets a new place pin or the centre of one locality.
   const [draft, setDraft] = useState<{ lat: number; lng: number } | null>(null);
   const [pinFor, setPinFor] = useState<Locality | null>(null);
+  // Filters both lists at once - the page already holds every row.
+  const [q, setQ] = useState('');
   // Everyday work first: the town's own settings are the rare job.
   const [tab, setTab] = useState<'localities' | 'places' | 'map' | 'data' | 'overview'>('localities');
 
@@ -118,6 +120,20 @@ export function TownDetail() {
       </p>
       <ActionNote note={note} />
 
+      <div className="row">
+        <input
+          className="search"
+          placeholder="Search localities and places"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        {q && (
+          <button type="button" onClick={() => setQ('')}>
+            Clear
+          </button>
+        )}
+      </div>
+
       <div className="tabs" role="tablist">
         {(
           [
@@ -145,6 +161,7 @@ export function TownDetail() {
           town={town}
           localities={localitiesApi.data ?? []}
           places={placesApi.data ?? []}
+          query={q}
           onAdd={(body) => act(() => createLocality(town.id, body), 'Area added.')}
           onEdit={(locId, body) => act(() => patchLocality(locId, body), 'Area updated.')}
           onSetPin={(loc) => {
@@ -165,6 +182,7 @@ export function TownDetail() {
           town={town}
           localities={localitiesApi.data ?? []}
           places={placesApi.data ?? []}
+          query={q}
           onAdd={(body) => act(() => createPlace(town.id, body), 'Place added.')}
           onEdit={(placeId, body) => act(() => patchPlace(placeId, body), 'Place updated.')}
           onMove={(placeId, localityId) =>
@@ -312,6 +330,7 @@ function Localities({
   town,
   localities,
   places,
+  query,
   onAdd,
   onEdit,
   onSetPin,
@@ -320,6 +339,7 @@ function Localities({
   town: Town;
   localities: Locality[];
   places: Place[];
+  query: string;
   onAdd: (body: unknown) => void;
   onEdit: (id: string, body: unknown) => void;
   onSetPin: (loc: Locality) => void;
@@ -328,6 +348,10 @@ function Localities({
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState(blankLocality);
   const selected = localities.find((l) => l.id === editing) ?? null;
+  const needle = query.trim().toLowerCase();
+  const visible = needle
+    ? localities.filter((l) => `${l.name} ${l.name_kn ?? ''}`.toLowerCase().includes(needle))
+    : localities;
 
   function startEdit(l: Locality): void {
     setEditing(l.id);
@@ -359,7 +383,7 @@ function Localities({
           </tr>
         </thead>
         <tbody>
-          {localities.map((l) => (
+          {visible.map((l) => (
             <tr key={l.id} className={l.id === editing ? 'selected' : ''}>
               <td data-label="Name">
                 {!l.active && <span className="badge warn">hidden</span>} {l.name}
@@ -380,10 +404,10 @@ function Localities({
               </td>
             </tr>
           ))}
-          {localities.length === 0 && (
+          {visible.length === 0 && (
             <tr>
               <td colSpan={6} className="muted">
-                No localities yet - every place is at town level.
+                {needle ? 'No matching locality.' : 'No localities yet - every place is at town level.'}
               </td>
             </tr>
           )}
@@ -427,6 +451,7 @@ function Places({
   town,
   localities,
   places,
+  query,
   onAdd,
   onEdit,
   onMove,
@@ -436,6 +461,7 @@ function Places({
   town: Town;
   localities: Locality[];
   places: Place[];
+  query: string;
   onAdd: (body: unknown) => void;
   onEdit: (id: string, body: unknown) => void;
   onMove: (id: string, localityId: string | null) => void;
@@ -493,14 +519,19 @@ function Places({
     setLng('');
   }
 
+  const needle = query.trim().toLowerCase();
+  const matches = (p: Place): boolean =>
+    !needle || `${p.name} ${p.name_kn ?? ''}`.toLowerCase().includes(needle);
   const groups: Array<{ id: string | null; name: string; rows: Place[] }> = [
-    { id: null, name: 'Town level', rows: places.filter((p) => !p.locality_id) },
+    { id: null, name: 'Town level', rows: places.filter((p) => !p.locality_id).filter(matches) },
     ...localities.map((l) => ({
       id: l.id,
       name: l.name,
-      rows: places.filter((p) => p.locality_id === l.id),
+      rows: places.filter((p) => p.locality_id === l.id).filter(matches),
     })),
-  ];
+  ].filter((g) => !needle || g.rows.length > 0);
+  // While searching every remaining group is open - the matches are the point.
+  const isOpen = (id: string | null): boolean => needle !== '' || openGroups.has(id ?? 'town');
 
   return (
     <div className="panel">
@@ -511,16 +542,16 @@ function Places({
             <button
               type="button"
               className="group-toggle"
-              aria-expanded={openGroups.has(g.id ?? 'town')}
+              aria-expanded={isOpen(g.id)}
               onClick={() => toggleGroup(g.id)}
             >
               <span>
-                {openGroups.has(g.id ?? 'town') ? '▾' : '▸'} {g.name}
+                {isOpen(g.id) ? '▾' : '▸'} {g.name}
               </span>
               <span className="muted">({g.rows.length})</span>
             </button>
           </h3>
-          {openGroups.has(g.id ?? 'town') && (
+          {isOpen(g.id) && (
           <table className="mobile-cards">
             <tbody>
               {g.rows.map((p) => (
@@ -570,6 +601,7 @@ function Places({
           )}
         </div>
       ))}
+      {needle && groups.length === 0 && <p className="muted">No matching place.</p>}
       <form className="panel" onSubmit={submit} style={{ background: 'transparent', padding: 0 }}>
         <h3>{selected ? `Edit ${selected.name}` : 'Add a place'}</h3>
         <div className="row">
