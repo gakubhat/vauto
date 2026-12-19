@@ -468,8 +468,12 @@ function Localities({
               </td>
               <td data-label="Actions">
                 <label className="switch" title={l.active ? 'Shown to riders' : 'Hidden from riders'}>
-                  <input type="checkbox" checked={l.active} onChange={() => onEdit(l.id, { active: !l.active })} />
-                  <span>{l.active ? 'shown' : 'hidden'}</span>
+                  <input
+                    type="checkbox"
+                    aria-label={l.active ? 'Shown' : 'Hidden'}
+                    checked={l.active}
+                    onChange={() => onEdit(l.id, { active: !l.active })}
+                  />
                 </label>
                 <button className="danger-outline" onClick={() => onDelete(l)}>
                   Delete
@@ -596,7 +600,12 @@ function Places({
 
   return (
     <div className="panel">
-      <h2>Places ({places.length})</h2>
+      <div className="panel-head">
+        <h2>Places ({places.length})</h2>
+        <button className="primary" onClick={() => setAdding(true)}>
+          Add a place
+        </button>
+      </div>
       {groups.map((g) => (
         <div key={g.id ?? 'town'}>
           <h3 className="group-heading">
@@ -644,8 +653,12 @@ function Places({
                     </td>
                     <td data-label="Actions">
                       <label className="switch" title={p.active ? 'Offered to riders' : 'Hidden from riders'}>
-                        <input type="checkbox" checked={p.active} onChange={() => onEdit(p.id, { active: !p.active })} />
-                        <span>{p.active ? 'shown' : 'hidden'}</span>
+                        <input
+                          type="checkbox"
+                          aria-label={p.active ? 'Shown' : 'Hidden'}
+                          checked={p.active}
+                          onChange={() => onEdit(p.id, { active: !p.active })}
+                        />
                       </label>
                       {p.trip_count > 0 ? (
                         <button disabled title={`Used by ${p.trip_count} trip(s) - hide it instead`}>
@@ -670,11 +683,6 @@ function Places({
         </div>
       ))}
       {needle && groups.length === 0 && <p className="muted">No matching place.</p>}
-      <div className="row">
-        <button className="primary" onClick={() => setAdding(true)}>
-          Add a place
-        </button>
-      </div>
 
       {adding && (
         <div className="modal-backdrop" onClick={() => setAdding(false)}>

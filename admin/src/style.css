@@ -767,6 +767,18 @@ img.kyc {
   color: var(--ink-2);
 }
 
+/* A panel title with its main action on the right. */
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.panel-head h2 {
+  margin: 0;
+}
+
 /* ── Section tabs - one town job at a time, everyday work first ──── */
 
 /* Excel-like cells: a value that turns into an input when clicked. */
