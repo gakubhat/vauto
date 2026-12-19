@@ -71,6 +71,10 @@ export function Drivers() {
     return lapsed ? <span className="badge bad">subscription lapsed</span> : <span className="badge ok">active</span>;
   }
 
+  /** The list carries only the town id - the names come from the towns call. */
+  const townName = (areaId: string | null): string | null =>
+    areaId ? towns.find((t) => t.id === areaId)?.name ?? null : null;
+
   return (
     <>
       <h1>Drivers</h1>
@@ -186,7 +190,11 @@ export function Drivers() {
                 <td data-label="Vehicle">{d.vehicle_no ?? '—'}</td>
                 <td data-label="Radius">{d.radius_km} km</td>
                 <td data-label="Town">
-                  {d.area_id ? <span className="badge ok">town</span> : <span className="badge warn">no town</span>}
+                  {d.area_id ? (
+                    <span className="badge ok">{townName(d.area_id) ?? 'town'}</span>
+                  ) : (
+                    <span className="badge warn">no town</span>
+                  )}
                 </td>
                 <td data-label="Status">{badge(d)}</td>
                 <td data-label="Rating">{d.rating_avg.toFixed(1)}</td>
