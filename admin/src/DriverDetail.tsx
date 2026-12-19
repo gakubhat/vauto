@@ -210,8 +210,11 @@ export function DriverDetail() {
             Save identity
           </button>
         </div>
+      </div>
+
+      <div className="panel">
+        <h2>Language</h2>
         <div className="row">
-          <label style={{ width: 90 }}>Language</label>
           <select value={language} onChange={(e) => setLanguage(e.target.value)}>
             <option value="kannada">ಕನ್ನಡ</option>
             <option value="english">English</option>
@@ -223,8 +226,11 @@ export function DriverDetail() {
             Takes effect on their next message — the bot reads it fresh from this record every time.
           </span>
         </div>
+      </div>
+
+      <div className="panel">
+        <h2>Auto verified</h2>
         <div className="row">
-          <label style={{ width: 90 }}>Auto verified</label>
           {d.vehicle_verified ? (
             <span className="badge ok">verified</span>
           ) : (
@@ -303,6 +309,10 @@ export function DriverDetail() {
             </span>
           </div>
         )}
+      </div>
+
+      <div className="panel">
+        <h2>Approval</h2>
         <div className="row">
           {d.approval_status === 'approved' ? (
             <>
