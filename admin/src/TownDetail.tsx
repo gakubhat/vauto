@@ -417,23 +417,29 @@ function Localities({
   onDelete: (loc: Locality) => void;
 }) {
   const [form, setForm] = useState(blankLocality);
+  const [adding, setAdding] = useState(false);
   const needle = query.trim().toLowerCase();
   const visible = needle
     ? localities.filter((l) => `${l.name} ${l.name_kn ?? ''}`.toLowerCase().includes(needle))
     : localities;
 
-  function submit(e: React.FormEvent): void {
-    e.preventDefault();
+  function save(): void {
     const body = { name: form.name.trim(), name_kn: form.name_kn.trim() || null, sort_order: Number(form.order) || 0 };
     if (!body.name) return;
     onAdd(body);
     setForm(blankLocality);
+    setAdding(false);
   }
   const count = (locId: string): number => places.filter((p) => p.locality_id === locId).length;
 
   return (
     <div className="panel">
-      <h2>Localities ({localities.length})</h2>
+      <div className="panel-head">
+        <h2>Localities ({localities.length})</h2>
+        <button className="primary" onClick={() => setAdding(true)}>
+          Add area
+        </button>
+      </div>
       <table className="mobile-cards">
         <thead>
           <tr>
@@ -490,24 +496,32 @@ function Localities({
           )}
         </tbody>
       </table>
-      {!needle && (
-        <form className="row" onSubmit={submit}>
-          <input placeholder="Area name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <input
-            placeholder="Kannada (optional)"
-            value={form.name_kn}
-            onChange={(e) => setForm({ ...form, name_kn: e.target.value })}
-          />
-          <input
-            placeholder="Order"
-            value={form.order}
-            onChange={(e) => setForm({ ...form, order: e.target.value })}
-            style={{ width: 70 }}
-          />
-          <button className="primary" type="submit">
-            Add area
-          </button>
-        </form>
+      {!needle && adding && (
+        <div className="modal-backdrop" onClick={() => setAdding(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>Add an area</h3>
+            <div className="row">
+              <input placeholder="Area name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <input
+                placeholder="Kannada (optional)"
+                value={form.name_kn}
+                onChange={(e) => setForm({ ...form, name_kn: e.target.value })}
+              />
+              <input
+                placeholder="Order"
+                value={form.order}
+                onChange={(e) => setForm({ ...form, order: e.target.value })}
+                style={{ width: 70 }}
+              />
+            </div>
+            <div className="row">
+              <button className="primary" onClick={save}>
+                Add area
+              </button>
+              <button onClick={() => setAdding(false)}>Cancel</button>
+            </div>
+          </div>
+        </div>
       )}
       <p className="muted">
         A locality is a label, not a boundary. Its centre pin (tap the Pin cell) is only for the map and for
