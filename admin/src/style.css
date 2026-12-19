@@ -974,46 +974,40 @@ img.kyc {
     padding: var(--s2) var(--s3);
     box-shadow: var(--shadow-sm);
   }
+  /* One label column, one value column: every label starts on the same
+     vertical line, and so does every value. */
   table.mobile-cards td {
-    border: none;
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr);
+    align-items: center;
+    gap: var(--s2);
     padding: 3px 0;
-    display: flex;
-    justify-content: space-between;
-    gap: var(--s3);
-    text-align: right;
+    border: none;
+    text-align: left;
   }
   table.mobile-cards td::before {
     content: attr(data-label);
-    flex: none;
     color: var(--muted);
     font-size: 12px;
-    text-align: left;
   }
   table.mobile-cards td:first-child {
     font-weight: 600;
     font-size: 14px;
   }
-  /* Long values (Kannada names) sit next to their label instead of being
-     pushed to the far edge. */
-  table.mobile-cards td.muted,
-  table.mobile-cards td[data-label='Area'] {
-    justify-content: flex-start;
-    text-align: left;
-  }
   /* The 44px control height is for real actions, not the compact row select. */
   table.mobile-cards select {
+    width: 100%;
     min-height: 36px;
     padding: 4px 8px;
   }
-  /* Row actions wrap under their label instead of squeezing into one line. */
+  /* Row actions have no label to align with: full width, wrapping. */
   table.mobile-cards td[data-label='Actions'] {
+    display: flex;
     flex-wrap: wrap;
-    justify-content: flex-start;
     gap: var(--s2);
-    text-align: left;
   }
   table.mobile-cards td[data-label='Actions']::before {
-    flex: 0 0 100%;
+    display: none;
   }
   table.mobile-cards td[data-label='Actions'] button {
     flex: 0 0 auto;
