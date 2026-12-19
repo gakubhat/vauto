@@ -448,7 +448,6 @@ function Localities({
           {visible.map((l) => (
             <tr key={l.id}>
               <td data-label="Name">
-                {!l.active && <span className="badge warn">hidden</span>}{' '}
                 <EditableCell value={l.name} onSave={(name) => onEdit(l.id, { name })} />
               </td>
               <td className="muted" data-label="Kannada">
@@ -610,7 +609,6 @@ function Places({
                 {g.rows.map((p) => (
                   <tr key={p.id}>
                     <td data-label="Name">
-                      {!p.active && <span className="badge warn">hidden</span>}{' '}
                       <EditableCell value={p.name} onSave={(name) => onEdit(p.id, { name })} />
                     </td>
                     <td className="muted" data-label="Kannada">
