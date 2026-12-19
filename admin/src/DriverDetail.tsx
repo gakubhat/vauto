@@ -414,7 +414,11 @@ export function DriverDetail() {
             onChange={(e) => setAmount(Number(e.target.value))}
             style={{ width: 110 }}
           />
-          <span className="muted">rupees (₹) - stored as paise</span>
+          <span className="muted">rupees (₹)</span>
+          <select id="via" defaultValue="cash">
+            <option value="cash">cash</option>
+            <option value="qr">qr</option>
+          </select>
           <input
             type="number"
             value={days}
@@ -422,10 +426,6 @@ export function DriverDetail() {
             style={{ width: 80 }}
           />
           <span className="muted">days</span>
-          <select id="via" defaultValue="cash">
-            <option value="cash">cash</option>
-            <option value="qr">qr</option>
-          </select>
           <button
             className="primary"
             onClick={() =>
