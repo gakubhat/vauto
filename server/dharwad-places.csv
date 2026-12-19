@@ -1,0 +1,87 @@
+﻿id,name,name_kn,lat,lng,locality,active,sort_order
+,Amarjyothi Hospital,ಅಮರ್ಜೋತಿ ಆಸ್ಪತ್ರೆ,15.468856,75.011467,City Centre,true,1
+,Amruth Nursing Home,ಅಮೃತ್ ನರ್ಸಿಂಗ್ ಹೋಂ,15.452992,75.008938,Hosayellapur,true,2
+,District Government Hospital Dharwad,ಜಿಲ್ಲಾ ಸಾರ್ವಜನಿಕ ಆಸ್ಪತ್ರೆ,15.464534,75.010629,City Centre,true,3
+,"District Hospital, Dharwad",ಜಿಲ್ಲೆ ಆಸ್ಪತ್ರೆ ಧಾರವಾಡ,15.443657,75.008016,Hosayellapur,true,4
+,Government Hospital,ಸರ್ಕಾರಿ ಆಸ್ಪತ್ರೆ,15.448598,74.974584,Saptapur,true,5
+,Government Hospital Barakotri,ಬರಕೊಟ್ರಿ ಸರ್ಕಾರಿ ಆಸ್ಪತ್ರೆ,15.446341,74.993815,Saptapur,true,6
+,Government Hospital Neharu Nagar,ನೆಹರುನಗರ ಸರ್ಕಾರಿ ಆಸ್ಪತ್ರೆ,15.448823,74.973509,Saptapur,true,7
+,Government Maternity Hospital,ಸರಕಾರಿ ಹೆರಿಗೆ ಆಸ್ಪತ್ರೆ,15.459487,75.010166,City Centre,true,8
+,Nadagouda Hospital,ನಾಡಗೌಡ ಆಸ್ರತ್ರೆ,15.471455,75.009994,City Centre,true,9
+,Pandurangi Hospital,ಪಾಂಡುರಂಗಿ ಆಸ್ಪತ್ರೆ,15.448910,74.996235,Saptapur,true,10
+,Sushruta Hospital,ಸುಶೃತ ಆಸ್ಪತ್ರೆ,15.447757,75.004264,Hosayellapur,true,11
+,Alocare Children Hospital,ಅಲೋಕೇರ್ ಮಕ್ಕಳ ಆಸ್ಪತ್ರೆ,15.461122,75.009210,City Centre,true,12
+,Arya Hospital,ಆರ್ಯ ಆಸ್ಪತ್ರೆ,15.449815,75.010286,Hosayellapur,true,13
+,City Orthopaedic Hospital,ಸಿಟಿ ಆರ್ಥೋಪೀಡಿಕ್ ಆಸ್ಪತ್ರೆ,15.458435,74.995892,Saptapur,true,14
+,Dharwad Institute of Mental Healthand Neurosciences,ಧಾರವಾಡ ಮಾನಸಿಕ ಆರೋಗ್ಯ ಮತ್ತು ನರವಿಜ್ಞಾನ ಸಂಸ್ಥೆ,15.465650,74.997986,City Centre,true,15
+,Dr.S.R. Ramanagoudar Hospital,ಡಾ. ಎಸ್. ಆರ್. ರಾಮನಗೌಡರ್ ಆಸ್ಪತ್ರೆ,15.467110,75.008346,City Centre,true,16
+,Dr.S.R.Jambagis Shravya Hospital,ಡಾ. ಎಸ್. ಆರ್. ಜಂಬಗಿ ಶ್ರಾವ್ಯ ಆಸ್ಪತ್ರೆ,15.464043,74.991890,Saptapur,true,17
+,ESI Hospital,ಇಎಸ್ಐ ಆಸ್ಪತ್ರೆ,15.445123,75.011258,Hosayellapur,true,18
+,Galgalli Hospital,ಗಲಗಲ್ಲಿ ಆಸ್ಪತ್ರೆ,15.447047,74.991578,Saptapur,true,19
+,Homeopathic Hospital,ಹೋಮಿಯೋಪತಿ ಆಸ್ಪತ್ರೆ,15.468296,75.012692,City Centre,true,20
+,Katti Hospital,ಕಟ್ಟಿ ಆಸ್ಪತ್ರೆ,15.448607,74.990917,Saptapur,true,21
+,Lurdmatha Hospital,ಲೂರ್ದ್ ಮಾತಾ ಆಸ್ಪತ್ರೆ,15.457131,74.987740,Saptapur,true,22
+,Mangala Maternity Home,ಮಂಗಳಾ ಹೆರಿಗೆ ಆಸ್ಪತ್ರೆ,15.449004,74.987503,Saptapur,true,23
+,Mulamuttal Hospital,ಮೂಲಮುತ್ತಲ್ ಆಸ್ಪತ್ರೆ,15.445935,75.003066,Hosayellapur,true,24
+,Our Lady Of Lourdes Charitable Hospital,ಲೂರ್ಡ್ಸ್ ಮಾತಾ ಚಾರಿಟೆಬಲ್ ಆಸ್ಪತ್ರೆ,15.463313,74.994498,Saptapur,true,25
+,Piles Hospital,ಮೂಲವ್ಯಾಧಿ ಆಸ್ಪತ್ರೆ,15.464554,75.018080,City Centre,true,26
+,Pralhad Chebbi Diabetes Hospital,ಪ್ರಲ್ಹಾದ ಚೆಬ್ಬಿ ಮಧುಮೇಹ ಆಸ್ಪತ್ರೆ,15.454392,75.007477,City Centre,true,27
+,Sheik Orthopaedic hospital,ಶೇಖ್ ಆರ್ಥೋಪೀಡಿಕ್ ಆಸ್ಪತ್ರೆ,15.449244,74.993554,Saptapur,true,28
+,Shivaleela Hospital,ಶಿವಲೀಲಾ ಆಸ್ಪತ್ರೆ,15.440285,74.995128,Kalyan Nagar,true,29
+,Shreeya Multi Speciality Hospital,ಶ್ರೀಯಾ ಮಲ್ಟಿಸ್ಪೆಷಾಲಿಟಿ ಆಸ್ಪತ್ರೆ,15.459740,75.006838,City Centre,true,30
+,Shri Krishna Children Hospital,ಶ್ರೀ ಕೃಷ್ಣ ಮಕ್ಕಳ ಆಸ್ಪತ್ರೆ,15.450780,74.993489,Saptapur,true,31
+,"Sita-Ram Mokashi Memorial, Orthopaedic Clinic",ಸೀತಾ-ರಾಮ್ ಮೋಕಾಶಿ ಸ್ಮಾರಕ ಮೂಳೆ ಚಿಕಿತ್ಸಾಲಯ,15.452635,74.996455,Saptapur,true,32
+,Spandana Hospital,ಸ್ಪಂದನಾ ಆಸ್ಪತ್ರೆ,15.450715,74.994776,Saptapur,true,33
+,Suprabha Eye Hospital,ಸುಪ್ರಭಾ ಕಣ್ಣಿನ ಆಸ್ಪತ್ರೆ,15.458817,75.014483,City Centre,true,34
+,Tavargeri Hospital,ತವರಗೇರಿ ಆಸ್ಪತ್ರೆ,15.464650,75.006679,City Centre,true,35
+,"Vasan Eye Care Hospital, Dharwad","ವಾಸನ್ ಕಣ್ಣಿನ ಆಸ್ಪತ್ರೆ, ಧಾರವಾಡ",15.463089,75.008749,City Centre,true,36
+,Government First Grade College,ಸರಕಾರಿ ಪ್ರಥಮ ದರ್ಜೆ ಕಾಲೇಜು,15.471074,74.992396,Saptapur,true,37
+,Karnataka College Dharwad,ಕರ್ನಾಟಕ ಕಾಲೇಜು ಧಾರವಾಢ,15.453101,74.998907,Saptapur,true,38
+,Kittel College,ಕಿಟ್ಟೆಲ್  ಕಾಲೇಜು,15.456997,75.008254,City Centre,true,39
+,SDM College of Engineering and Technology,ಶ್ರೀ ಧರ್ಮಸ್ಥಳ ವೈದ್ಯಕೀಯ ಕಾಲೇಜು,15.428593,75.015018,Gandhinagar,true,40
+,Sri Manjunateshwara PU College,ಶ್ರೀ ಮಂಜುನಾಥೇಶ್ವರ ಪದವಿಪೂರ್ವ ಕಾಲೇಜು,15.439241,75.021691,Vidyagiri,true,41
+,Arjuna Science Pu College,ಅರ್ಜುನ ಸೈನ್ಸ್ ಪಿಯು ಕಾಲೇಜು,15.446768,75.011120,Hosayellapur,true,42
+,Aryabhata P U Science College,ಆರ್ಯಭಟ ಪಿಯು ಸೈನ್ಸ್ ಕಾಲೇಜು,15.426811,75.007364,Gandhinagar,true,43
+,C V Raman PU College,ಸಿ. ವಿ. ರಾಮನ್ ಪಿಯು ಕಾಲೇಜು,15.473051,74.979997,Saptapur,true,44
+,Department building,ಇಲಾಖೆ ಕಟ್ಟಡ,15.442054,75.018478,Vidyagiri,true,45
+,Empower PU Science College,ಎಂಪವರ್ ಪಿಯು ಸೈನ್ಸ್ ಕಾಲೇಜು,15.463186,74.985350,Saptapur,true,46
+,Government Technical Training Institute for Women,ಸರ್ಕಾರಿ ಮಹಿಳಾ ತಾಂತ್ರಿಕ ತರಬೇತಿ ಸಂಸ್ಥೆ,15.457868,75.009031,City Centre,true,47
+,ITI College,ಐಟಿಐ ಕಾಲೇಜು,15.440179,75.021147,Vidyagiri,true,48
+,JSS Botany lab,ಜೆಎಸ್‌ಎಸ್ ಸಸ್ಯಶಾಸ್ತ್ರ ಲ್ಯಾಬ್,15.440457,75.019694,Vidyagiri,true,49
+,JSS Main Block,ಜೆಎಸ್‌ಎಸ್ ಮುಖ್ಯ ಕಟ್ಟಡ,15.440923,75.018758,Vidyagiri,true,50
+,"Police Training School, Hubli-Dharwad","ಪೊಲೀಸ್ ತರಬೇತಿ ಶಾಲೆ, ಹುಬ್ಬಳ್ಳಿ-ಧಾರವಾಡ",15.427708,75.012152,Gandhinagar,true,51
+,Sri Manjunatheshwara Management College,ಶ್ರೀ ಮಂಜುನಾಥೇಶ್ವರ ಮ್ಯಾನೇಜ್‌ಮೆಂಟ್ ಕಾಲೇಜು,15.439136,75.019052,Vidyagiri,true,52
+,St. Lourdes School of Nursing,ಸಂತ ಲೂರ್ಡ್ಸ್ ನರ್ಸಿಂಗ್ ಶಾಲೆ,15.463208,74.993523,Saptapur,true,53
+,STTF,ಎಸ್‌ಟಿಟಿಎಫ್,15.439353,75.000859,Kalyan Nagar,true,54
+,Anjuman College,ಅಂಜುಮನ್ ಕಾಲೇಜು,15.460774,75.010076,City Centre,true,55
+,Baala Balaga,ಬಾಲ ಬಳಗ,15.433582,74.989457,Kalyan Nagar,true,56
+,Basel Mission English School,ಬಾಸೆಲ್ ಮಿಷನ್ ಶಾಲೆ,15.451098,75.006799,Hosayellapur,true,57
+,Basel Mission Girls High School,ಬಾಸೆಲ್ ಮಿಷನ್ ಬಾಲಕಿಯರ ಶಾಲೆ,15.452008,75.007456,Hosayellapur,true,58
+,Bharat High School,ಭಾರತ್ ಹೈಸ್ಕೊಲ್,15.463565,75.012835,City Centre,true,59
+,Government School No 11,ಸರ್ಕಾರಿ ಶಾಲೆ,15.447858,75.005727,Hosayellapur,true,60
+,Karnataka High School,ಕರ್ನಾಟಕ ಪ್ರೌಢ ಶಾಲೆ,15.462294,75.010634,City Centre,true,61
+,KE Board Primary School,ಕೆ.ಇ ಬೋರ್ಡ್ ಪ್ರಾಥಮಿಕ ಶಾಲೆ,15.464505,75.015291,City Centre,true,62
+,KE Boards Primary School,ಕೆ.ಇ.ಬೋರ್ಡ್ ಪ್ರಾಥಮಿಕ ಶಾಲೆ,15.447647,75.003135,Hosayellapur,true,63
+,Kendriya Vidyalaya,ಕೇಂದ್ರಿಯ ವಿದ್ಯಾಲಯ,15.426070,75.012900,Gandhinagar,true,64
+,Presentation Convent School,ಪ್ರೆಸೆಂಟೆಶನ್ ಕಾನ್ವೆಂಟ್ ಸ್ಕೊಲ್,15.464075,75.001095,City Centre,true,65
+,Rajiv Gandhi Vidyalaya,ರಾಜೀವ್ ಗಾಂಧಿ ವಿದ್ಯಾಲಯ,15.450997,75.005481,Hosayellapur,true,66
+,Sadhankere Vidyabivriddi School,ವಿದ್ಯಾವೃದ್ಧಿ ಶಾಲೆ,15.463653,74.987337,Saptapur,true,67
+,Shanti Sadan,ಶಾಂತಿ ಸದನ,15.438758,74.993004,Kalyan Nagar,true,68
+,Vidyaranya High School,ವಿದ್ಯಾರಣ್ಯ ಪ್ರೌಢ ಶಾಲೆ,15.463012,75.018774,City Centre,true,69
+,J S S Public School,ಜೆಎಸ್‌ಎಸ್ ಪಬ್ಲಿಕ್ ಶಾಲೆ,15.444099,74.971553,Saptapur,true,70
+,KE Boards Higher Secondary School,ಕೆ.ಇ. ಬೋರ್ಡ್ಸ್ ಉನ್ನತ ಮಾಧ್ಯಮಿಕ ಶಾಲೆ,15.448111,75.001861,Saptapur,true,71
+,Lions School,ಲಯನ್ಸ್ ಶಾಲೆ,15.461208,74.991700,Saptapur,true,72
+,Pavan School,ಪವನ್ ಶಾಲೆ,15.443700,74.994998,Kalyan Nagar,true,73
+,Sri Manjunatheshwara Central School,ಶ್ರೀ ಮಂಜುನಾಥೇಶ್ವರ ಸೆಂಟ್ರಲ್ ಶಾಲೆ,15.439199,75.020641,Vidyagiri,true,74
+,Tejaswini School,ತೇಜಸ್ವಿನಿ ಶಾಲೆ,15.435994,75.009477,Gandhinagar,true,75
+,University Public School,ಯೂನಿವರ್ಸಿಟಿ ಪಬ್ಲಿಕ್ ಶಾಲೆ,15.457713,75.003101,City Centre,true,76
+,Karnatak University,ಕರ್ನಾಟಕ ವಿಶ್ವವಿದ್ಯಾಲಯ,15.437806,74.981955,Kalyan Nagar,true,77
+,City Bus Stand,ಶಹರ ಬಸ್ ನಿಲ್ದಾಣ,15.460864,75.011719,City Centre,true,78
+,Dasanakoppa Circle,ದಾಸನಕೊಪ್ಪ ವೃತ್ತ,15.455967,74.993447,Saptapur,true,79
+,German Hospital,ಜೆರ್ಮನ್ ಆಸ್ಪತ್ರೆ,15.464238,74.995160,Saptapur,true,80
+,LIC,ಭಾರತೀಯ ಜೀವವಿಮಾ ನಿಗಮ,15.456762,75.003019,City Centre,true,81
+,Kalyan Nagar 9th Cross Bus Stop,ಕಲ್ಯಾಣ ನಗರ 9ನೇ ಕ್ರಾಸ್ ಬಸ್ ಸ್ಟಾಪ್,15.438326,74.995659,Kalyan Nagar,true,82
+,KCD,ಕೆಸಿಡಿ,15.455244,74.998267,Saptapur,true,83
+,LIC Quarters,ಎಲ್‌ಐಸಿ ಕ್ವಾರ್ಟರ್ಸ್,15.459668,74.993955,Saptapur,true,84
+,Pavate Nagar bus stop,ಪವಟೆ ನಗರ ಬಸ್ ಸ್ಟಾಪ್,15.438156,74.986305,Kalyan Nagar,true,85
+,Sriramnagar Cross Bus Stop,ಶ್ರೀರಾಮನಗರ ಕ್ರಾಸ್ ಬಸ್ ಸ್ಟಾಪ್,15.439120,74.997777,Kalyan Nagar,true,86
