@@ -407,14 +407,14 @@ export function DriverDetail() {
           Until: {d.subscription_until ? new Date(d.subscription_until).toLocaleString() : 'not set'}
         </p>
         <div className="row">
+          <span className="muted">₹</span>
           <input
             type="number"
-            placeholder="₹ amount"
+            placeholder="Amount"
             value={amount}
             onChange={(e) => setAmount(Number(e.target.value))}
             style={{ width: 110 }}
           />
-          <span className="muted">rupees (₹)</span>
           <select id="via" defaultValue="cash">
             <option value="cash">cash</option>
             <option value="qr">qr</option>
