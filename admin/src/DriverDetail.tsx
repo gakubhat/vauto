@@ -158,6 +158,9 @@ export function DriverDetail() {
 
   return (
     <>
+      <p className="muted">
+        <Link to="/drivers">← Drivers</Link> · the list
+      </p>
       <h1>
         {d.name ?? 'Unnamed'} <span className={`badge ${d.approval_status === 'approved' ? 'ok' : 'warn'}`}>{d.approval_status}</span>
       </h1>
@@ -186,24 +189,25 @@ export function DriverDetail() {
 
       <div className="panel">
         <h2>Identity</h2>
-        <div className="row">
-          <label style={{ width: 90 }}>Name</label>
+        <div className="field-grid">
+          <label>Name</label>
           <input value={name} onChange={(e) => setName(e.target.value)} />
-        </div>
-        <div className="row">
-          <label style={{ width: 90 }}>Auto no</label>
+          <label>Auto no</label>
           <input value={vehicle} onChange={(e) => setVehicle(e.target.value)} />
-          <button
-            onClick={() => void act(() => patchDriver(d.id, { name, vehicle_no: vehicle }))}
-          >
-            Save
-          </button>
+          <label>Aadhaar</label>
+          <input value={aadhaar} onChange={(e) => setAadhaar(e.target.value)} />
         </div>
         <div className="row">
-          <label style={{ width: 90 }}>Aadhaar</label>
-          <input value={aadhaar} onChange={(e) => setAadhaar(e.target.value)} />
-          <button onClick={() => void act(() => patchDriver(d.id, { aadhaar_no: aadhaar }))}>
-            Save
+          <button
+            className="primary"
+            onClick={() =>
+              void act(async () => {
+                await patchDriver(d.id, { name, vehicle_no: vehicle });
+                await patchDriver(d.id, { aadhaar_no: aadhaar });
+              })
+            }
+          >
+            Save identity
           </button>
         </div>
         <div className="row">
@@ -303,7 +307,7 @@ export function DriverDetail() {
           {d.approval_status === 'approved' ? (
             <>
               <span className="badge ok">Approved</span>
-              <button onClick={() => void act(() => setApproval(d.id, 'suspend'))}>Suspend</button>
+              <button className="compact" onClick={() => void act(() => setApproval(d.id, 'suspend'))}>Suspend</button>
               <span className="muted">
                 Already approved - verify or suspend instead. Re-approving only resets the trial.
               </span>
@@ -405,11 +409,12 @@ export function DriverDetail() {
         <div className="row">
           <input
             type="number"
+            placeholder="₹ amount"
             value={amount}
             onChange={(e) => setAmount(Number(e.target.value))}
             style={{ width: 110 }}
           />
-          <span className="muted">paise</span>
+          <span className="muted">rupees (₹) - stored as paise</span>
           <input
             type="number"
             value={days}
@@ -426,7 +431,7 @@ export function DriverDetail() {
             onClick={() =>
               void act(() =>
                 recordSubscription(d.id, {
-                  paid_amount_paise: amount,
+                  paid_amount_paise: Math.round(amount * 100),
                   paid_via: (document.getElementById('via') as HTMLSelectElement).value,
                   valid_until: new Date(Date.now() + days * 86400000).toISOString(),
                 }),

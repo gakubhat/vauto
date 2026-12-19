@@ -779,6 +779,24 @@ img.kyc {
   margin: 0;
 }
 
+/* A list row that opens its record. */
+.row-link {
+  cursor: pointer;
+}
+
+.row-link:hover td {
+  background: var(--paper-2);
+}
+
+/* One label column, one input column, in every panel that edits fields. */
+.field-grid {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: var(--s2);
+  align-items: center;
+  margin-bottom: var(--s2);
+}
+
 /* ── Section tabs - one town job at a time, everyday work first ──── */
 
 /* Excel-like cells: a value that turns into an input when clicked. */
@@ -1004,6 +1022,10 @@ button.danger-outline:hover {
   }
   .row > button {
     flex: 1 1 auto;
+  }
+  /* A lone secondary action keeps its own size instead of stretching. */
+  .row > button.compact {
+    flex: 0 0 auto;
   }
   .row > input.search {
     flex: 1 1 200px;

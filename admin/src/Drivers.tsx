@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { createDriver, getDrivers } from './api';
 import { Notice, useApi, useAreaScope } from './ui';
 
@@ -17,6 +17,7 @@ interface Driver {
 
 export function Drivers() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const approval = params.get('approval') ?? '';
   const subscription = params.get('subscription') ?? '';
   const q = params.get('q') ?? '';
@@ -96,41 +97,50 @@ export function Drivers() {
       </div>
 
       {showSeed && (
-        <form className="panel" onSubmit={seed}>
-          <h2>New driver (approved immediately — no signup needed)</h2>
-          <div className="row">
-            <input
-              placeholder="Phone +91…"
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              required
-            />
-            <input
-              placeholder="Name"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-            />
-            <input
-              placeholder="Vehicle no"
-              value={form.vehicle_no}
-              onChange={(e) => setForm({ ...form, vehicle_no: e.target.value })}
-            />
-            <input
-              type="number"
-              placeholder="Radius km"
-              value={form.radius_km}
-              onChange={(e) => setForm({ ...form, radius_km: Number(e.target.value) })}
-            />
-            <button className="primary" type="submit">
-              Create
-            </button>
+        <div className="modal-backdrop" onClick={() => setShowSeed(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <form onSubmit={seed}>
+              <h2>New driver (approved immediately — no signup needed)</h2>
+              <div className="row">
+                <input
+                  placeholder="Phone +91…"
+                  value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  required
+                />
+                <input
+                  placeholder="Name"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                />
+                <input
+                  placeholder="Vehicle no"
+                  value={form.vehicle_no}
+                  onChange={(e) => setForm({ ...form, vehicle_no: e.target.value })}
+                />
+                <input
+                  type="number"
+                  placeholder="Radius km"
+                  value={form.radius_km}
+                  onChange={(e) => setForm({ ...form, radius_km: Number(e.target.value) })}
+                />
+              </div>
+              <div className="row">
+                <button className="primary" type="submit">
+                  Create
+                </button>
+                <button type="button" onClick={() => setShowSeed(false)}>
+                  Cancel
+                </button>
+              </div>
+              <p className="muted">
+                Base location can be set on the driver detail page, or by the driver sending their
+                location in WhatsApp. Set the town there too: a driver with no town is never offered
+                a trip.
+              </p>
+            </form>
           </div>
-          <p className="muted">
-            Base location can be set on the driver detail page, or by the driver sending their
-            location in WhatsApp. Set the town there too: a driver with no town is never offered
-            a trip.
-          </p>
-        </form>
+        </div>
       )}
 
       <Notice error={error} loading={loading} onRetry={reload} />
@@ -150,14 +160,16 @@ export function Drivers() {
           </thead>
           <tbody>
             {rows.map((d) => (
-              <tr key={d.id}>
+              <tr key={d.id} className="row-link" onClick={() => navigate(`/drivers/${d.id}`)}>
                 <td data-label="Name">
                   <Link to={`/drivers/${d.id}`}>{d.name ?? '—'}</Link>
                 </td>
                 <td data-label="Phone">{d.phone}</td>
                 <td data-label="Vehicle">{d.vehicle_no ?? '—'}</td>
                 <td data-label="Radius">{d.radius_km} km</td>
-                <td data-label="Town">{d.area_id ? '✓' : <span className="badge warn">none</span>}</td>
+                <td data-label="Town">
+                  {d.area_id ? <span className="badge ok">town</span> : <span className="badge warn">no town</span>}
+                </td>
                 <td data-label="Status">{badge(d)}</td>
                 <td data-label="Rating">{d.rating_avg.toFixed(1)}</td>
               </tr>
