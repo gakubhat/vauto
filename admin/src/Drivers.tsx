@@ -68,7 +68,8 @@ export function Drivers() {
   function badge(d: Driver) {
     if (d.approval_status !== 'approved') return <span className="badge warn">{d.approval_status}</span>;
     const lapsed = d.subscription_until && new Date(d.subscription_until) < new Date();
-    return lapsed ? <span className="badge bad">subscription lapsed</span> : <span className="badge ok">active</span>;
+    // Colour only for what needs a look - a plain "active" is the normal case.
+    return lapsed ? <span className="badge bad">subscription lapsed</span> : 'active';
   }
 
   /** The list carries only the town id - the names come from the towns call. */
@@ -190,11 +191,7 @@ export function Drivers() {
                 <td data-label="Vehicle">{d.vehicle_no ?? '—'}</td>
                 <td data-label="Radius">{d.radius_km} km</td>
                 <td data-label="Town">
-                  {d.area_id ? (
-                    <span className="badge ok">{townName(d.area_id) ?? 'town'}</span>
-                  ) : (
-                    <span className="badge warn">no town</span>
-                  )}
+                  {d.area_id ? townName(d.area_id) ?? 'town' : <span className="badge warn">no town</span>}
                 </td>
                 <td data-label="Status">{badge(d)}</td>
                 <td data-label="Rating">{d.rating_avg.toFixed(1)}</td>
