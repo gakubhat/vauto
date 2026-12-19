@@ -12,7 +12,7 @@ import * as tpl from '../whatsapp/templates';
 /**
  * Office-side KYC recovery.
  *
- * A driver may skip any of the three signup photos, which leaves the matching
+ * A driver may skip any of the signup photos, which leaves the matching
  * column null and the driver unable to be verified. The office can then either
  * upload a document it holds, or ask the driver to send it again over WhatsApp.
  */
@@ -21,6 +21,7 @@ import * as tpl from '../whatsapp/templates';
 export const KYC_SLOTS: Record<string, string> = {
   aadhaar_front: 'kyc_aadhaar_url',
   aadhaar_back: 'kyc_aadhaar_back_url',
+  license: 'kyc_license_url',
   selfie: 'kyc_selfie_url',
 };
 
@@ -70,7 +71,7 @@ export async function addKycDocument(
 ): Promise<KycResult> {
   const column = KYC_SLOTS[slot];
   if (!column) {
-    return { ok: false, status: 400, error: 'slot must be aadhaar_front, aadhaar_back or selfie' };
+    return { ok: false, status: 400, error: 'slot must be aadhaar_front, aadhaar_back, license or selfie' };
   }
   const invalid = validateKycImage(buffer, mimeType);
   if (invalid) return { ok: false, status: 400, error: invalid };

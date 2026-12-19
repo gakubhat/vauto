@@ -83,7 +83,7 @@ phone number from a call.
 |---|---|---|
 | Identity | Name, auto number, Aadhaar number, auto-verified flag, language | Edit any; *Mark verified* stamps `vehicle_verified_at` |
 | Coverage | Base location (map link + coords), radius | Edit base location, change radius |
-| KYC | Aadhaar front/back, selfie, submitted date | **Approve / Reject / Suspend** (approve needs a town set first); **upload** a document the driver skipped; **ask the driver** to send them over WhatsApp |
+| KYC | Aadhaar front/back, driving licence, selfie, submitted date | **Approve / Reject / Suspend** (approve needs a town set first); **upload** a document the driver skipped; **ask the driver** to send them over WhatsApp |
 | Subscription | `subscription_until`, trial end, payment history | **Set expiry date**, record offline payment (amount + cash/QR) |
 | Stats | Leads sent / read, quotes sent, quotes won, median response time, cancels, completion rate, rating, quoted vs paid | — |
 | Trips | Trip history, active trip | Open a trip |
@@ -91,7 +91,7 @@ phone number from a call.
 
 **Seeding a driver** (the cold-start path) is a *Create driver* form here: phone, name, vehicle, base location, radius → inserted with `approval_status = 'approved'`. The driver never signs up and never has to agree to anything. Their first WhatsApp message simply resolves their role from the `drivers` table. The form does not collect a town: set **Town** on the detail page, or the driver sits in no matching pool (D-028).
 
-**If a driver skipped a document** at signup, the KYC panel lets the office **upload** the missing Aadhaar front/back or selfie (stored in the private bucket, ≤6 MB), or **ask the driver** to send it again over WhatsApp. The request only works inside the 24h window — outside it, upload instead or the driver must message first. A re-send never erases a document already on file: the signup write only records the steps that produced an image.
+**If a driver skipped a document** at signup, the KYC panel lets the office **upload** the missing Aadhaar front/back, driving licence or selfie (stored in the private bucket, ≤6 MB), or **ask the driver** to send it again over WhatsApp. The request only works inside the 24h window — outside it, upload instead or the driver must message first. A re-send never erases a document already on file: the signup write only records the steps that produced an image.
 
 **Uploading from a phone.** Each document slot has two buttons: **Take photo**
 (opens the camera) and **Gallery** (opens the photo picker). The browser shrinks
@@ -189,7 +189,7 @@ override* returns the phone to automatic resolution.
 | GET | `/drivers/:id` | Detail |
 | PATCH | `/drivers/:id` | Edit name, vehicle, base location, radius, `preferred_language` (`kannada`\|`english`) |
 | POST | `/drivers/:id/approval` | `{ action: approve \| reject \| suspend }`. **Approve requires a town** — 400 with a message while `area_id` is null (D-028) |
-| POST | `/drivers/:id/kyc/:slot` | Upload one KYC image (`slot` = `aadhaar_front` \| `aadhaar_back` \| `selfie`). Raw body, `Content-Type: image/*`, ≤6 MB (the browser shrinks the photo first) |
+| POST | `/drivers/:id/kyc/:slot` | Upload one KYC image (`slot` = `aadhaar_front` \| `aadhaar_back` \| `license` \| `selfie`). Raw body, `Content-Type: image/*`, ≤6 MB (the browser shrinks the photo first) |
 | POST | `/drivers/:id/request-kyc` | Ask the driver to re-send documents on WhatsApp (only inside the 24h window) |
 | POST | `/drivers/:id/subscription` | `{ paid_amount_paise, paid_via, valid_until }` — records offline cash/QR |
 | POST | `/drivers/:id/role` | Office role override (`rider` \| `driver` \| `auto` to clear) |

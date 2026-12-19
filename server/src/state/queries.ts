@@ -68,6 +68,7 @@ export interface Driver {
   approval_status: 'pending' | 'approved' | 'suspended';
   kyc_aadhaar_url: string | null;
   kyc_aadhaar_back_url: string | null;
+  kyc_license_url: string | null;
   kyc_selfie_url: string | null;
   subscription_until: string | null;
   trial_ends_at: string | null;

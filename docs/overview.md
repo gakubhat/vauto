@@ -487,5 +487,5 @@ Documented, deliberately deferred:
 1. Trial length and price point (₹/month) — undecided
 2. Whether the rider sees the driver's rating before accepting (assumed **yes**, needed to choose)
 3. Whether a driver who cancels repeatedly should be auto-suspended — policy not set
-4. ~~KYC depth at launch~~ — resolved: WhatsApp upload (Aadhaar front/back + selfie, skippable), reviewed by office in Admin → Driver Detail. Office may still approve a driver with no documents if verified face to face.
+4. ~~KYC depth at launch~~ — resolved: WhatsApp upload (Aadhaar front/back, driving licence, selfie, all skippable), reviewed by office in Admin → Driver Detail. Office may still approve a driver with no documents if verified face to face.
 5. Exact `max_drivers_per_lead` — start at 25, tune from response-rate data

@@ -276,6 +276,9 @@ describe('signup', () => {
     expect((await stateOf(NEW_DRIVER))?.state).toBe('awaiting_kyc_aadhaar_back');
 
     await driverStep(NEW_DRIVER, { imageUrl: 'https://example.com/back.jpg' });
+    expect((await stateOf(NEW_DRIVER))?.state).toBe('awaiting_kyc_license');
+
+    await driverStep(NEW_DRIVER, { imageUrl: 'https://example.com/license.jpg' });
     expect((await stateOf(NEW_DRIVER))?.state).toBe('awaiting_kyc_selfie');
 
     await driverStep(NEW_DRIVER, { imageUrl: 'https://example.com/selfie.jpg' });
@@ -288,6 +291,7 @@ describe('signup', () => {
     expect(d?.radius_km).toBe(5);
     expect(d?.kyc_aadhaar_url).toBe('https://example.com/front.jpg');
     expect(d?.kyc_aadhaar_back_url).toBe('https://example.com/back.jpg');
+    expect(d?.kyc_license_url).toBe('https://example.com/license.jpg');
     expect(d?.kyc_selfie_url).toBe('https://example.com/selfie.jpg');
     expect(d?.approval_status).toBe('pending');
   }, 60000);
@@ -349,6 +353,7 @@ describe('signup', () => {
     await driverStep(NEW_DRIVER, { text: 'skip_kyc' });
     await driverStep(NEW_DRIVER, { text: 'skip_kyc' });
     await driverStep(NEW_DRIVER, { text: 'skip_kyc' });
+    await driverStep(NEW_DRIVER, { text: 'skip_kyc' });
 
     expect((await stateOf(NEW_DRIVER))?.state).toBe('idle');
     const { data } = await supabaseAdmin.from('drivers').select('*').eq('phone', NEW_DRIVER).single();
@@ -361,6 +366,7 @@ describe('signup', () => {
     await driverStep(NEW_DRIVER, { text: 'KA-05-1234' });
     await driverStep(NEW_DRIVER, { location: PICKUP });
     await driverStep(NEW_DRIVER, { text: 'radius_5' });
+    await driverStep(NEW_DRIVER, { text: 'skip_kyc' });
     await driverStep(NEW_DRIVER, { text: 'skip_kyc' });
     await driverStep(NEW_DRIVER, { text: 'skip_kyc' });
     await driverStep(NEW_DRIVER, { text: 'skip_kyc' });

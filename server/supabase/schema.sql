@@ -168,6 +168,7 @@ CREATE TABLE drivers (
   approval_status approval_status NOT NULL DEFAULT 'pending',
   kyc_aadhaar_url TEXT,
   kyc_aadhaar_back_url TEXT,
+  kyc_license_url TEXT,
   kyc_selfie_url TEXT,
   aadhaar_no VARCHAR(32),
   vehicle_verified BOOLEAN NOT NULL DEFAULT FALSE,

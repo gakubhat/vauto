@@ -22,6 +22,7 @@ interface DriverDetailData {
   vehicle_verified: boolean;
   kyc_aadhaar_url: string | null;
   kyc_aadhaar_back_url: string | null;
+  kyc_license_url: string | null;
   kyc_selfie_url: string | null;
   subscription_until: string | null;
   rating_avg: number;
@@ -32,10 +33,11 @@ interface DriverDetailData {
   metrics: { leads_sent: number; quotes_sent: number; quotes_won: number; response_rate: number };
 }
 
-/** The three documents the office can add on a driver's behalf. */
+/** The documents the office can add on a driver's behalf. */
 const KYC_UPLOADS: Array<[string, string]> = [
   ['aadhaar_front', 'Aadhaar front'],
   ['aadhaar_back', 'Aadhaar back'],
+  ['license', 'Driving licence'],
   ['selfie', 'Selfie'],
 ];
 
@@ -240,11 +242,12 @@ export function DriverDetail() {
         <div className="row">
           <KycImage src={d.kyc_aadhaar_url} alt="Aadhaar front" />
           <KycImage src={d.kyc_aadhaar_back_url} alt="Aadhaar back" />
+          <KycImage src={d.kyc_license_url} alt="Driving licence" />
           <KycImage src={d.kyc_selfie_url} alt="Selfie" />
-          {!d.kyc_aadhaar_url && !d.kyc_selfie_url && (
+          {!d.kyc_aadhaar_url && !d.kyc_license_url && !d.kyc_selfie_url && (
             <p className="muted">No documents uploaded. Add them below, or ask the driver to send them.</p>
           )}
-          {(d.kyc_aadhaar_url || d.kyc_selfie_url) && (
+          {(d.kyc_aadhaar_url || d.kyc_license_url || d.kyc_selfie_url) && (
             <p className="muted">Links expire after 1 hour - reload the page for fresh ones.</p>
           )}
         </div>

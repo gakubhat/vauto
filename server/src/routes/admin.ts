@@ -233,6 +233,7 @@ adminRouter.get('/drivers/:id', authenticate, async (req: Request, res: Response
   const kycUrls = {
     kyc_aadhaar_url: await signedUrl((driver as Record<string, unknown>).kyc_aadhaar_url as string, config.storageBucketKyc),
     kyc_aadhaar_back_url: await signedUrl((driver as Record<string, unknown>).kyc_aadhaar_back_url as string, config.storageBucketKyc),
+    kyc_license_url: await signedUrl((driver as Record<string, unknown>).kyc_license_url as string, config.storageBucketKyc),
     kyc_selfie_url: await signedUrl((driver as Record<string, unknown>).kyc_selfie_url as string, config.storageBucketKyc),
   };
 

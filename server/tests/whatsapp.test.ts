@@ -65,6 +65,7 @@ function allMessages(): Array<[string, any]> {
       ['helpReply', tpl.helpReply(lang, HELPLINE)],
       ['cancelConfirm', tpl.cancelConfirm(lang)],
       ['kycPrompt', tpl.kycPrompt(lang, 'front')],
+      ['kycPrompt-license', tpl.kycPrompt(lang, 'license')],
       ['leadMessage', tpl.leadMessage(lang, TRIP, 'F', 'N', 'T', '2 km', 'Now')],
       ['youGotTrip', tpl.youGotTrip(lang, 7000, 'R', 'P', 'PU', TRIP)],
       ['otherQuotesWithdrawn', tpl.otherQuotesWithdrawn(lang)],

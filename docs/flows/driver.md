@@ -25,10 +25,11 @@ step 3 and the office sets radius, KYC and approval in the dashboard.
 | 4 | `awaiting_radius` | "How far will you go for a trip?" → 2 / 3 / 5 / 8 km | `drivers.radius_km` |
 | 5 | `awaiting_kyc_aadhaar_front` | "Send a photo of your Aadhaar (front)" — Skip allowed | `drivers.kyc_aadhaar_url` |
 | 6 | `awaiting_kyc_aadhaar_back` | "Now the back" — Skip allowed | `drivers.kyc_aadhaar_back_url` |
-| 7 | `awaiting_kyc_selfie` | "Send a selfie" — Skip allowed | `drivers.kyc_selfie_url` |
+| 7 | `awaiting_kyc_license` | "Now send your driving licence" — Skip allowed | `drivers.kyc_license_url` |
+| 8 | `awaiting_kyc_selfie` | "Send a selfie" — Skip allowed | `drivers.kyc_selfie_url` |
 | 8 | `idle` (pending) | "Your details are with us. We'll message you once verified." | `approval_status = 'pending'` |
 
-KYC images go to the restricted **`kyc`** storage bucket (never the public `photos` bucket) and are reviewed by office staff in Driver Detail. A driver who skips all three is still `pending` — the office can approve them if they were verified face to face, or reject for missing documents. Office-seeded drivers skip this entirely.
+KYC images go to the restricted **`kyc`** storage bucket (never the public `photos` bucket) and are reviewed by office staff in Driver Detail. A driver who skips all four is still `pending` — the office can approve them if they were verified face to face, or reject for missing documents. Office-seeded drivers skip this entirely.
 
 ## States
 
@@ -40,8 +41,9 @@ KYC images go to the restricted **`kyc`** storage bucket (never the public `phot
 | `awaiting_base_location` | Signup 3 | location → `awaiting_radius`; anything else → re-prompt |
 | `awaiting_radius` | Signup 4 | `radius_{n}` → `awaiting_kyc_aadhaar_front` |
 | `awaiting_kyc_aadhaar_front` | Signup 5 | image → `awaiting_kyc_aadhaar_back`; `skip_kyc` → `awaiting_kyc_aadhaar_back` |
-| `awaiting_kyc_aadhaar_back` | Signup 6 | image → `awaiting_kyc_selfie`; `skip_kyc` → `awaiting_kyc_selfie` |
-| `awaiting_kyc_selfie` | Signup 7 | image or `skip_kyc` → `idle` (pending), docs saved |
+| `awaiting_kyc_aadhaar_back` | Signup 6 | image → `awaiting_kyc_license`; `skip_kyc` → `awaiting_kyc_license` |
+| `awaiting_kyc_license` | Signup 7 | image → `awaiting_kyc_selfie`; `skip_kyc` → `awaiting_kyc_selfie` |
+| `awaiting_kyc_selfie` | Signup 8 | image or `skip_kyc` → `idle` (pending), docs saved |
 | `idle` | Available, receives leads | see priority table |
 | `awaiting_quote_amount` | Tapped Quote on a lead | valid number → quote created → `idle`; invalid → re-prompt |
 | `trip_assigned` | Won a trip, not yet moving | `start_trip` → `en_route`; `arrived` (skipping the step) → `awaiting_ride_otp` (the rider is still told the driver is on the way); the rider's code → `awaiting_ride_otp` (the code is the arrival); cancel → `awaiting_cancel_confirm` |
@@ -68,7 +70,8 @@ stateDiagram-v2
     awaiting_radius : Signup step 4 - coverage radius
     awaiting_kyc_aadhaar_front : KYC step 1 - Aadhaar front
     awaiting_kyc_aadhaar_back : KYC step 2 - Aadhaar back
-    awaiting_kyc_selfie : KYC step 3 - selfie
+    awaiting_kyc_license : KYC step 3 - driving licence
+    awaiting_kyc_selfie : KYC step 4 - selfie
     idle : Available - receives leads
     awaiting_quote_amount : Entering a price for one trip
     trip_assigned : Won a trip, heading to pickup
@@ -89,7 +92,8 @@ stateDiagram-v2
     awaiting_radius --> awaiting_kyc_aadhaar_front : taps a radius
     awaiting_radius --> awaiting_radius : anything else - re-prompt
     awaiting_kyc_aadhaar_front --> awaiting_kyc_aadhaar_back : sends photo or taps Skip
-    awaiting_kyc_aadhaar_back --> awaiting_kyc_selfie : sends photo or taps Skip
+    awaiting_kyc_aadhaar_back --> awaiting_kyc_license : sends photo or taps Skip
+    awaiting_kyc_license --> awaiting_kyc_selfie : sends photo or taps Skip
     awaiting_kyc_selfie --> idle : sends photo or taps Skip - now pending approval
     idle --> awaiting_quote_amount : taps Quote on a lead
     idle --> awaiting_quote_amount : types an amount with exactly one open trip

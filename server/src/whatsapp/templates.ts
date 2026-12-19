@@ -792,8 +792,8 @@ export function askRadius(lang: Lang, options: number[]): OutMessage {
   };
 }
 
-export function kycPrompt(lang: Lang, step: 'front' | 'back' | 'selfie'): OutMessage {
-  const key = step === 'front' ? 'kyc_front' : step === 'back' ? 'kyc_back' : 'kyc_selfie';
+export function kycPrompt(lang: Lang, step: 'front' | 'back' | 'license' | 'selfie'): OutMessage {
+  const key = { front: 'kyc_front', back: 'kyc_back', license: 'kyc_license', selfie: 'kyc_selfie' }[step];
   return {
     kind: 'buttons',
     body: t(key, lang),

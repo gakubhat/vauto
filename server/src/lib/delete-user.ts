@@ -89,7 +89,7 @@ export async function deleteRiderCompletely(riderId: string): Promise<DeleteResu
 export async function deleteDriverCompletely(driverId: string): Promise<DeleteResult> {
   const { data: driver } = await supabaseAdmin
     .from('drivers')
-    .select('phone, kyc_aadhaar_url, kyc_aadhaar_back_url, kyc_selfie_url')
+    .select('phone, kyc_aadhaar_url, kyc_aadhaar_back_url, kyc_license_url, kyc_selfie_url')
     .eq('id', driverId)
     .maybeSingle();
 
@@ -97,6 +97,7 @@ export async function deleteDriverCompletely(driverId: string): Promise<DeleteRe
     phone: string;
     kyc_aadhaar_url: string | null;
     kyc_aadhaar_back_url: string | null;
+    kyc_license_url: string | null;
     kyc_selfie_url: string | null;
   } | null;
 
@@ -129,6 +130,7 @@ export async function deleteDriverCompletely(driverId: string): Promise<DeleteRe
   if (d) {
     await removeFromStorage(d.kyc_aadhaar_url, config.storageBucketKyc);
     await removeFromStorage(d.kyc_aadhaar_back_url, config.storageBucketKyc);
+    await removeFromStorage(d.kyc_license_url, config.storageBucketKyc);
     await removeFromStorage(d.kyc_selfie_url, config.storageBucketKyc);
   }
 

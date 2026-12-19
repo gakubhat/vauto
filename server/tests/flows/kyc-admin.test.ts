@@ -52,6 +52,13 @@ describe('office uploads a document the driver skipped', () => {
     expect((await getDriverById(id))?.kyc_selfie_url).toBeTruthy();
   }, 60000);
 
+  it('accepts the driving licence slot too', async () => {
+    const id = await seedDriver(DRIVER_A_PHONE, { approved: false });
+    const res = await addKycDocument(id, 'license', Buffer.from('fake-image'), 'image/jpeg', fakeUpload);
+    expect(res.ok).toBe(true);
+    expect((await getDriverById(id))?.kyc_license_url).toBeTruthy();
+  }, 60000);
+
   it('rejects an unknown slot, a wrong type and an empty body', async () => {
     const id = await seedDriver(DRIVER_A_PHONE, { approved: false });
     expect((await addKycDocument(id, 'passport', Buffer.from([1]), 'image/jpeg', fakeUpload)).ok).toBe(false);

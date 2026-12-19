@@ -398,7 +398,8 @@
       "awaiting_radius": "Signup step 4 - coverage radius",
       "awaiting_kyc_aadhaar_front": "KYC step 1 - Aadhaar front",
       "awaiting_kyc_aadhaar_back": "KYC step 2 - Aadhaar back",
-      "awaiting_kyc_selfie": "KYC step 3 - selfie",
+      "awaiting_kyc_license": "KYC step 3 - driving licence",
+      "awaiting_kyc_selfie": "KYC step 4 - selfie",
       "idle": "Available - receives leads",
       "awaiting_quote_amount": "Entering a price for one trip",
       "trip_assigned": "Won a trip, heading to pickup",
@@ -466,6 +467,11 @@
       },
       {
         "from": "awaiting_kyc_aadhaar_back",
+        "to": "awaiting_kyc_license",
+        "action": "sends photo or taps Skip"
+      },
+      {
+        "from": "awaiting_kyc_license",
         "to": "awaiting_kyc_selfie",
         "action": "sends photo or taps Skip"
       },

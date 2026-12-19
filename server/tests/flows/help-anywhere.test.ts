@@ -128,6 +128,7 @@ describe('help reaches the office from every state', () => {
     await driverStep(NEW_DRIVER, { text: 'skip_kyc' });
     await driverStep(NEW_DRIVER, { text: 'skip_kyc' });
     await driverStep(NEW_DRIVER, { text: 'skip_kyc' });
+    await driverStep(NEW_DRIVER, { text: 'skip_kyc' });
     expect((await stateOf(NEW_DRIVER))?.state).toBe('idle');
 
     await driverStep(NEW_DRIVER, { text: 'help' });

@@ -399,6 +399,7 @@ export const T: Record<string, Entry> = {
   radius_km: { en: '{n} km', kn: '{n} ಕಿ.ಮೀ' },
   kyc_front: { en: 'Send a photo of your Aadhaar (front).', kn: 'ನಿಮ್ಮ ಆಧಾರ್ ಫೋಟೋ ಕಳುಹಿಸಿ (ಮುಂಭಾಗ).' },
   kyc_back: { en: 'Now the back of your Aadhaar.', kn: 'ಈಗ ಆಧಾರ್‌ನ ಹಿಂಭಾಗ.' },
+  kyc_license: { en: 'Now send your driving licence.', kn: 'ಈಗ ನಿಮ್ಮ ಡ್ರೈವಿಂಗ್ ಲೈಸೆನ್ಸ್ ಕಳುಹಿಸಿ.' },
   kyc_selfie: { en: 'Now send a selfie.', kn: 'ಈಗ ನಿಮ್ಮ ಭಾವಚಿತ್ರ/ಸೆಲ್ಫಿ ಕಳುಹಿಸಿ.' },
   kyc_received: { en: 'Received.', kn: 'ತಲುಪಿದೆ.' },
   kyc_submitted: {

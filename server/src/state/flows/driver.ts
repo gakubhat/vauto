@@ -151,12 +151,23 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
     return sendD(phone, tpl.kycPrompt(lang, 'front'), 'awaiting_kyc_aadhaar_front');
   }
 
-  const kycOrder = ['awaiting_kyc_aadhaar_front', 'awaiting_kyc_aadhaar_back', 'awaiting_kyc_selfie'];
+  const kycOrder = [
+    'awaiting_kyc_aadhaar_front',
+    'awaiting_kyc_aadhaar_back',
+    'awaiting_kyc_license',
+    'awaiting_kyc_selfie',
+  ];
   if (kycOrder.includes(state)) {
-    const step = state === 'awaiting_kyc_aadhaar_front' ? 'front' : state === 'awaiting_kyc_aadhaar_back' ? 'back' : 'selfie';
+    const step = {
+      awaiting_kyc_aadhaar_front: 'front',
+      awaiting_kyc_aadhaar_back: 'back',
+      awaiting_kyc_license: 'license',
+      awaiting_kyc_selfie: 'selfie',
+    }[state] as 'front' | 'back' | 'license' | 'selfie';
     if (input.imageUrl) {
       if (step === 'front') await upsertSession(phone, { data: { kyc_aadhaar_front_url: input.imageUrl } });
       if (step === 'back') await upsertSession(phone, { data: { kyc_aadhaar_back_url: input.imageUrl } });
+      if (step === 'license') await upsertSession(phone, { data: { kyc_license_url: input.imageUrl } });
       await sendD(phone, tpl.kycReceived(lang), state);
     } else if (text !== 'skip_kyc') {
       return sendD(phone, tpl.needImage(lang), state);
@@ -167,6 +178,10 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
       return sendD(phone, tpl.kycPrompt(lang, 'back'), 'awaiting_kyc_aadhaar_back');
     }
     if (step === 'back') {
+      await upsertSession(phone, { state: 'awaiting_kyc_license' });
+      return sendD(phone, tpl.kycPrompt(lang, 'license'), 'awaiting_kyc_license');
+    }
+    if (step === 'license') {
       await upsertSession(phone, { state: 'awaiting_kyc_selfie' });
       return sendD(phone, tpl.kycPrompt(lang, 'selfie'), 'awaiting_kyc_selfie');
     }
@@ -181,6 +196,7 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
     const patch: Record<string, unknown> = { approval_status: 'pending' };
     if (d.kyc_aadhaar_front_url) patch.kyc_aadhaar_url = d.kyc_aadhaar_front_url;
     if (d.kyc_aadhaar_back_url) patch.kyc_aadhaar_back_url = d.kyc_aadhaar_back_url;
+    if (d.kyc_license_url) patch.kyc_license_url = d.kyc_license_url;
     if (input.imageUrl) patch.kyc_selfie_url = input.imageUrl;
     await supabaseAdmin.from('drivers').update(patch).eq('id', driver.id);
     await resetSession(phone, { state: 'idle', role: 'driver' });
