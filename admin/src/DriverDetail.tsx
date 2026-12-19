@@ -411,23 +411,23 @@ export function DriverDetail() {
         {townPlaces.length > 0 && (
           <div className="row">
             <label style={{ width: 90 }}>Near a place</label>
-            <select
-              value=""
+            {/* Searchable: 86 places is too many for a plain dropdown. */}
+            <input
+              list="coverage-places"
+              placeholder="type a place name…"
               onChange={(e) => {
-                const p = townPlaces.find((x) => x.id === e.target.value);
+                const p = townPlaces.find((x) => x.name === e.target.value);
                 if (!p) return;
                 setBaseLat(String(p.lat));
                 setBaseLng(String(p.lng));
                 setBaseText(p.name);
               }}
-            >
-              <option value="">pick a landmark…</option>
+            />
+            <datalist id="coverage-places">
               {townPlaces.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
+                <option key={p.id} value={p.name} />
               ))}
-            </select>
+            </datalist>
           </div>
         )}
         <TownMap
