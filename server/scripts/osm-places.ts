@@ -32,15 +32,15 @@ const ZONES: Zone[] = [
 ];
 
 // What a rider would actually name as a pickup or drop, with a priority for
-// ordering (lower = more important).
+// ordering (lower = more important). Three kinds only: hospital,
+// college/school, bus stop.
 const KINDS: Array<{ tag: string; value: RegExp; priority: number; label: string }> = [
-  { tag: 'railway', value: /^station$/, priority: 1, label: 'railway station' },
-  { tag: 'amenity', value: /^bus_station$/, priority: 2, label: 'bus stand' },
-  { tag: 'amenity', value: /^hospital$/, priority: 3, label: 'hospital' },
-  { tag: 'amenity', value: /^marketplace$/, priority: 4, label: 'market' },
-  { tag: 'amenity', value: /^(college|university)$/, priority: 5, label: 'college' },
-  { tag: 'amenity', value: /^police$/, priority: 6, label: 'police' },
-  { tag: 'highway', value: /^mini_roundabout$/, priority: 7, label: 'circle' },
+  { tag: 'amenity', value: /^hospital$/, priority: 1, label: 'hospital' },
+  { tag: 'amenity', value: /^college$/, priority: 2, label: 'college' },
+  { tag: 'amenity', value: /^school$/, priority: 3, label: 'school' },
+  { tag: 'amenity', value: /^university$/, priority: 4, label: 'university' },
+  { tag: 'amenity', value: /^bus_station$/, priority: 5, label: 'bus stand' },
+  { tag: 'highway', value: /^bus_stop$/, priority: 6, label: 'bus stop' },
 ];
 
 const ENDPOINTS = [
@@ -66,6 +66,7 @@ function arg(name: string, fallback: string): string {
 // Dharwad town circle is ~4 km around 15.4522, 74.9989 - a slightly wider box.
 const BBOX = arg('bbox', '15.40,74.94,15.52,75.06');
 const OUT = arg('out', 'dharwad-places.csv');
+const LABELS = arg('labels', 'scripts/place-labels.json');
 const TOWN = { name: 'Dharwad', lat: 15.452222, lng: 74.998856, radiusKm: 4 };
 
 function buildQuery(bbox: string): string {
@@ -198,6 +199,20 @@ async function main(): Promise<void> {
     for (const p of await nominatim(BBOX)) add(p.name, p.nameKn, p.lat, p.lng, p.priority, p.fame);
   }
 
+  // Curated Kannada labels survive a rerun: the CSV is regenerated, this file is not.
+  let fromLabels = 0;
+  try {
+    const labels = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), LABELS), 'utf8')) as Record<string, string>;
+    for (const r of rows) {
+      if (!r.nameKn && labels[r.name]) {
+        r.nameKn = labels[r.name];
+        fromLabels += 1;
+      }
+    }
+  } catch {
+    // No labels file yet - the no-Kannada count tells the curator what is left.
+  }
+
   // Famous first inside a category, so the hospital a rider knows leads.
   rows.sort((a, b) => a.priority - b.priority || b.fame - a.fame || a.name.localeCompare(b.name));
 
@@ -213,7 +228,7 @@ async function main(): Promise<void> {
 
   const noKn = rows.filter((r) => !r.nameKn).length;
   const byZone = ZONES.map((z) => `${z.name}: ${rows.filter((r) => r.locality === z.name).length}`).join(', ');
-  console.log(`Wrote ${file}: ${rows.length} places (${noKn} without Kannada)`);
+  console.log(`Wrote ${file}: ${rows.length} places (${noKn} without Kannada, ${fromLabels} from the labels file)`);
   console.log(`By zone - ${byZone}`);
   console.log('Next: curate, make sure the locality names exist on the town, then import in the dashboard.');
 }
