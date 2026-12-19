@@ -1063,8 +1063,8 @@ button.danger-outline:hover {
     flex: 1 0 auto;
     text-align: center;
     white-space: nowrap;
-    font-size: 13px;
-    padding: 12px 8px;
+    font-size: 15px;
+    padding: 12px 10px;
     border-radius: 0;
   }
   .sidebar a.secondary {
@@ -1083,7 +1083,7 @@ button.danger-outline:hover {
     width: auto;
     min-height: 36px;
     padding: 6px 10px;
-    font-size: 12.5px;
+    font-size: 14px;
   }
 
   /* A table row becomes a card: the header is dropped and each cell is
