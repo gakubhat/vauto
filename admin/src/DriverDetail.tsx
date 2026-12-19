@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { compressImage, getDriver, getTowns, patchDriver, recordSubscription, requestDriverKyc, setApproval, setDriverRole, uploadDriverKyc } from './api';
+import { compressImage, getDriver, getPlaces, getTowns, patchDriver, recordSubscription, requestDriverKyc, setApproval, setDriverRole, uploadDriverKyc } from './api';
 import { DeleteUserButton } from './DeleteUserButton';
 import { KycImage } from './KycImage';
 import { TownMapV2 as TownMap } from './MapV2';
@@ -56,8 +56,24 @@ export function DriverDetail() {
   const [baseLng, setBaseLng] = useState('');
   const [baseText, setBaseText] = useState('');
   const [language, setLanguage] = useState('kannada');
-  const [areas, setAreas] = useState<Array<{ id: string; name: string }>>([]);
+  const [areas, setAreas] = useState<Array<{ id: string; name: string; centre_lat?: number; centre_lng?: number }>>([]);
+  // The town chosen in the Coverage card; saved with the waiting spot.
+  const [townId, setTownId] = useState('');
+  // The selected town's places, so the waiting spot can be snapped to a known landmark.
+  const [townPlaces, setTownPlaces] = useState<Array<{ id: string; name: string; lat: number; lng: number }>>([]);
   const [uploading, setUploading] = useState<string | null>(null);
+
+  async function loadTownPlaces(areaId: string | null): Promise<void> {
+    if (!areaId) {
+      setTownPlaces([]);
+      return;
+    }
+    try {
+      setTownPlaces((await getPlaces(areaId)) as Array<{ id: string; name: string; lat: number; lng: number }>);
+    } catch {
+      setTownPlaces([]);
+    }
+  }
 
   async function load() {
     setLoadError(null);
@@ -79,6 +95,8 @@ export function DriverDetail() {
     setBaseLng(typeof row.base_lng === 'number' ? String(row.base_lng) : '');
     setBaseText(row.base_text ?? '');
     setLanguage(row.preferred_language === 'english' ? 'english' : 'kannada');
+    setTownId(row.area_id ?? '');
+    void loadTownPlaces(row.area_id);
   }
 
   useEffect(() => {
@@ -135,6 +153,7 @@ export function DriverDetail() {
     }
     await act(() =>
       patchDriver(id, {
+        area_id: townId || null,
         base_lat: lat,
         base_lng: lng,
         base_text: baseText.trim() === '' ? null : baseText.trim(),
@@ -359,9 +378,58 @@ export function DriverDetail() {
           )}
         </p>
         <p className="muted" style={{ marginTop: 0 }}>
-          Click the map to move the waiting spot, drag the blue handle on the circle's edge to
-          size how far he covers. The fields below follow, and you can still type exact numbers.
+          Pick the town first - the map moves to it. Then click the map to move the waiting spot,
+          drag the blue handle on the circle's edge to size how far he covers. The fields below
+          follow, and you can still type exact numbers.
         </p>
+        <div className="row">
+          <label style={{ width: 90 }}>Town</label>
+          <select
+            value={townId}
+            onChange={(e) => {
+              const areaId = e.target.value;
+              setTownId(areaId);
+              const town = areas.find((a) => a.id === areaId);
+              // The map follows the town, so the next click lands in the right place.
+              if (town && typeof town.centre_lat === 'number' && typeof town.centre_lng === 'number') {
+                setBaseLat(town.centre_lat.toFixed(6));
+                setBaseLng(town.centre_lng.toFixed(6));
+                setBaseText(town.name);
+              }
+              void loadTownPlaces(areaId || null);
+            }}
+          >
+            <option value="">unassigned (never matched by a town)</option>
+            {(areas ?? []).map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+          <span className="muted">A driver belongs to one town; set at in-person onboarding.</span>
+        </div>
+        {townPlaces.length > 0 && (
+          <div className="row">
+            <label style={{ width: 90 }}>Near a place</label>
+            <select
+              value=""
+              onChange={(e) => {
+                const p = townPlaces.find((x) => x.id === e.target.value);
+                if (!p) return;
+                setBaseLat(String(p.lat));
+                setBaseLng(String(p.lng));
+                setBaseText(p.name);
+              }}
+            >
+              <option value="">pick a landmark…</option>
+              {townPlaces.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <TownMap
           lat={Number(baseLat) || d.base_lat || 0}
           lng={Number(baseLng) || d.base_lng || 0}
@@ -382,18 +450,6 @@ export function DriverDetail() {
           <input value={baseText} onChange={(e) => setBaseText(e.target.value)} />
         </div>
         <div className="row">
-          <label style={{ width: 90 }}>Town</label>
-          <select value={d.area_id ?? ''} onChange={(e) => void act(() => patchDriver(d.id, { area_id: e.target.value || null }))}>
-            <option value="">unassigned (never matched by a town)</option>
-            {(areas ?? []).map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-          <span className="muted">A driver belongs to one town; set at in-person onboarding.</span>
-        </div>
-        <div className="row">
           <label style={{ width: 90 }}>Radius (km)</label>
           <input
             type="number"
@@ -406,7 +462,7 @@ export function DriverDetail() {
           <button className="primary" onClick={() => void saveCoverage(d.id)}>
             Save waiting spot and radius
           </button>
-          <span className="muted">Writes the base location and the coverage radius together.</span>
+          <span className="muted">Writes the town, the base location and the coverage radius together.</span>
         </div>
       </div>
 
