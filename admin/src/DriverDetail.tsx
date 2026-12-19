@@ -383,12 +383,6 @@ export function DriverDetail() {
           <input value={baseText} onChange={(e) => setBaseText(e.target.value)} />
         </div>
         <div className="row">
-          <button className="primary" onClick={() => void saveCoverage(d.id)}>
-            Save waiting spot and radius
-          </button>
-          <span className="muted">Writes the base location and the coverage radius together.</span>
-        </div>
-        <div className="row">
           <label style={{ width: 90 }}>Town</label>
           <select value={d.area_id ?? ''} onChange={(e) => void act(() => patchDriver(d.id, { area_id: e.target.value || null }))}>
             <option value="">unassigned (never matched by a town)</option>
@@ -408,6 +402,12 @@ export function DriverDetail() {
             onChange={(e) => setRadius(Number(e.target.value))}
             style={{ width: 90 }}
           />
+        </div>
+        <div className="row">
+          <button className="primary" onClick={() => void saveCoverage(d.id)}>
+            Save waiting spot and radius
+          </button>
+          <span className="muted">Writes the base location and the coverage radius together.</span>
         </div>
       </div>
 
