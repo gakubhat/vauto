@@ -993,6 +993,18 @@ img.kyc {
     font-weight: 600;
     font-size: 14px;
   }
+  /* Long values (Kannada names) sit next to their label instead of being
+     pushed to the far edge. */
+  table.mobile-cards td.muted,
+  table.mobile-cards td[data-label='Area'] {
+    justify-content: flex-start;
+    text-align: left;
+  }
+  /* The 44px control height is for real actions, not the compact row select. */
+  table.mobile-cards select {
+    min-height: 36px;
+    padding: 4px 8px;
+  }
   /* Row actions wrap under their label instead of squeezing into one line. */
   table.mobile-cards td[data-label='Actions'] {
     flex-wrap: wrap;
