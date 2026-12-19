@@ -79,6 +79,8 @@ export function TownDetail() {
   const [pinFor, setPinFor] = useState<Locality | null>(null);
   // Filters both lists at once - the page already holds every row.
   const [q, setQ] = useState('');
+  // While searching, both lists show together, so a name is found whatever it is.
+  const searching = q.trim() !== '';
   // Everyday work first: the town's own settings are the rare job.
   const [tab, setTab] = useState<'localities' | 'places' | 'map' | 'data' | 'overview'>('localities');
 
@@ -134,7 +136,8 @@ export function TownDetail() {
         )}
       </div>
 
-      <div className="tabs" role="tablist">
+      {!searching && (
+        <div className="tabs" role="tablist">
         {(
           [
             ['localities', `Localities (${localitiesApi.data?.length ?? 0})`],
@@ -154,9 +157,10 @@ export function TownDetail() {
             {label}
           </button>
         ))}
-      </div>
+        </div>
+      )}
 
-      {tab === 'localities' && (
+      {(searching || tab === 'localities') && (
         <Localities
           town={town}
           localities={localitiesApi.data ?? []}
@@ -165,6 +169,7 @@ export function TownDetail() {
           onAdd={(body) => act(() => createLocality(town.id, body), 'Area added.')}
           onEdit={(locId, body) => act(() => patchLocality(locId, body), 'Area updated.')}
           onSetPin={(loc) => {
+            setQ('');
             setPinFor(loc);
             setTab('map');
           }}
@@ -177,7 +182,7 @@ export function TownDetail() {
         />
       )}
 
-      {tab === 'places' && (
+      {(searching || tab === 'places') && (
         <Places
           town={town}
           localities={localitiesApi.data ?? []}
@@ -196,7 +201,7 @@ export function TownDetail() {
         />
       )}
 
-      {tab === 'map' && (
+      {!searching && tab === 'map' && (
         <>
           {pinFor ? (
             <p className="muted">Tap the map to set the centre pin of {pinFor.name}.</p>
@@ -220,7 +225,7 @@ export function TownDetail() {
         </>
       )}
 
-      {tab === 'data' && (
+      {!searching && tab === 'data' && (
         <Data
           town={town}
           onImported={() =>
@@ -229,7 +234,7 @@ export function TownDetail() {
         />
       )}
 
-      {tab === 'overview' && (
+      {!searching && tab === 'overview' && (
         <Overview town={town} onSave={(body) => act(() => patchTown(town.id, body), 'Town updated.')} />
       )}
     </>
