@@ -828,6 +828,12 @@ img.kyc {
     padding: var(--s3) var(--s3) var(--s5);
   }
 
+  /* The topbar pulls against the content padding - keep them the same size. */
+  .topbar {
+    margin: calc(-1 * var(--s3)) calc(-1 * var(--s3)) var(--s3);
+    padding: var(--s2) var(--s3);
+  }
+
   /* Thumb-sized controls: the office uses this one-handed on a phone. */
   button,
   input,

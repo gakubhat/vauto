@@ -299,7 +299,7 @@ function Localities({
   return (
     <div className="panel">
       <h2>Localities ({localities.length})</h2>
-      <table>
+      <table className="mobile-cards">
         <thead>
           <tr>
             <th>Name</th>
@@ -313,16 +313,16 @@ function Localities({
         <tbody>
           {localities.map((l) => (
             <tr key={l.id} className={l.id === editing ? 'selected' : ''}>
-              <td>
+              <td data-label="Name">
                 <span className={`badge ${l.active ? 'ok' : 'warn'}`}>{l.active ? 'on' : 'hidden'}</span> {l.name}
               </td>
-              <td className="muted">{l.name_kn ?? ''}</td>
-              <td className="muted">
+              <td className="muted" data-label="Kannada">{l.name_kn ?? ''}</td>
+              <td className="muted" data-label="Pin">
                 {l.centre_lat === null ? 'none' : `${l.centre_lat.toFixed(4)}, ${l.centre_lng?.toFixed(4)}`}
               </td>
-              <td>{count(l.id)}</td>
-              <td>{l.sort_order}</td>
-              <td>
+              <td data-label="Places">{count(l.id)}</td>
+              <td data-label="Order">{l.sort_order}</td>
+              <td data-label="Actions">
                 <button onClick={() => startEdit(l)}>Edit</button>
                 <button onClick={() => onSetPin(l)}>Set pin</button>
                 <button onClick={() => onEdit(l.id, { active: !l.active })}>{l.active ? 'Hide' : 'Show'}</button>
@@ -449,16 +449,16 @@ function Places({
           <h3>
             {g.name} <span className="muted">({g.rows.length})</span>
           </h3>
-          <table>
+          <table className="mobile-cards">
             <tbody>
               {g.rows.map((p) => (
                 <tr key={p.id} className={p.id === editing ? 'selected' : ''}>
-                  <td>
+                  <td data-label="Name">
                     <span className={`badge ${p.active ? 'ok' : 'warn'}`}>{p.active ? 'on' : 'hidden'}</span>{' '}
                     {p.name}
                   </td>
-                  <td className="muted">{p.name_kn ?? ''}</td>
-                  <td>
+                  <td className="muted" data-label="Kannada">{p.name_kn ?? ''}</td>
+                  <td data-label="Area">
                     <select value={p.locality_id ?? ''} onChange={(e) => onMove(p.id, e.target.value || null)}>
                       <option value="">Town level</option>
                       {localities.map((l) => (
@@ -468,8 +468,8 @@ function Places({
                       ))}
                     </select>
                   </td>
-                  <td>{p.sort_order}</td>
-                  <td>
+                  <td data-label="Order">{p.sort_order}</td>
+                  <td data-label="Actions">
                     <button onClick={() => startEdit(p)}>Edit</button>
                     <button onClick={() => onEdit(p.id, { active: !p.active })}>
                       {p.active ? 'Hide' : 'Show'}
