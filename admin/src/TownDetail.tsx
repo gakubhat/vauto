@@ -191,6 +191,7 @@ export function TownDetail() {
 
       {(searching || tab === 'places') && (
         <Places
+          town={town}
           localities={localitiesApi.data ?? []}
           places={placesApi.data ?? []}
           query={q}
@@ -517,6 +518,7 @@ function Localities({
 const blankPlace = { name: '', name_kn: '', order: '0', group: '' };
 
 function Places({
+  town,
   localities,
   places,
   query,
@@ -527,6 +529,7 @@ function Places({
   onDelete,
   draft,
 }: {
+  town: Town;
   localities: Locality[];
   places: Place[];
   query: string;
@@ -540,6 +543,7 @@ function Places({
   const [form, setForm] = useState(blankPlace);
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
+  const [adding, setAdding] = useState(false);
   // 86 places is a wall - each group folds. Town level starts open.
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set(['town']));
   const toggleGroup = (id: string | null): void => {
@@ -559,8 +563,7 @@ function Places({
     setLng(String(draft.lng));
   }, [draft]);
 
-  function submit(e: React.FormEvent): void {
-    e.preventDefault();
+  function save(): void {
     const body = {
       name: form.name.trim(),
       name_kn: form.name_kn.trim() || null,
@@ -574,6 +577,7 @@ function Places({
     setForm(blankPlace);
     setLat('');
     setLng('');
+    setAdding(false);
   }
 
   const needle = query.trim().toLowerCase();
@@ -666,41 +670,67 @@ function Places({
         </div>
       ))}
       {needle && groups.length === 0 && <p className="muted">No matching place.</p>}
-      <form className="panel" onSubmit={submit} style={{ background: 'transparent', padding: 0 }}>
-        <h3>Add a place</h3>
-        <div className="row">
-          <input placeholder="Place name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <input
-            placeholder="Kannada (optional)"
-            value={form.name_kn}
-            onChange={(e) => setForm({ ...form, name_kn: e.target.value })}
-          />
-          <select value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value })}>
-            <option value="">Town level</option>
-            {localities.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-          <input
-            placeholder="Order"
-            value={form.order}
-            onChange={(e) => setForm({ ...form, order: e.target.value })}
-            style={{ width: 70 }}
-          />
+      <div className="row">
+        <button className="primary" onClick={() => setAdding(true)}>
+          Add a place
+        </button>
+      </div>
+
+      {adding && (
+        <div className="modal-backdrop" onClick={() => setAdding(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>Add a place</h3>
+            <div className="row">
+              <input placeholder="Place name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <input
+                placeholder="Kannada (optional)"
+                value={form.name_kn}
+                onChange={(e) => setForm({ ...form, name_kn: e.target.value })}
+              />
+              <select value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value })}>
+                <option value="">Town level</option>
+                {localities.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                placeholder="Order"
+                value={form.order}
+                onChange={(e) => setForm({ ...form, order: e.target.value })}
+                style={{ width: 70 }}
+              />
+            </div>
+            <div className="row">
+              <input placeholder="Lat" value={lat} onChange={(e) => setLat(e.target.value)} style={{ width: 130 }} />
+              <input placeholder="Lng" value={lng} onChange={(e) => setLng(e.target.value)} style={{ width: 130 }} />
+              <span className="muted">or tap the map</span>
+            </div>
+            <TownMapPanel
+              town={town}
+              localities={localities}
+              places={places}
+              draft={
+                lat !== '' && lng !== '' && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))
+                  ? { lat: Number(lat), lng: Number(lng) }
+                  : null
+              }
+              pinFor={null}
+              onMapClick={(la, ln) => {
+                setLat(String(la));
+                setLng(String(ln));
+              }}
+            />
+            <div className="row">
+              <button className="primary" onClick={save}>
+                Add place
+              </button>
+              <button onClick={() => setAdding(false)}>Cancel</button>
+            </div>
+          </div>
         </div>
-        <div className="row">
-          <input placeholder="Lat" value={lat} onChange={(e) => setLat(e.target.value)} style={{ width: 130 }} />
-          <input placeholder="Lng" value={lng} onChange={(e) => setLng(e.target.value)} style={{ width: 130 }} />
-          <button className="primary" type="submit">
-            Add place
-          </button>
-        </div>
-        <p className="muted" style={{ marginBottom: 0 }}>
-          Tip: click the map to set the coordinates, then type the name. Click any value in the list to edit it.
-        </p>
-      </form>
+      )}
     </div>
   );
 }
