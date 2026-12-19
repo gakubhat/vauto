@@ -797,6 +797,33 @@ img.kyc {
   margin-bottom: var(--s2);
 }
 
+/* Town list: a name that opens the manage page. */
+.town-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
+}
+
+.town-card {
+  display: block;
+  min-width: 160px;
+  padding: var(--s3) var(--s4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.town-card:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+  text-decoration: none;
+}
+
 /* ── Section tabs - one town job at a time, everyday work first ──── */
 
 /* Excel-like cells: a value that turns into an input when clicked. */

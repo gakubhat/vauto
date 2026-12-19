@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { createTown, getTownInterest, getTowns, patchTown } from './api';
+import { createTown, getTownInterest, getTowns } from './api';
 import { ActionNote, Notice, useApi } from './ui';
 import { TownMapV2 as TownMap } from './MapV2';
 
@@ -32,10 +32,6 @@ export function Towns() {
   const { data: interest } = useApi<Interest[]>(() => getTownInterest() as Promise<Interest[]>);
   const [form, setForm] = useState(blankTown);
   const [note, setNote] = useState<string | null>(null);
-  // Inline editing of one town: the map and the number fields share editForm,
-  // so they can never disagree.
-  const [editing, setEditing] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState(blankTown);
 
   // The add-map opens somewhere sensible: the first town if any, else Hosapete.
   const first = towns?.[0];
@@ -78,45 +74,6 @@ export function Towns() {
     setForm(blankTown);
   }
 
-  function startEdit(t: Town): void {
-    setEditing(t.id);
-    setEditForm({
-      name: t.name,
-      name_kn: t.name_kn ?? '',
-      centre_lat: String(t.centre_lat),
-      centre_lng: String(t.centre_lng),
-      radius_km: String(t.radius_km),
-    });
-  }
-
-  async function saveEdit(t: Town): Promise<void> {
-    const lat = Number(editForm.centre_lat);
-    const lng = Number(editForm.centre_lng);
-    const radius = Number(editForm.radius_km);
-    if (
-      !editForm.name.trim() ||
-      !Number.isFinite(lat) ||
-      !Number.isFinite(lng) ||
-      !Number.isInteger(radius) ||
-      radius <= 0
-    ) {
-      setNote('Could not save: a name, numeric centre and positive whole radius are required.');
-      return;
-    }
-    await act(
-      () =>
-        patchTown(t.id, {
-          name: editForm.name.trim(),
-          name_kn: editForm.name_kn.trim() || null,
-          centre_lat: lat,
-          centre_lng: lng,
-          radius_km: radius,
-        }),
-      'Town updated.',
-    );
-    setEditing(null);
-  }
-
   return (
     <>
       <h1>Towns</h1>
@@ -128,130 +85,15 @@ export function Towns() {
       <ActionNote note={note} />
       <Notice error={error} loading={loading} onRetry={reload} />
 
-      {editing && (
-        <div className="panel">
-          <h2>Edit on the map</h2>
-          <p className="muted" style={{ marginTop: 0 }}>
-            Click the map to move the centre, drag the blue handle on the circle's edge to size
-            the radius. The fields in the row below follow, and you can still type exact numbers.
-          </p>
-          <TownMap
-            lat={Number(editForm.centre_lat) || 0}
-            lng={Number(editForm.centre_lng) || 0}
-            radiusKm={Number(editForm.radius_km) || 1}
-            onChange={(next) =>
-              setEditForm({
-                ...editForm,
-                centre_lat: next.lat.toFixed(6),
-                centre_lng: next.lng.toFixed(6),
-                radius_km: String(Math.round(next.radiusKm)),
-              })
-            }
-          />
-        </div>
-      )}
-
       {towns && (
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Kannada</th>
-              <th>Centre</th>
-              <th>Radius</th>
-              <th>Active</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {towns.map((t) =>
-              editing === t.id ? (
-                <tr key={t.id}>
-                  <td>
-                    <input
-                      value={editForm.name}
-                      onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                      style={{ width: 120 }}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      value={editForm.name_kn}
-                      onChange={(e) => setEditForm({ ...editForm, name_kn: e.target.value })}
-                      style={{ width: 120 }}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      value={editForm.centre_lat}
-                      onChange={(e) => setEditForm({ ...editForm, centre_lat: e.target.value })}
-                      style={{ width: 90 }}
-                    />
-                    <input
-                      value={editForm.centre_lng}
-                      onChange={(e) => setEditForm({ ...editForm, centre_lng: e.target.value })}
-                      style={{ width: 90 }}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      value={editForm.radius_km}
-                      onChange={(e) => setEditForm({ ...editForm, radius_km: e.target.value })}
-                      style={{ width: 60 }}
-                    />
-                  </td>
-                  <td>
-                    <span className={`badge ${t.active ? 'ok' : 'warn'}`}>
-                      {t.active ? 'active' : 'inactive'}
-                    </span>
-                  </td>
-                  <td>
-                    <button className="primary" onClick={() => void saveEdit(t)}>
-                      Save
-                    </button>
-                    <button onClick={() => setEditing(null)}>Cancel</button>
-                  </td>
-                </tr>
-              ) : (
-                <tr key={t.id}>
-                  <td>{t.name}</td>
-                  <td>{t.name_kn ?? '—'}</td>
-                  <td>
-                    <a
-                      href={`https://www.google.com/maps?q=${t.centre_lat},${t.centre_lng}`}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {t.centre_lat.toFixed(4)}, {t.centre_lng.toFixed(4)}
-                    </a>
-                  </td>
-                  <td>{t.radius_km} km</td>
-                  <td>
-                    <span className={`badge ${t.active ? 'ok' : 'warn'}`}>
-                      {t.active ? 'active' : 'inactive'}
-                    </span>
-                  </td>
-                  <td>
-                    <button onClick={() => startEdit(t)}>Edit</button>
-                    <button onClick={() => void act(() => patchTown(t.id, { active: !t.active }), 'Town updated.')}>
-                      {t.active ? 'Deactivate' : 'Activate'}
-                    </button>
-                    <Link to={`/cities/${t.id}`} style={{ marginLeft: 8 }}>
-                      Manage
-                    </Link>
-                  </td>
-                </tr>
-              ),
-            )}
-            {towns.length === 0 && (
-              <tr>
-                <td colSpan={6} className="muted">
-                  No towns yet. Riders cannot book until one exists.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+        <div className="town-cards">
+          {towns.map((t) => (
+            <Link key={t.id} to={`/cities/${t.id}`} className="town-card">
+              {t.name}
+            </Link>
+          ))}
+          {towns.length === 0 && <p className="muted">No towns yet. Riders cannot book until one exists.</p>}
+        </div>
       )}
 
       <div className="panel">
