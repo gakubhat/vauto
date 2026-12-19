@@ -373,10 +373,9 @@ export function DriverDetail() {
           }}
         />
         <div className="row">
-          <label style={{ width: 90 }}>Base lat</label>
-          <input value={baseLat} onChange={(e) => setBaseLat(e.target.value)} style={{ width: 120 }} />
-          <label>lng</label>
-          <input value={baseLng} onChange={(e) => setBaseLng(e.target.value)} style={{ width: 120 }} />
+          <label style={{ width: 90 }}>Base</label>
+          <input placeholder="lat" value={baseLat} onChange={(e) => setBaseLat(e.target.value)} style={{ width: 110 }} />
+          <input placeholder="lng" value={baseLng} onChange={(e) => setBaseLng(e.target.value)} style={{ width: 110 }} />
         </div>
         <div className="row">
           <label style={{ width: 90 }}>Label</label>
