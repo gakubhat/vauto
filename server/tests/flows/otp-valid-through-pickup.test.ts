@@ -55,6 +55,15 @@ describe('the pickup code stays valid through pickup', () => {
     expect((await getTrip(tripId))?.status).toBe('in_progress');
   }, 60000);
 
+  it('accepts the code straight after assignment, before On the way', async () => {
+    const { tripId, code } = await assignedTrip();
+
+    // The driver already has the code from the rider - sending it is the arrival.
+    await driverStep(DRIVER_A_PHONE, { text: code });
+
+    expect((await getTrip(tripId))?.status).toBe('in_progress');
+  }, 60000);
+
   it('accepts the code from the trip row even if the otp row was deleted', async () => {
     const { tripId, code } = await assignedTrip();
 

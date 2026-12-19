@@ -44,7 +44,7 @@ KYC images go to the restricted **`kyc`** storage bucket (never the public `phot
 | `awaiting_kyc_selfie` | Signup 7 | image or `skip_kyc` → `idle` (pending), docs saved |
 | `idle` | Available, receives leads | see priority table |
 | `awaiting_quote_amount` | Tapped Quote on a lead | valid number → quote created → `idle`; invalid → re-prompt |
-| `trip_assigned` | Won a trip, not yet moving | `start_trip` → `en_route`; `arrived` (skipping the step) → `awaiting_ride_otp` (the rider is still told the driver is on the way); cancel → `awaiting_cancel_confirm` |
+| `trip_assigned` | Won a trip, not yet moving | `start_trip` → `en_route`; `arrived` (skipping the step) → `awaiting_ride_otp` (the rider is still told the driver is on the way); the rider's code → `awaiting_ride_otp` (the code is the arrival); cancel → `awaiting_cancel_confirm` |
 | `en_route` | Tapped I am on the way, heading to pickup | `arrived` → `awaiting_ride_otp`; cancel → `awaiting_cancel_confirm` |
 | `awaiting_ride_otp` | Entering the rider's code | correct code → `ride_in_progress` (the code is the arrival - there is no separate arrived status); wrong → re-prompt (max 10); Cancel or `cancel` → `awaiting_cancel_confirm`; the rider cancels → `idle` |
 | `ride_in_progress` | Riding | `DONE` → driver **freed** (leaves every active-trip lookup), dropped to `idle`; trip stays `in_progress` until the rider confirms or disputes |
@@ -99,6 +99,7 @@ stateDiagram-v2
     awaiting_quote_amount --> idle : trip taken or expired
     trip_assigned --> en_route : taps I am on the way - rider told
     trip_assigned --> awaiting_ride_otp : taps I have arrived - asks for the rider code no arrived status
+    trip_assigned --> awaiting_ride_otp : sends the rider's code - the code is the arrival
     awaiting_ride_otp --> ride_in_progress : enters the correct 4-digit code - this is the arrival
     awaiting_ride_otp --> awaiting_ride_otp : wrong code - re-prompt
     awaiting_ride_otp --> awaiting_cancel_confirm : taps Cancel or types cancel - the trip can still be dropped

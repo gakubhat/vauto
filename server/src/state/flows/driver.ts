@@ -235,51 +235,7 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
       await upsertSession(phone, { state: 'awaiting_cancel_confirm' });
       return sendD(phone, tpl.cancelConfirm(lang), 'awaiting_cancel_confirm', trip.id);
     }
-    // Locked: stays locked for every message until the office resets the
-    // session. Resetting here would hand a fresh ten guesses to anyone who
-    // sends "arrived" again.
-    const priorAttempts = (data.otp_attempts as number) ?? 0;
-    if (priorAttempts >= OTP_MAX_ATTEMPTS) {
-      return sendD(phone, tpl.otpBlocked(lang, (await getSettings()).helpline), state, trip.id);
-    }
-    const m = OTP_RE.exec(text);
-    if (!m) return askRiderCode(phone, lang, state, trip);
-    const { data: otp } = await supabaseAdmin
-      .from('trip_otps')
-      .select('code')
-      .eq('trip_id', trip.id)
-      .maybeSingle();
-    // Fall back to the code kept on the trip so a missing/cron-deleted row can
-    // never make the driver's correct code look wrong.
-    const expected = (otp as { code: string } | null)?.code ?? trip.code_4digit;
-    const attempts = priorAttempts + 1;
-    if (expected !== m[1]) {
-      await upsertSession(phone, { data: { otp_attempts: attempts } });
-      if (attempts >= OTP_MAX_ATTEMPTS) {
-        await onOtpLockout(trip, driver);
-        return sendD(phone, tpl.otpBlocked(lang, (await getSettings()).helpline), state, trip.id);
-      }
-      return sendD(phone, tpl.otpWrong(lang), state, trip.id);
-    }
-    // The code is the arrival: entering it starts the ride, so there is no
-    // separate "arrived" status to move through first.
-    await updateTrip(trip.id, {
-      status: 'in_progress',
-      arrived_at: trip.arrived_at ?? new Date().toISOString(),
-      started_at: new Date().toISOString(),
-    });
-    recordEvent('otp_verified', { actorRole: 'driver', actorId: driver.id, tripId: trip.id });
-    await upsertSession(phone, { state: 'ride_in_progress', data: { otp_attempts: 0 } });
-    // Onward to the drop once the rider is aboard.
-    await sendNavigation(phone, lang, 'drop', trip);
-    const rider = await getRiderById(trip.rider_id);
-    if (rider) {
-      await send(rider.phone, 'rider', tpl.tripStarted(langOf(rider.preferred_language)), {
-        tripId: trip.id,
-      });
-      await upsertSession(rider.phone, { state: 'ride_in_progress' });
-    }
-    return sendD(phone, tpl.otpOk(lang, await dropLabelFor(trip, lang)), 'ride_in_progress', trip.id);
+    return handleRideOtp(phone, driver, lang, text, trip, data);
   }
 
   if (state === 'ride_in_progress') {
@@ -450,6 +406,12 @@ export async function handleDriverMessage(phone: string, input: DriverInput): Pr
       await upsertSession(phone, { state: 'awaiting_cancel_confirm' });
       return sendD(phone, tpl.cancelConfirm(lang), 'awaiting_cancel_confirm', activeTrip.id);
     }
+    // The code is the arrival: a driver who already has it from the rider can
+    // enter it without tapping through On the way (UX-069).
+    if (activeTrip.status === 'assigned' && OTP_RE.test(text)) {
+      await upsertSession(phone, { state: 'awaiting_ride_otp' });
+      return handleRideOtp(phone, driver, lang, text, activeTrip, data);
+    }
     if (activeTrip.status === 'assigned') {
       const heading = (await getSession(phone))?.state === 'en_route';
       return heading
@@ -614,6 +576,67 @@ async function finalizeDriverCancel(
 async function askRiderCode(phone: string, lang: Lang, state: string, trip: Trip): Promise<void> {
   const rider = await getRiderById(trip.rider_id);
   await sendD(phone, tpl.askOtp(lang, rider?.phone, trip.id), state, trip.id);
+}
+
+/**
+ * The rider's code, from any state where the driver already has it. The code
+ * is the arrival, so entering it right after accepting starts the ride instead
+ * of only showing the start prompt (UX-069).
+ */
+async function handleRideOtp(
+  phone: string,
+  driver: Driver,
+  lang: Lang,
+  text: string,
+  trip: Trip,
+  data: Record<string, unknown>,
+): Promise<void> {
+  const state = 'awaiting_ride_otp';
+  // Locked: stays locked for every message until the office resets the
+  // session. Resetting here would hand a fresh ten guesses to anyone who
+  // sends "arrived" again.
+  const priorAttempts = (data.otp_attempts as number) ?? 0;
+  if (priorAttempts >= OTP_MAX_ATTEMPTS) {
+    return sendD(phone, tpl.otpBlocked(lang, (await getSettings()).helpline), state, trip.id);
+  }
+  const m = OTP_RE.exec(text);
+  if (!m) return askRiderCode(phone, lang, state, trip);
+  const { data: otp } = await supabaseAdmin
+    .from('trip_otps')
+    .select('code')
+    .eq('trip_id', trip.id)
+    .maybeSingle();
+  // Fall back to the code kept on the trip so a missing/cron-deleted row can
+  // never make the driver's correct code look wrong.
+  const expected = (otp as { code: string } | null)?.code ?? trip.code_4digit;
+  const attempts = priorAttempts + 1;
+  if (expected !== m[1]) {
+    await upsertSession(phone, { data: { otp_attempts: attempts } });
+    if (attempts >= OTP_MAX_ATTEMPTS) {
+      await onOtpLockout(trip, driver);
+      return sendD(phone, tpl.otpBlocked(lang, (await getSettings()).helpline), state, trip.id);
+    }
+    return sendD(phone, tpl.otpWrong(lang), state, trip.id);
+  }
+  // The code is the arrival: entering it starts the ride, so there is no
+  // separate "arrived" status to move through first.
+  await updateTrip(trip.id, {
+    status: 'in_progress',
+    arrived_at: trip.arrived_at ?? new Date().toISOString(),
+    started_at: new Date().toISOString(),
+  });
+  recordEvent('otp_verified', { actorRole: 'driver', actorId: driver.id, tripId: trip.id });
+  await upsertSession(phone, { state: 'ride_in_progress', data: { otp_attempts: 0 } });
+  // Onward to the drop once the rider is aboard.
+  await sendNavigation(phone, lang, 'drop', trip);
+  const rider = await getRiderById(trip.rider_id);
+  if (rider) {
+    await send(rider.phone, 'rider', tpl.tripStarted(langOf(rider.preferred_language)), {
+      tripId: trip.id,
+    });
+    await upsertSession(rider.phone, { state: 'ride_in_progress' });
+  }
+  return sendD(phone, tpl.otpOk(lang, await dropLabelFor(trip, lang)), 'ride_in_progress', trip.id);
 }
 
 /** A separate message: a URL button cannot share a message with reply buttons. */

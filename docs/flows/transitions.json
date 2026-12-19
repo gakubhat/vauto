@@ -515,6 +515,11 @@
         "action": "taps I have arrived - asks for the rider code (no arrived status)"
       },
       {
+        "from": "trip_assigned",
+        "to": "awaiting_ride_otp",
+        "action": "sends the rider's code - the code is the arrival"
+      },
+      {
         "from": "awaiting_ride_otp",
         "to": "ride_in_progress",
         "action": "enters the correct 4-digit code - this is the arrival"
