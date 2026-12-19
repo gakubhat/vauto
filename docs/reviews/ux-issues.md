@@ -23,9 +23,10 @@ is the tracker. IDs are permanent and never reused.
   criterion holds and the evidence (test name, commit, or clean replay) is
   recorded; `/ux-verify` decides `resolved`.
 
-Last updated: 2026-12-17. New batch (UX-055 to UX-061) from the paired run in
+Last updated: 2026-12-19. New batch (UX-055 to UX-061) from the paired run in
 `docs/reviews/ux-free-runs/2026-12-17/paired/`; UX-062 came from a real-device
-report the same day.
+report; UX-063 to UX-069 from the 2026-12-18 device rounds and the
+2026-12-19 places smoke.
 
 ## Open
 
