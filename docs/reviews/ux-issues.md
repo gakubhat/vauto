@@ -31,6 +31,8 @@ report the same day.
 
 | ID | Issue | Severity | Repro | Done when | Analysis |
 |---|---|---|---|---|---|
+| UX-068 | At drop, a typed place that strongly matches is only suggested from the town view - from an area view the text is stored with no pin | papercut | 2026-12-19 smoke (`docs/reviews/ux-free-runs/2026-12-19/places-import-smoke/`): rider picks a pickup inside City Centre, then types "Jubilee Circle" (a place in that area) at drop | The same strong match is offered as a did-you-mean from every picker view, so a drop never silently loses its pin because of the view the rider was in | The typed drop is first-class (D-016), so nothing breaks - but the driver also loses the distance and the map point without anyone saying so |
+| UX-069 | A driver who sends the rider's code right after accepting is told to start the trip first; the code is ignored in `trip_assigned` | papercut | 2026-12-19 smoke: driver accepts, types the correct code before tapping On the way -> "ಹೊರಟಾಗ ಒತ್ತಿರಿ." | Sending the correct code from `trip_assigned` either starts the ride (as it does from `idle`) or the reply says in one line why On the way comes first | The driver may already have the code from the rider; the docs describe `idle -> awaiting_ride_otp` on a sent code, so the refusal only in `trip_assigned` is surprising |
 
 ## Deliberate
 
