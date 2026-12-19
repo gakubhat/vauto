@@ -11,9 +11,9 @@ Known gaps. Split by when they must be fixed.
 
 - [ ] **S9: a driver's town is still assigned by hand.** Approval now refuses
   without one (D-028), so the office path can no longer leave an approved
-  driver unmatched. Nothing derives the town from the base pin, and the
-  *Seed a driver* form still inserts an approved driver with `area_id` null -
-  the office must set **Town** on the detail page before he can receive a lead.
+  driver unmatched. Nothing derives the town from the base pin, but the
+  *Seed a driver* form now asks for the town (2026-12-19), so the office cannot
+  approve one without it.
   Decide whether to derive the town from the pin (a driver-town model change)
   or require it at seeding. Source: the 2026-12-15 emulator UX review (S9).
 

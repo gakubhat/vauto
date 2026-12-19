@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { createDriver, getDrivers } from './api';
-import { Notice, useApi, useAreaScope } from './ui';
+import { createDriver, getDrivers, getTowns } from './api';
+import { Notice, useApi, useAreaScope, type Town } from './ui';
 
 interface Driver {
   id: string;
@@ -24,9 +24,15 @@ export function Drivers() {
   const { area, scopeControl } = useAreaScope();
   const [qInput, setQInput] = useState(q);
   const [showSeed, setShowSeed] = useState(false);
-  const [form, setForm] = useState({ phone: '', name: '', vehicle_no: '', radius_km: 3 });
+  const [towns, setTowns] = useState<Town[]>([]);
+  const [form, setForm] = useState({ phone: '', name: '', vehicle_no: '', radius_km: 1, area_id: '' });
 
   useEffect(() => setQInput(q), [q]);
+  useEffect(() => {
+    void getTowns()
+      .then((rows) => setTowns(rows as Town[]))
+      .catch(() => setTowns([]));
+  }, []);
 
   const search = new URLSearchParams();
   if (approval) search.set('approval', approval);
@@ -54,7 +60,7 @@ export function Drivers() {
       alert((err as Error).message);
       return;
     }
-    setForm({ phone: '', name: '', vehicle_no: '', radius_km: 3 });
+    setForm({ phone: '', name: '', vehicle_no: '', radius_km: 1, area_id: '' });
     setShowSeed(false);
     void reload();
   }
@@ -124,6 +130,18 @@ export function Drivers() {
                   value={form.radius_km}
                   onChange={(e) => setForm({ ...form, radius_km: Number(e.target.value) })}
                 />
+                <select
+                  value={form.area_id}
+                  onChange={(e) => setForm({ ...form, area_id: e.target.value })}
+                  required
+                >
+                  <option value="">Town…</option>
+                  {towns.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="row">
                 <button className="primary" type="submit">

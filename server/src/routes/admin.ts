@@ -185,6 +185,8 @@ adminRouter.post('/drivers', authenticate, async (req: Request, res: Response) =
     base_lng: (b.base_lng as number) ?? null,
     base_text: (b.base_text as string) ?? null,
     radius_km: (b.radius_km as number) ?? config.defaultRadiusKm,
+    // A driver with no town is never offered a trip (D-028) - the form asks.
+    area_id: (b.area_id as string) ?? null,
     approval_status: (b.approval_status as string) ?? 'approved',
     kyc_verified_by: config.adminPhone,
     kyc_verified_at: new Date().toISOString(),

@@ -89,7 +89,7 @@ phone number from a call.
 | Trips | Trip history, active trip | Open a trip |
 | Role | Current role | **Override role** both ways, or clear it. Pinned in `role_overrides`, so it survives the 24h session cleanup |
 
-**Seeding a driver** (the cold-start path) is a *Create driver* form here: phone, name, vehicle, base location, radius → inserted with `approval_status = 'approved'`. The driver never signs up and never has to agree to anything. Their first WhatsApp message simply resolves their role from the `drivers` table. The form does not collect a town: set **Town** on the detail page, or the driver sits in no matching pool (D-028).
+**Seeding a driver** (the cold-start path) is a *Create driver* form here: phone, name, vehicle, base location, radius → inserted with `approval_status = 'approved'`. The driver never signs up and never has to agree to anything. Their first WhatsApp message simply resolves their role from the `drivers` table. The form asks for a town too - a driver with no town is never offered a trip (D-028).
 
 **If a driver skipped a document** at signup, the KYC panel lets the office **upload** the missing Aadhaar front/back, driving licence or selfie (stored in the private bucket, ≤6 MB), or **ask the driver** to send it again over WhatsApp. The request only works inside the 24h window — outside it, upload instead or the driver must message first. A re-send never erases a document already on file: the signup write only records the steps that produced an image.
 
