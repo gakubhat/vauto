@@ -767,6 +767,31 @@ img.kyc {
   color: var(--ink-2);
 }
 
+/* ── Section tabs - one town job at a time, everyday work first ──── */
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: var(--s3);
+}
+
+.tabs .tab {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  padding: var(--s2) var(--s3);
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.tabs .tab.active {
+  color: var(--brand);
+  border-bottom-color: var(--brand);
+}
+
 /* ── Small screens ────────────────────────────────────────────────── */
 
 @media (max-width: 900px) {
@@ -945,6 +970,19 @@ img.kyc {
   table.mobile-cards td:first-child {
     font-weight: 600;
     font-size: 14px;
+  }
+  /* Row actions wrap under their label instead of squeezing into one line. */
+  table.mobile-cards td[data-label='Actions'] {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: var(--s2);
+    text-align: left;
+  }
+  table.mobile-cards td[data-label='Actions']::before {
+    flex: 0 0 100%;
+  }
+  table.mobile-cards td[data-label='Actions'] button {
+    flex: 0 0 auto;
   }
 }
 

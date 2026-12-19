@@ -77,6 +77,8 @@ export function TownDetail() {
   // A map click either sets a new place pin or the centre of one locality.
   const [draft, setDraft] = useState<{ lat: number; lng: number } | null>(null);
   const [pinFor, setPinFor] = useState<Locality | null>(null);
+  // Everyday work first: the town's own settings are the rare job.
+  const [tab, setTab] = useState<'localities' | 'places' | 'map' | 'data' | 'overview'>('localities');
 
   async function onMapClick(lat: number, lng: number): Promise<void> {
     if (pinFor) {
@@ -116,56 +118,102 @@ export function TownDetail() {
       </p>
       <ActionNote note={note} />
 
-      <Overview town={town} onSave={(body) => act(() => patchTown(town.id, body), 'Town updated.')} />
+      <div className="tabs" role="tablist">
+        {(
+          [
+            ['localities', `Localities (${localitiesApi.data?.length ?? 0})`],
+            ['places', `Places (${placesApi.data?.length ?? 0})`],
+            ['map', 'Map'],
+            ['data', 'Data'],
+            ['overview', 'Town settings'],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            role="tab"
+            aria-selected={tab === key}
+            className={tab === key ? 'tab active' : 'tab'}
+            onClick={() => setTab(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
-      <div className="split">
-        <div className="split-list">
-          <Localities
-            town={town}
-            localities={localitiesApi.data ?? []}
-            places={placesApi.data ?? []}
-            onAdd={(body) => act(() => createLocality(town.id, body), 'Area added.')}
-            onEdit={(locId, body) => act(() => patchLocality(locId, body), 'Area updated.')}
-            onSetPin={(loc) => setPinFor(loc)}
-            onDelete={(loc) => {
-              const moved = (placesApi.data ?? []).filter((p) => p.locality_id === loc.id).length;
-              if (!window.confirm(`Delete ${loc.name}?`)) return;
-              if (!window.confirm(`${moved} place(s) will move to town level. Delete anyway?`)) return;
-              void act(() => deleteLocality(loc.id), 'Area deleted.');
-            }}
-          />
-          <Places
-            town={town}
-            localities={localitiesApi.data ?? []}
-            places={placesApi.data ?? []}
-            onAdd={(body) => act(() => createPlace(town.id, body), 'Place added.')}
-            onEdit={(placeId, body) => act(() => patchPlace(placeId, body), 'Place updated.')}
-            onMove={(placeId, localityId) =>
-              act(() => patchPlace(placeId, { locality_id: localityId }), 'Place moved.')
-            }
-            draft={draft}
-            onDelete={(p) => {
-              if (!window.confirm(`Delete ${p.name}?`)) return;
-              void act(() => deletePlace(p.id), 'Place deleted.');
-            }}
-          />
-        </div>
-        <TownMapPanel
+      {tab === 'localities' && (
+        <Localities
           town={town}
           localities={localitiesApi.data ?? []}
           places={placesApi.data ?? []}
-          draft={draft}
-          pinFor={pinFor}
-          onMapClick={(lat, lng) => void onMapClick(lat, lng)}
+          onAdd={(body) => act(() => createLocality(town.id, body), 'Area added.')}
+          onEdit={(locId, body) => act(() => patchLocality(locId, body), 'Area updated.')}
+          onSetPin={(loc) => {
+            setPinFor(loc);
+            setTab('map');
+          }}
+          onDelete={(loc) => {
+            const moved = (placesApi.data ?? []).filter((p) => p.locality_id === loc.id).length;
+            if (!window.confirm(`Delete ${loc.name}?`)) return;
+            if (!window.confirm(`${moved} place(s) will move to town level. Delete anyway?`)) return;
+            void act(() => deleteLocality(loc.id), 'Area deleted.');
+          }}
         />
-      </div>
+      )}
 
-      <Data
-        town={town}
-        onImported={() =>
-          void Promise.all([townsApi.reload(), localitiesApi.reload(), placesApi.reload()])
-        }
-      />
+      {tab === 'places' && (
+        <Places
+          town={town}
+          localities={localitiesApi.data ?? []}
+          places={placesApi.data ?? []}
+          onAdd={(body) => act(() => createPlace(town.id, body), 'Place added.')}
+          onEdit={(placeId, body) => act(() => patchPlace(placeId, body), 'Place updated.')}
+          onMove={(placeId, localityId) =>
+            act(() => patchPlace(placeId, { locality_id: localityId }), 'Place moved.')
+          }
+          draft={draft}
+          onDelete={(p) => {
+            if (!window.confirm(`Delete ${p.name}?`)) return;
+            void act(() => deletePlace(p.id), 'Place deleted.');
+          }}
+        />
+      )}
+
+      {tab === 'map' && (
+        <>
+          {pinFor ? (
+            <p className="muted">Tap the map to set the centre pin of {pinFor.name}.</p>
+          ) : draft ? (
+            <p className="muted">
+              New pin: {draft.lat.toFixed(5)}, {draft.lng.toFixed(5)} - the Add form in Places uses it.
+            </p>
+          ) : (
+            <p className="muted">
+              Tap the map to pick a pin for a new place, or use Set pin in Localities.
+            </p>
+          )}
+          <TownMapPanel
+            town={town}
+            localities={localitiesApi.data ?? []}
+            places={placesApi.data ?? []}
+            draft={draft}
+            pinFor={pinFor}
+            onMapClick={(lat, lng) => void onMapClick(lat, lng)}
+          />
+        </>
+      )}
+
+      {tab === 'data' && (
+        <Data
+          town={town}
+          onImported={() =>
+            void Promise.all([townsApi.reload(), localitiesApi.reload(), placesApi.reload()])
+          }
+        />
+      )}
+
+      {tab === 'overview' && (
+        <Overview town={town} onSave={(body) => act(() => patchTown(town.id, body), 'Town updated.')} />
+      )}
     </>
   );
 }
