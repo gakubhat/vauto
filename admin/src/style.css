@@ -769,6 +769,84 @@ img.kyc {
 
 /* ── Section tabs - one town job at a time, everyday work first ──── */
 
+/* Excel-like cells: a value that turns into an input when clicked. */
+.cell-value {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 4px;
+  margin-left: -4px;
+  border: 1px dashed transparent;
+  border-radius: 4px;
+  background: transparent;
+  text-align: left;
+  cursor: text;
+}
+
+.cell-value:hover,
+.cell-value:focus-visible {
+  border-color: var(--line-strong);
+  background: var(--paper-2);
+}
+
+.cell-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.switch input {
+  appearance: none;
+  position: relative;
+  width: 38px;
+  height: 22px;
+  min-height: 0;
+  border-radius: 11px;
+  background: var(--line-strong);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.switch input::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.switch input:checked {
+  background: var(--brand);
+}
+
+.switch input:checked::after {
+  transform: translateX(16px);
+}
+
+button.danger-outline {
+  border: 1px solid var(--brick-line);
+  background: transparent;
+  color: var(--brick);
+}
+
+button.danger-outline:hover {
+  background: var(--brick-soft);
+}
+
 .tabs {
   display: flex;
   flex-wrap: wrap;

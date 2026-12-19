@@ -76,7 +76,9 @@ export function TownDetail() {
   const [note, setNote] = useState<string | null>(null);
   // A map click either sets a new place pin or the centre of one locality.
   const [draft, setDraft] = useState<{ lat: number; lng: number } | null>(null);
-  const [pinFor, setPinFor] = useState<Locality | null>(null);
+  const [pinTarget, setPinTarget] = useState<
+    { kind: 'locality'; loc: Locality } | { kind: 'place'; place: Place } | null
+  >(null);
   // Filters both lists at once - the page already holds every row.
   const [q, setQ] = useState('');
   // While searching, both lists show together, so a name is found whatever it is.
@@ -85,10 +87,17 @@ export function TownDetail() {
   const [tab, setTab] = useState<'localities' | 'places' | 'map' | 'data' | 'overview'>('localities');
 
   async function onMapClick(lat: number, lng: number): Promise<void> {
-    if (pinFor) {
-      const loc = pinFor;
-      setPinFor(null);
-      await act(() => patchLocality(loc.id, { centre_lat: lat, centre_lng: lng }), `Pin set for ${loc.name}.`);
+    if (pinTarget) {
+      const target = pinTarget;
+      setPinTarget(null);
+      if (target.kind === 'locality') {
+        await act(
+          () => patchLocality(target.loc.id, { centre_lat: lat, centre_lng: lng }),
+          `Pin set for ${target.loc.name}.`,
+        );
+      } else {
+        await act(() => patchPlace(target.place.id, { lat, lng }), `Pin set for ${target.place.name}.`);
+      }
       return;
     }
     setDraft({ lat, lng });
@@ -162,7 +171,6 @@ export function TownDetail() {
 
       {(searching || tab === 'localities') && (
         <Localities
-          town={town}
           localities={localitiesApi.data ?? []}
           places={placesApi.data ?? []}
           query={q}
@@ -170,7 +178,7 @@ export function TownDetail() {
           onEdit={(locId, body) => act(() => patchLocality(locId, body), 'Area updated.')}
           onSetPin={(loc) => {
             setQ('');
-            setPinFor(loc);
+            setPinTarget({ kind: 'locality', loc });
           }}
           onDelete={(loc) => {
             const moved = (placesApi.data ?? []).filter((p) => p.locality_id === loc.id).length;
@@ -183,7 +191,6 @@ export function TownDetail() {
 
       {(searching || tab === 'places') && (
         <Places
-          town={town}
           localities={localitiesApi.data ?? []}
           places={placesApi.data ?? []}
           query={q}
@@ -192,6 +199,7 @@ export function TownDetail() {
           onMove={(placeId, localityId) =>
             act(() => patchPlace(placeId, { locality_id: localityId }), 'Place moved.')
           }
+          onSetPin={(place) => setPinTarget({ kind: 'place', place })}
           draft={draft}
           onDelete={(p) => {
             if (!window.confirm(`Delete ${p.name}?`)) return;
@@ -202,15 +210,13 @@ export function TownDetail() {
 
       {!searching && tab === 'map' && (
         <>
-          {pinFor ? (
-            <p className="muted">Tap the map to set the centre pin of {pinFor.name}.</p>
-          ) : draft ? (
+          {draft ? (
             <p className="muted">
               New pin: {draft.lat.toFixed(5)}, {draft.lng.toFixed(5)} - the Add form in Places uses it.
             </p>
           ) : (
             <p className="muted">
-              Tap the map to pick a pin for a new place, or use Set pin in Localities.
+              Tap the map to pick a pin for a new place, or use the Pin cell in either list.
             </p>
           )}
           <TownMapPanel
@@ -218,7 +224,7 @@ export function TownDetail() {
             localities={localitiesApi.data ?? []}
             places={placesApi.data ?? []}
             draft={draft}
-            pinFor={pinFor}
+            pinFor={null}
             onMapClick={(lat, lng) => void onMapClick(lat, lng)}
           />
         </>
@@ -238,21 +244,23 @@ export function TownDetail() {
       )}
 
       {/* The one thing that stays a modal: picking a pin on the map. */}
-      {pinFor && (
-        <div className="modal-backdrop" onClick={() => setPinFor(null)}>
+      {pinTarget && (
+        <div className="modal-backdrop" onClick={() => setPinTarget(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h3>Set the centre pin for {pinFor.name}</h3>
-            <p className="muted">Tap the map where the area centre is.</p>
+            <h3>
+              Set the pin for {pinTarget.kind === 'locality' ? pinTarget.loc.name : pinTarget.place.name}
+            </h3>
+            <p className="muted">Tap the map to place it.</p>
             <TownMapPanel
               town={town}
               localities={localitiesApi.data ?? []}
               places={placesApi.data ?? []}
               draft={draft}
-              pinFor={pinFor}
+              pinFor={pinTarget.kind === 'locality' ? pinTarget.loc : null}
               onMapClick={(lat, lng) => void onMapClick(lat, lng)}
             />
             <div className="row">
-              <button onClick={() => setPinFor(null)}>Close</button>
+              <button onClick={() => setPinTarget(null)}>Close</button>
             </div>
           </div>
         </div>
@@ -347,12 +355,50 @@ function Overview({ town, onSave }: { town: Town; onSave: (body: unknown) => voi
   );
 }
 
+// ── Shared cell ─────────────────────────────────────────────────────────
+
+/** A value you click to edit in place - Excel-like, no Edit mode. */
+function EditableCell({
+  value,
+  onSave,
+  placeholder = 'add',
+}: {
+  value: string;
+  onSave: (next: string) => void;
+  placeholder?: string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  if (draft === null) {
+    return (
+      <button type="button" className="cell-value" title="Click to edit" onClick={() => setDraft(value)}>
+        {value || <span className="muted">{placeholder}</span>}
+      </button>
+    );
+  }
+  const commit = (): void => {
+    const next = draft;
+    setDraft(null);
+    if (next !== value) onSave(next);
+  };
+  return (
+    <input
+      autoFocus
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit();
+        if (e.key === 'Escape') setDraft(null);
+      }}
+    />
+  );
+}
+
 // ── Localities ─────────────────────────────────────────────────────────
 
 const blankLocality = { name: '', name_kn: '', order: '0' };
 
 function Localities({
-  town,
   localities,
   places,
   query,
@@ -361,7 +407,6 @@ function Localities({
   onSetPin,
   onDelete,
 }: {
-  town: Town;
   localities: Locality[];
   places: Place[];
   query: string;
@@ -370,29 +415,18 @@ function Localities({
   onSetPin: (loc: Locality) => void;
   onDelete: (loc: Locality) => void;
 }) {
-  const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState(blankLocality);
-  const selected = localities.find((l) => l.id === editing) ?? null;
   const needle = query.trim().toLowerCase();
   const visible = needle
     ? localities.filter((l) => `${l.name} ${l.name_kn ?? ''}`.toLowerCase().includes(needle))
     : localities;
 
-  function startEdit(l: Locality): void {
-    setEditing(l.id);
-    setForm({ name: l.name, name_kn: l.name_kn ?? '', order: String(l.sort_order) });
-  }
-  function save(): void {
-    const body = { name: form.name.trim(), name_kn: form.name_kn.trim() || null, sort_order: Number(form.order) || 0 };
-    if (!body.name) return;
-    if (editing) onEdit(editing, body);
-    else onAdd(body);
-    setEditing(null);
-    setForm(blankLocality);
-  }
   function submit(e: React.FormEvent): void {
     e.preventDefault();
-    save();
+    const body = { name: form.name.trim(), name_kn: form.name_kn.trim() || null, sort_order: Number(form.order) || 0 };
+    if (!body.name) return;
+    onAdd(body);
+    setForm(blankLocality);
   }
   const count = (locId: string): number => places.filter((p) => p.locality_id === locId).length;
 
@@ -411,53 +445,38 @@ function Localities({
           </tr>
         </thead>
         <tbody>
-          {visible.map((l) =>
-            l.id === editing ? (
-              // Edit where the row is - only the pin picker needs a modal.
-              <tr key={l.id} className="selected">
-                <td colSpan={6} className="card-edit">
-                  <div className="row">
-                    <input placeholder="Area name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-                    <input
-                      placeholder="Kannada (optional)"
-                      value={form.name_kn}
-                      onChange={(e) => setForm({ ...form, name_kn: e.target.value })}
-                    />
-                    <input
-                      placeholder="Order"
-                      value={form.order}
-                      onChange={(e) => setForm({ ...form, order: e.target.value })}
-                      style={{ width: 70 }}
-                    />
-                    <button className="primary" onClick={save}>
-                      Save
-                    </button>
-                    <button onClick={() => { setEditing(null); setForm(blankLocality); }}>Cancel</button>
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              <tr key={l.id}>
-                <td data-label="Name">
-                  {!l.active && <span className="badge warn">hidden</span>} {l.name}
-                </td>
-                <td className="muted" data-label="Kannada">{l.name_kn ?? ''}</td>
-                <td className="muted" data-label="Pin">
-                  {l.centre_lat === null ? 'none' : `${l.centre_lat.toFixed(4)}, ${l.centre_lng?.toFixed(4)}`}
-                </td>
-                <td data-label="Places">{count(l.id)}</td>
-                <td data-label="Order">{l.sort_order}</td>
-                <td data-label="Actions">
-                  <button onClick={() => startEdit(l)}>Edit</button>
-                  <button onClick={() => onSetPin(l)}>Set pin</button>
-                  <button onClick={() => onEdit(l.id, { active: !l.active })}>{l.active ? 'Hide' : 'Show'}</button>
-                  <button className="danger" onClick={() => onDelete(l)}>
-                    Delete
-                  </button>
-                </td>
-              </tr>
-            ),
-          )}
+          {visible.map((l) => (
+            <tr key={l.id}>
+              <td data-label="Name">
+                {!l.active && <span className="badge warn">hidden</span>}{' '}
+                <EditableCell value={l.name} onSave={(name) => onEdit(l.id, { name })} />
+              </td>
+              <td className="muted" data-label="Kannada">
+                <EditableCell
+                  value={l.name_kn ?? ''}
+                  onSave={(name_kn) => onEdit(l.id, { name_kn: name_kn.trim() || null })}
+                />
+              </td>
+              <td className="muted" data-label="Pin">
+                <button type="button" className="cell-link" onClick={() => onSetPin(l)} title="Set the centre pin on the map">
+                  {l.centre_lat === null ? 'set pin' : `${l.centre_lat.toFixed(4)}, ${l.centre_lng?.toFixed(4)}`}
+                </button>
+              </td>
+              <td data-label="Places">{count(l.id)}</td>
+              <td data-label="Order">
+                <EditableCell value={String(l.sort_order)} onSave={(v) => onEdit(l.id, { sort_order: Number(v) || 0 })} />
+              </td>
+              <td data-label="Actions">
+                <label className="switch" title={l.active ? 'Shown to riders' : 'Hidden from riders'}>
+                  <input type="checkbox" checked={l.active} onChange={() => onEdit(l.id, { active: !l.active })} />
+                  <span>{l.active ? 'shown' : 'hidden'}</span>
+                </label>
+                <button className="danger-outline" onClick={() => onDelete(l)}>
+                  Delete
+                </button>
+              </td>
+            </tr>
+          ))}
           {visible.length === 0 && (
             <tr>
               <td colSpan={6} className="muted">
@@ -467,7 +486,7 @@ function Localities({
           )}
         </tbody>
       </table>
-      {!selected && (
+      {!needle && (
         <form className="row" onSubmit={submit}>
           <input placeholder="Area name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <input
@@ -487,8 +506,8 @@ function Localities({
         </form>
       )}
       <p className="muted">
-        A locality is a label, not a boundary. Its centre pin (Set pin, on the map) is only for the map and
-        for labelling a nearby shared pin.
+        A locality is a label, not a boundary. Its centre pin (tap the Pin cell) is only for the map and for
+        labelling a nearby shared pin. Click any value to edit it.
       </p>
     </div>
   );
@@ -499,32 +518,30 @@ function Localities({
 const blankPlace = { name: '', name_kn: '', order: '0', group: '' };
 
 function Places({
-  town,
   localities,
   places,
   query,
   onAdd,
   onEdit,
   onMove,
+  onSetPin,
   onDelete,
   draft,
 }: {
-  town: Town;
   localities: Locality[];
   places: Place[];
   query: string;
   onAdd: (body: unknown) => void;
   onEdit: (id: string, body: unknown) => void;
   onMove: (id: string, localityId: string | null) => void;
+  onSetPin: (p: Place) => void;
   onDelete: (p: Place) => void;
   draft: { lat: number; lng: number } | null;
 }) {
-  const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState(blankPlace);
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
-  // 86 places is a wall - each group folds. Town level starts open; a group
-  // opens itself when one of its rows is edited.
+  // 86 places is a wall - each group folds. Town level starts open.
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set(['town']));
   const toggleGroup = (id: string | null): void => {
     const key = id ?? 'town';
@@ -535,29 +552,16 @@ function Places({
       return next;
     });
   };
-  const selected = places.find((p) => p.id === editing) ?? null;
 
-  // A map click fills the coordinates of the form the office is filling in.
+  // A map click fills the coordinates of the add form.
   useEffect(() => {
     if (!draft) return;
     setLat(String(draft.lat));
     setLng(String(draft.lng));
   }, [draft]);
 
-  function startEdit(p: Place): void {
-    setEditing(p.id);
-    setOpenGroups((prev) => new Set(prev).add(p.locality_id ?? 'town'));
-    setForm({ name: p.name, name_kn: p.name_kn ?? '', order: String(p.sort_order), group: p.locality_id ?? '' });
-    setLat(String(p.lat));
-    setLng(String(p.lng));
-  }
-  function cancelEdit(): void {
-    setEditing(null);
-    setForm(blankPlace);
-    setLat('');
-    setLng('');
-  }
-  function save(): void {
+  function submit(e: React.FormEvent): void {
+    e.preventDefault();
     const body = {
       name: form.name.trim(),
       name_kn: form.name_kn.trim() || null,
@@ -567,13 +571,10 @@ function Places({
       lng: Number(lng),
     };
     if (!body.name || !Number.isFinite(body.lat) || !Number.isFinite(body.lng)) return;
-    if (editing) onEdit(editing, body);
-    else onAdd(body);
-    cancelEdit();
-  }
-  function submit(e: React.FormEvent): void {
-    e.preventDefault();
-    save();
+    onAdd(body);
+    setForm(blankPlace);
+    setLat('');
+    setLng('');
   }
 
   const needle = query.trim().toLowerCase();
@@ -596,12 +597,7 @@ function Places({
       {groups.map((g) => (
         <div key={g.id ?? 'town'}>
           <h3 className="group-heading">
-            <button
-              type="button"
-              className="group-toggle"
-              aria-expanded={isOpen(g.id)}
-              onClick={() => toggleGroup(g.id)}
-            >
+            <button type="button" className="group-toggle" aria-expanded={isOpen(g.id)} onClick={() => toggleGroup(g.id)}>
               <span>
                 {isOpen(g.id) ? '▾' : '▸'} {g.name}
               </span>
@@ -609,95 +605,69 @@ function Places({
             </button>
           </h3>
           {isOpen(g.id) && (
-          <table className="mobile-cards">
-            <tbody>
-              {g.rows.map((p) =>
-                p.id === editing ? (
-                  // Edit where the row is - the map is the only modal.
-                  <tr key={p.id} className="selected">
-                    <td colSpan={5} className="card-edit">
-                      <div className="row">
-                        <input placeholder="Place name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-                        <input
-                          placeholder="Kannada (optional)"
-                          value={form.name_kn}
-                          onChange={(e) => setForm({ ...form, name_kn: e.target.value })}
-                        />
-                        <select value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value })}>
-                          <option value="">Town level</option>
-                          {localities.map((l) => (
-                            <option key={l.id} value={l.id}>
-                              {l.name}
-                            </option>
-                          ))}
-                        </select>
-                        <input
-                          placeholder="Order"
-                          value={form.order}
-                          onChange={(e) => setForm({ ...form, order: e.target.value })}
-                          style={{ width: 70 }}
-                        />
-                      </div>
-                      <div className="row">
-                        <input placeholder="Lat" value={lat} onChange={(e) => setLat(e.target.value)} style={{ width: 130 }} />
-                        <input placeholder="Lng" value={lng} onChange={(e) => setLng(e.target.value)} style={{ width: 130 }} />
-                        <button className="primary" onClick={save}>
-                          Save
+            <table className="mobile-cards">
+              <tbody>
+                {g.rows.map((p) => (
+                  <tr key={p.id}>
+                    <td data-label="Name">
+                      {!p.active && <span className="badge warn">hidden</span>}{' '}
+                      <EditableCell value={p.name} onSave={(name) => onEdit(p.id, { name })} />
+                    </td>
+                    <td className="muted" data-label="Kannada">
+                      <EditableCell
+                        value={p.name_kn ?? ''}
+                        onSave={(name_kn) => onEdit(p.id, { name_kn: name_kn.trim() || null })}
+                      />
+                    </td>
+                    <td data-label="Area">
+                      <select value={p.locality_id ?? ''} onChange={(e) => onMove(p.id, e.target.value || null)}>
+                        <option value="">Town level</option>
+                        {localities.map((l) => (
+                          <option key={l.id} value={l.id}>
+                            {l.name}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td data-label="Order">
+                      <EditableCell
+                        value={String(p.sort_order)}
+                        onSave={(v) => onEdit(p.id, { sort_order: Number(v) || 0 })}
+                      />
+                    </td>
+                    <td className="muted" data-label="Pin">
+                      <button type="button" className="cell-link" onClick={() => onSetPin(p)} title="Set the pin on the map">
+                        {p.lat.toFixed(4)}, {p.lng.toFixed(4)}
+                      </button>
+                    </td>
+                    <td data-label="Actions">
+                      <label className="switch" title={p.active ? 'Offered to riders' : 'Hidden from riders'}>
+                        <input type="checkbox" checked={p.active} onChange={() => onEdit(p.id, { active: !p.active })} />
+                        <span>{p.active ? 'shown' : 'hidden'}</span>
+                      </label>
+                      {p.trip_count > 0 ? (
+                        <button disabled title={`Used by ${p.trip_count} trip(s) - hide it instead`}>
+                          used by {p.trip_count}
                         </button>
-                        <button onClick={cancelEdit}>Cancel</button>
-                      </div>
+                      ) : (
+                        <button className="danger-outline" onClick={() => onDelete(p)}>
+                          Delete
+                        </button>
+                      )}
                     </td>
                   </tr>
-                ) : (
-                <tr key={p.id}>
-                  <td data-label="Name">
-                    {!p.active && <span className="badge warn">hidden</span>} {p.name}
-                  </td>
-                  <td className="muted" data-label="Kannada">{p.name_kn ?? ''}</td>
-                  <td data-label="Area">
-                    <select value={p.locality_id ?? ''} onChange={(e) => onMove(p.id, e.target.value || null)}>
-                      <option value="">Town level</option>
-                      {localities.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.name}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td data-label="Order">{p.sort_order}</td>
-                  <td data-label="Actions">
-                    <button onClick={() => startEdit(p)}>Edit</button>
-                    <button onClick={() => onEdit(p.id, { active: !p.active })}>
-                      {p.active ? 'Hide' : 'Show'}
-                    </button>
-                    {p.trip_count > 0 ? (
-                      <button
-                        disabled
-                        title={`Used by ${p.trip_count} trip(s) - hide it instead`}
-                      >
-                        hide - used by {p.trip_count} trip(s)
-                      </button>
-                    ) : (
-                      <button className="danger" onClick={() => onDelete(p)}>
-                        Delete
-                      </button>
-                    )}
-                  </td>
-                </tr>
-                ),
-              )}
-              {g.rows.length === 0 && (
-                <tr>
-                  <td className="muted">None.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                ))}
+                {g.rows.length === 0 && (
+                  <tr>
+                    <td className="muted">None.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           )}
         </div>
       ))}
       {needle && groups.length === 0 && <p className="muted">No matching place.</p>}
-      {!selected && (
       <form className="panel" onSubmit={submit} style={{ background: 'transparent', padding: 0 }}>
         <h3>Add a place</h3>
         <div className="row">
@@ -730,10 +700,9 @@ function Places({
           </button>
         </div>
         <p className="muted" style={{ marginBottom: 0 }}>
-          Tip: click the map to set the coordinates, then type the name.
+          Tip: click the map to set the coordinates, then type the name. Click any value in the list to edit it.
         </p>
       </form>
-      )}
     </div>
   );
 }
